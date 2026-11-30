@@ -10,11 +10,6 @@
 	};
 	const BOM_USAGE_SCOPE = "all_companies";
 	const COLOR_CATEGORIES = new Set(["semi_finished", "finished_goods"]);
-	const ITEM_QUICK_ENTRY_FIELDS = [
-		"custom_dpci", "custom_item_classification", "custom_external_code",
-		"custom_original_identifier_alias", "custom_short_name", "custom_sku",
-		"custom_specifications", "custom_item_short_name", "custom_mnemonic_code",
-	];
 	const COUNT_UOM_TOKENS = [
 		"个",
 		"件",
@@ -44,43 +39,10 @@
 		return message.replace(/\{(\d+)\}/g, (match, index) => replacements?.[index] ?? match);
 	}
 
-	function inventoryItemQuickFields(meta, standardFields) {
-		const fields = standardFields.map((field) => field.fieldname === "custom_item_short_name"
-			? { ...field, label: __("MES 物料简称") } : field);
-		const included = new Set(fields.map((field) => field.fieldname));
-		const extraFields = ITEM_QUICK_ENTRY_FIELDS.map((fieldname) =>
-			meta.fields.find((field) => field.fieldname === fieldname)
-		).filter((field) => field && !included.has(field.fieldname) &&
-			!field.hidden && !field.read_only && !field.is_virtual && field.fieldtype !== "Table")
-			.map((field) => ({
-				...field,
-				...(field.fieldname === "custom_item_short_name" ? { label: __("MES 物料简称") } : {}),
-			}));
-		if (extraFields.length) {
-			fields.push({ fieldtype: "Column Break", fieldname: "inventory_item_quick_column" });
-			fields.push(...extraFields);
-		}
-		return fields;
-	}
-
 	function openInventoryItemQuickEntry() {
 		if (!globalThis.frappe?.model?.can_create?.("Item")) return;
-		if (frappe.create_routes?.Item) return frappe.new_doc("Item");
-		const Base = frappe.ui?.form?.ItemQuickEntryForm || frappe.ui?.form?.QuickEntryForm;
-		if (!Base) return frappe.new_doc("Item");
-		class InventoryItemQuickEntryForm extends Base {
-			set_meta_and_mandatory_fields() {
-				super.set_meta_and_mandatory_fields();
-				this.docfields = inventoryItemQuickFields(this.meta, this.docfields);
-			}
-
-			render_dialog() {
-				this.size = "large";
-				super.render_dialog();
-			}
-		}
-		frappe.quick_entry = new InventoryItemQuickEntryForm("Item");
-		return frappe.quick_entry.setup();
+		// Use the same controller, metadata and route overrides as the Item list.
+		return frappe.new_doc("Item");
 	}
 
 	async function resolveDefaultCompany(framework) {
@@ -1196,7 +1158,6 @@
 		selectionKey,
 		updateCurrentPageSelection,
 		resolveDefaultCompany,
-		inventoryItemQuickFields,
 		openInventoryItemQuickEntry,
 		InventoryDetailPage,
 		bootstrap,

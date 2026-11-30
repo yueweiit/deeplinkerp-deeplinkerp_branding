@@ -235,49 +235,67 @@ console.log(JSON.stringify({{visible,hidden,opened,blockedByCompany,blockedBySer
 	}
 
 
-def test_inventory_item_quick_entry_reuses_native_save_and_adds_available_item_fields() -> None:
+@pytest.mark.parametrize("custom_controller", [False, True])
+def test_inventory_item_creation_uses_native_factory_and_current_field_configuration(custom_controller: bool) -> None:
 	result = run_js("""
-global.__ = text => text;
-const extraNames=[
- 'custom_dpci','custom_item_classification','custom_external_code',
- 'custom_original_identifier_alias','custom_short_name','custom_sku',
- 'custom_specifications','custom_item_short_name','custom_mnemonic_code'
-];
-const meta={fields:extraNames.map(fieldname=>({fieldname,fieldtype:'Data',label:fieldname}))};
-class NativeQuickEntry {
- constructor(doctype){this.doctype=doctype;}
- set_meta_and_mandatory_fields(){this.meta=meta;this.docfields=[{fieldname:'item_code'},{fieldname:'item_group'}];}
- render_dialog(){this.renderedSize=this.size;}
- setup(){this.set_meta_and_mandatory_fields();this.render_dialog();return Promise.resolve(this);}
+const fs=require('fs'),path=require('path');
+const nativeRoot=NATIVE_ROOT;
+const meta={quick_entry:1,fields:[
+ {fieldname:'item_code',fieldtype:'Data',reqd:1},
+ {fieldname:'custom_short_name',fieldtype:'Data',allow_in_quick_entry:1,label:'Renamed short name'},
+ {fieldname:'custom_sku',fieldtype:'Data',allow_in_quick_entry:0},
+ {fieldname:'custom_item_short_name',fieldtype:'Data',allow_in_quick_entry:0},
+ {fieldname:'custom_future_field',fieldtype:'Data',allow_in_quick_entry:1}
+]};
+global.__=text=>text;
+global.$={extend:Object.assign,map:(values,fn)=>values.flatMap(value=>fn(value)??[])};
+global.frappe={provide(){},get_meta:()=>meta,model:{can_create:()=>true,with_doctype:(dt,fn)=>fn()},
+ ui:{form:{},Dialog:class{constructor(options){Object.assign(this,options)}}}};
+new Function(fs.readFileSync(path.join(nativeRoot,'model/create_new.js'),'utf8'))();
+new Function(fs.readFileSync(path.join(nativeRoot,'form/quick_entry.js'),'utf8'))();
+frappe.model.get_new_doc=()=>({doctype:'Item',name:'new-item',__islocal:1});
+const Native=frappe.ui.form.QuickEntryForm;
+Native.prototype.render_dialog=function(){this.rendered=true;};
+let Controller=Native;
+if(CUSTOM_CONTROLLER){
+ Controller=class ItemQuickEntryForm extends Native{};
+ frappe.ui.form.ItemQuickEntryForm=Controller;
 }
-global.frappe={model:{can_create:()=>true},ui:{form:{QuickEntryForm:NativeQuickEntry}}};
+const create=frappe.new_doc;
+let calls=0;
+frappe.new_doc=(...args)=>{calls++;return create(...args)};
 (async()=>{
  await inventory.openInventoryItemQuickEntry();
  const entry=frappe.quick_entry;
  const names=entry.docfields.map(field=>field.fieldname);
- const mesLabel=entry.docfields.find(field=>field.fieldname==='custom_item_short_name').label;
- const originalLabel=meta.fields.find(field=>field.fieldname==='custom_item_short_name').label;
- const limited=inventory.inventoryItemQuickFields({fields:[
-  {fieldname:'custom_dpci',fieldtype:'Data'},
-  {fieldname:'custom_sku',fieldtype:'Data',hidden:1},
-  {fieldname:'custom_specifications',fieldtype:'Data',read_only:1}
- ]},[{fieldname:'item_code'}]);
- console.log(JSON.stringify({doctype:entry.doctype,size:entry.renderedSize,names,mesLabel,originalLabel,
-  limited:limited.map(field=>field.fieldname)}));
+ console.log(JSON.stringify({doctype:entry.doctype,names,calls,currentController:entry.constructor===Controller,
+  shortNameLabel:entry.docfields.find(field=>field.fieldname==='custom_short_name').label,
+  nativeSave:entry.insert===Native.prototype.insert}));
 })();
-""")
+""".replace("CUSTOM_CONTROLLER", json.dumps(custom_controller)).replace(
+		"NATIVE_ROOT", json.dumps(str(ROOT.parent / "frappe/frappe/public/js/frappe"))
+	))
 	assert result == {
 		"doctype": "Item",
-		"size": "large",
-		"names": ["item_code", "item_group", "inventory_item_quick_column", *(
-			"custom_dpci", "custom_item_classification", "custom_external_code",
-			"custom_original_identifier_alias", "custom_short_name", "custom_sku",
-			"custom_specifications", "custom_item_short_name", "custom_mnemonic_code"
-		)],
-		"mesLabel": "MES 物料简称",
-		"originalLabel": "custom_item_short_name",
-		"limited": ["item_code", "inventory_item_quick_column", "custom_dpci"],
+		"names": ["item_code", "custom_short_name", "custom_future_field"],
+		"calls": 1,
+		"currentController": True,
+		"shortNameLabel": "Renamed short name",
+		"nativeSave": True,
 	}
+
+
+def test_inventory_item_creation_preserves_native_route_overrides() -> None:
+	result = run_js("""
+const opened=[];
+global.frappe={model:{can_create:()=>true},create_routes:{Item:'custom-item-entry'},
+ new_doc:doctype=>{opened.push([doctype,frappe.create_routes[doctype]]);return Promise.resolve()}};
+(async()=>{
+ await inventory.openInventoryItemQuickEntry();
+ console.log(JSON.stringify({opened}));
+})();
+""")
+	assert result == {"opened": [["Item", "custom-item-entry"]]}
 
 
 def test_reset_selection_clears_visible_row_and_header_checkboxes() -> None:
