@@ -2991,3 +2991,4 @@ Configuration help,Configuration help,Permission assignment
 停用仓库仅允许范围未改变的已提交历史重算任务,Disabled warehouses only allow existing submitted reposting tasks with an unchanged scope.
 库存重算的总账子任务来源不一致,The parent of the stock reposting GL task does not match.
 库存重算的总账子任务未完整创建，请核查后重试,Not all GL reposting tasks were created. Please investigate before retrying.
+MES 已驳回,Rejected by MES

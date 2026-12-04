@@ -3268,3 +3268,4 @@ Configuration help,Ayuda de configuración,Permission assignment
 库存重算的总账子任务未完整创建，请核查后重试,No se crearon todas las tareas de recálculo del libro mayor. Revise el problema antes de volver a intentarlo.
 
 AI Model Settings,Configuración de modelos de IA
+MES 已驳回,Rechazado por MES
