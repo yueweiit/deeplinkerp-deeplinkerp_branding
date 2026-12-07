@@ -6,6 +6,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root, engine) {
 	"use strict";
 	const API = "deeplinkerp_branding.services.compact_sales_service.";
+	const ZERO_ORDER_TOTAL = "ZERO_ORDER_TOTAL";
+	const AMOUNT_REVIEW_REASONS = new Set([ZERO_ORDER_TOTAL, "ORDER_TOTAL_READ_REQUIRED"]);
 	const financialGroups = { pending: ["Pending Deposit Confirmation", "Deposit Confirmation Processing"], approved: ["Pending Production", "Pending Final Payment", "Deliverable", "Partially Delivered", "Completed"], rejected: ["Rejected", "MES Rejected"] };
 	const financialLabels = { pending: "待财务审核", approved: "已放行生产", rejected: "已驳回" };
 	const financialGroup = value => Object.keys(financialGroups).find(group => financialGroups[group].includes(value));
@@ -98,12 +100,21 @@
 			return records + (warning ? `${records ? "<br>" : ""}<small class="text-warning">${esc(tr(warning))}</small>` : "") || esc(tr("未找到可见的关联收款记录"));
 		}
 		if (field === "dlp_sync") return doc.dlp_finance ? esc(tr(syncWarning(doc) || "—")) : esc(tr("正在核验订单…"));
-		if (field === "dlp_last_confirmation") { const audit = doc.dlp_finance?.last_confirmation, warning = syncWarning(doc); return `${audit ? `${esc(audit.user)}<br>${esc(audit.creation)}` : "—"}${warning ? `<br><small class="text-warning">${esc(tr(warning))}</small>` : ""}`; }
+		if (field === "dlp_last_confirmation") {
+			const finance = doc.dlp_finance;
+			const audit = finance?.last_confirmation;
+			const warning = finance?.can_release && finance.sync_error?.code === ZERO_ORDER_TOTAL
+				? finance.sync_error.message : syncWarning(doc);
+			return `${audit ? `${esc(audit.user)}<br>${esc(audit.creation)}` : "—"}${warning ? `<br><small class="text-warning">${esc(tr(warning))}</small>` : ""}`;
+		}
 	}
 	function syncWarning(doc) {
-		if ((doc.dlp_finance?.process_status || doc.custom_process_status) === "Deposit Confirmation Processing") return "CRM/MES 同步中";
-		if (doc.dlp_finance?.sync_error?.message) return doc.dlp_finance.sync_error.message;
-		return doc.dlp_finance?.sync_status === "Failed" || doc.dlp_finance?.last_confirmation?.status === "Failed" ? "CRM/MES 同步失败" : "";
+		const finance = doc.dlp_finance;
+		if ((finance?.process_status || doc.custom_process_status) === "Deposit Confirmation Processing") return "CRM/MES 同步中";
+		if (AMOUNT_REVIEW_REASONS.has(finance?.reason_code)) return finance.reason;
+		if (finance?.can_release && finance.sync_error?.code === ZERO_ORDER_TOTAL) return "待人工确认允许生产";
+		if (finance?.sync_error?.message) return finance.sync_error.message;
+		return finance?.sync_status === "Failed" || finance?.last_confirmation?.status === "Failed" ? "CRM/MES 同步失败" : "";
 	}
 	function transformQuery(args, controller) {
 		if (controller.salesView === "finance" && ["approved", "rejected"].includes(controller.quick.financial_status) && controller.allowed.has("custom_process_status")) switchView(controller, "all");
@@ -201,11 +212,14 @@
 		controller.salesReleaseNames = [];
 		controller.salesRejectName = null;
 		const bar = controller.$salesViewbar;
-		const paint = (label, eligible = [], rejectName = null) => {
-			controller.salesReleaseNames = eligible;
+		const paint = (label, eligibleCount = 0, rejectName = null, reviewNames = []) => {
+			controller.salesReleaseNames = reviewNames;
 			controller.salesRejectName = rejectName;
 			bar.find(".dlp-sales-selected").text(label);
-			bar.find(".dlp-sales-release").text(t("允许生产（{0}单）", [eligible.length])).prop("disabled", !eligible.length || Boolean(controller.salesRejectBusy));
+			const actionLabel = !eligibleCount && reviewNames.length
+				? t("查看拦截原因")
+				: t("允许生产（{0}单）", [eligibleCount]);
+			bar.find(".dlp-sales-release").text(actionLabel).prop("disabled", !reviewNames.length || Boolean(controller.salesRejectBusy));
 			bar.find(".dlp-sales-reject").prop("disabled", !rejectName || Boolean(controller.salesRejectBusy));
 		};
 		paint(!names.length ? t("未选择订单") : names.length > 100 ? t("已选择：{0}；每次最多核验 100 单", [names.length]) : t("已选择：{0}；正在核验…", [names.length]));
@@ -217,12 +231,18 @@
 				if (!current()) return;
 				const rows = response.message?.orders || [];
 				const permitted = new Set(rows.filter(row => row.can_release === true).map(row => row.name));
-				const eligible = names.filter(name => permitted.has(name));
+				const zeroTotal = new Set(rows.filter(row => row.reason_code === ZERO_ORDER_TOTAL).map(row => row.name));
+			const requiresReview = new Set(rows.filter(row => AMOUNT_REVIEW_REASONS.has(row.reason_code)).map(row => row.name));
+				const eligibleCount = names.filter(name => permitted.has(name)).length;
+				const blockedCount = names.filter(name => zeroTotal.has(name)).length;
+			const reviewNames = names.filter(name => permitted.has(name) || requiresReview.has(name));
 				const single = names.length === 1 ? rows.find(row => row.name === names[0]) : null;
 				const rejectName = single?.can_reject === true ? names[0] : null;
-				const summary = t("已选择：{0} · 可放行：{1} · 不可放行：{2}", [names.length, eligible.length, names.length - eligible.length]);
+				const summary = t("已选择：{0} · 可放行：{1} · 不可放行：{2}", [names.length, eligibleCount, names.length - eligibleCount]);
+				const amountReason = blockedCount ? t("其中 {0} 单金额为零", [blockedCount]) : "";
 				const rejectionReason = single && !rejectName && (single.reject_reason || single.reason);
-				paint(rejectionReason ? `${summary} · ${t("不可驳回：{0}", [rejectionReason])}` : summary, eligible, rejectName);
+				const label = [summary, amountReason, rejectionReason && t("不可驳回：{0}", [rejectionReason])].filter(Boolean).join(" · ");
+				paint(label, eligibleCount, rejectName, reviewNames);
 			} catch (_) {
 				if (current()) paint(t("财务操作资格核验失败，请重新选择或刷新后重试。"));
 			}
@@ -269,7 +289,7 @@
 			if (!releaseSelectionCurrent(controller, version)) return;
 			const names = [...controller.salesReleaseNames];
 			if (!names.length) return;
-			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js?v=0.0.5");
+			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js?v=0.0.7");
 			if (!releaseSelectionCurrent(controller, version)) return;
 			root.CRMFinanceRelease.open(names, () => { controller.list.clear_checked_items?.(); updateSelection(); controller.refresh(); });
 		});

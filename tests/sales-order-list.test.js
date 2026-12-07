@@ -301,6 +301,54 @@ test('all released and incomplete or failed review responses never enable produc
  }
 });
 
+test('zero-order review stays accessible and only counts eligible orders as production releases', async () => {
+ const f = releaseSelectionFixture();
+ const zero = { name: 'SO-ZERO', can_release: false, reason_code: 'ZERO_ORDER_TOTAL' };
+ const eligible = { name: 'SO-POSITIVE', can_release: true };
+
+ f.controller.list.data = [zero];
+ const zeroOnly = grid.updateReleaseSelection(f.controller);
+ f.reads[0].resolve({ message: { orders: [zero] } });
+ await zeroOnly;
+ assert.equal(f.button().label, '查看拦截原因');
+ assert.equal(f.button().disabled, false);
+ assert.deepEqual(f.controller.salesReleaseNames, [zero.name]);
+ assert.match(f.summary().label, /其中 1 单金额为零/);
+
+ f.controller.list.data = [zero, eligible];
+ const mixed = grid.updateReleaseSelection(f.controller);
+ f.reads[1].resolve({ message: { orders: [zero, eligible] } });
+ await mixed;
+ assert.equal(f.button().label, '允许生产（1单）');
+ assert.deepEqual(f.controller.salesReleaseNames, [zero.name, eligible.name]);
+});
+
+test('a user without amount access can open the reason without a zero-order count', async () => {
+ const f = releaseSelectionFixture();
+ const restricted = {name: 'SO-RESTRICTED', can_release: false, reason_code: 'ORDER_TOTAL_READ_REQUIRED'};
+ f.controller.list.data = [restricted];
+ const selected = grid.updateReleaseSelection(f.controller);
+ f.reads[0].resolve({message: {orders: [restricted]}});
+ await selected;
+ assert.equal(f.button().label, '查看拦截原因');
+ assert.equal(f.button().disabled, false);
+ assert.deepEqual(f.controller.salesReleaseNames, [restricted.name]);
+ assert.doesNotMatch(f.summary().label, /金额为零/);
+});
+
+test('corrected order shows current release eligibility and labels the last zero-total failure as history', () => {
+ const finance = {
+  can_release: true,
+  sync_error: {code: 'ZERO_ORDER_TOTAL', message: '上次放行因订单金额为零被拦截。'},
+  sync_status: 'Failed',
+ };
+ const render = (field, dlp_finance) => grid.renderValue(field, {dlp_finance}, {translate: text => text});
+ assert.equal(render('dlp_sync', finance), '待人工确认允许生产');
+ assert.match(render('dlp_last_confirmation', finance), /上次放行因订单金额为零被拦截/);
+ const blocked = {...finance, can_release: false, reason_code: 'ZERO_ORDER_TOTAL', reason: '请联系集成管理员核对 CRM/MES 状态和订单撤回资格。'};
+ assert.equal(render('dlp_sync', blocked), blocked.reason);
+});
+
 test('reject is visible for one eligible order, independent of production release eligibility',async()=>{
  const f=releaseSelectionFixture();f.controller.list.data=[{name:'SO-A'}];
  const review=grid.updateReleaseSelection(f.controller);

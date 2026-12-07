@@ -3269,3 +3269,5 @@ Configuration help,Ayuda de configuración,Permission assignment
 
 AI Model Settings,Configuración de modelos de IA
 MES 已驳回,Rechazado por MES
+查看拦截原因,Ver motivos del bloqueo
+其中 {0} 单金额为零,{0} de estos pedidos tienen un importe total de cero
