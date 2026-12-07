@@ -1,4 +1,9 @@
 (function () {
+	// Set the default before Frappe reads its native width preference on Desk startup.
+	if (window.localStorage.getItem("container_fullwidth") === null) {
+		window.localStorage.setItem("container_fullwidth", "true");
+	}
+
  const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const ERPNextBrandName = "ERPNext";
 	const DeeplinkERPBrandName = "Deeplinkerp";
