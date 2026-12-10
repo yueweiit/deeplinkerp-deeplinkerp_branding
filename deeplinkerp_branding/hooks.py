@@ -33,6 +33,8 @@ app_include_css = [
 	"/assets/deeplinkerp_branding/css/sales_order_list.css?v=0.0.15",
 	"/assets/deeplinkerp_branding/css/inventory_detail.bundle.css?v=0.0.15",
 	"/assets/deeplinkerp_branding/css/form_grid_insert.css?v=0.0.1",
+	"/assets/deeplinkerp_branding/css/stock_entry_view.css?v=1",
+	"/assets/deeplinkerp_branding/css/stock_ledger_view.css?v=3",
 	"/assets/deeplinkerp_branding/css/permission_editor.css?v=0.0.2",
 ]
 app_include_js = [
@@ -53,6 +55,7 @@ app_include_js = [
 	"/assets/deeplinkerp_branding/js/inventory_detail.bundle.js?v=0.0.30",
 	"/assets/deeplinkerp_branding/js/selection_dropdown.bundle.js",
 	"/assets/deeplinkerp_branding/js/form_grid_insert.js?v=0.0.1",
+	"/assets/deeplinkerp_branding/js/stock_ledger_view.js?v=3",
 ]
 
 # include js, css files in header of web template
@@ -88,6 +91,7 @@ doctype_js["Sales Order"] = "public/js/sales_order_company.js"
 doctype_js["Stock Entry"] = [
 	"public/js/stock_entry_quantity_labels.js",
 	"public/js/stock_entry_zero_receipt.js",
+	"public/js/stock_entry_view.js",
 ]
 for permission_doctype in ("User", "Role Profile", "Module Profile"):
 	doctype_js[permission_doctype] = "public/js/permission_editor.js"

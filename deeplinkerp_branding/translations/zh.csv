@@ -1599,3 +1599,8 @@ AI Model Settings,AI 模型设置
 MES 已驳回,MES 已驳回
 查看拦截原因,查看拦截原因
 其中 {0} 单金额为零,其中 {0} 单金额为零
+Lines,行数,Stock movement
+Material,物料名称,Stock movement
+More filters,更多筛选,Stock movement
+Show all columns,显示全部列,Stock movement
+Simple view,精简视图,Stock movement

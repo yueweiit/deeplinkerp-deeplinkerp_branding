@@ -1,0 +1,52 @@
+/* Stock Ledger report (物料凭证): summary line and folded filters. See stock_ledger_view.js. */
+.dlp-sl-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 20px;
+	margin: 0 0 8px;
+	padding: 8px 12px;
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--subtle-fg, #f8f8f8);
+	font-size: var(--text-sm, 13px);
+}
+
+.dlp-sl-summary b {
+	font-weight: 600;
+}
+
+.dlp-sl-summary .text-muted {
+	margin-right: 6px;
+}
+
+.dlp-sl-summary .dlp-sl-toggle {
+	margin-left: auto;
+}
+
+/* The main filters share one row; the rest open from "More filters". */
+.page-form.dlp-sl-folded {
+	flex-wrap: wrap;
+}
+
+.page-form.dlp-sl-folded > .frappe-control {
+	flex: 1 1 150px;
+	width: auto;
+	max-width: none;
+}
+
+.page-form.dlp-sl-folded:not(.dlp-sl-open) .dlp-sl-secondary:not(.dlp-sl-set) {
+	display: none !important;
+}
+
+/* Gets .form-group margins so it lines up with the filter boxes. */
+.page-form .dlp-sl-more {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	height: 28px;
+	padding: 0 8px;
+}
+
+.page-form.dlp-sl-open .dlp-sl-more .btn {
+	background: var(--control-bg, #f3f3f3);
+}
