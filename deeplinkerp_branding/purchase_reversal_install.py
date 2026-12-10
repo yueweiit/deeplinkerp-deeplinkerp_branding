@@ -118,9 +118,10 @@ def install_native_intent_index(plan=None):
 	from .services.purchase_native_intent import ACTIVITY_COLUMN, ACTIVITY_EXPRESSION, ACTIVITY_INDEX
 
 	plan = _native_intent_index_plan() if plan is None else plan
-	state = getattr(frappe.local.db, "_purchase_session", None)
-	if frappe.db.transaction_writes or (state and state.locks):
-		frappe.throw(_("原生库存同步索引不能在业务事务内安装"), frappe.ValidationError)
+	if plan[0] or plan[1]:
+		state = getattr(frappe.local.db, "_purchase_session", None)
+		if frappe.db.transaction_writes or (state and state.locks):
+			frappe.throw(_("原生库存同步索引不能在业务事务内安装"), frappe.ValidationError)
 	if plan[0]:
 		frappe.db.sql(
 			"ALTER TABLE `tabIntegration Request` ADD COLUMN `"

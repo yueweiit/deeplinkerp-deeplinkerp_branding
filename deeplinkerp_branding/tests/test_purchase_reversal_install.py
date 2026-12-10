@@ -152,3 +152,38 @@ class ReversalInstallTests(unittest.TestCase):
 						self.install.after_migrate()
 				create.assert_not_called()
 				db.add_index.assert_not_called()
+
+
+class NativeIntentIndexTransactionTests(unittest.TestCase):
+	def setUp(self):
+		install_native_throw(self)
+		from deeplinkerp_branding import purchase_reversal_install
+
+		self.install = purchase_reversal_install
+
+	def test_existing_definition_passes_verification_with_pending_writes(self):
+		db = Mock(transaction_writes=1)
+		with (
+			patch.object(frappe, "db", db),
+			patch.object(self.install, "_native_intent_index_plan", return_value=(False, False)) as plan,
+		):
+			self.install.install_native_intent_index()
+		self.assertEqual(plan.call_count, 2)
+		db.sql.assert_not_called()
+		db.add_index.assert_not_called()
+		db.commit.assert_not_called()
+
+	def test_pending_writes_still_prevent_adding_a_missing_column_or_index(self):
+		for missing in ((True, True), (False, True)):
+			with self.subTest(missing=missing):
+				db = Mock(transaction_writes=1)
+				with (
+					patch.object(frappe, "db", db),
+					patch.object(frappe.local, "db", db, create=True),
+					patch.object(self.install, "_native_intent_index_plan", return_value=missing),
+				):
+					with self.assertRaises(frappe.ValidationError):
+						self.install.install_native_intent_index()
+				db.sql.assert_not_called()
+				db.add_index.assert_not_called()
+				db.commit.assert_not_called()

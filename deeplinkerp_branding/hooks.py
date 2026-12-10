@@ -134,8 +134,13 @@ boot_session = "deeplinkerp_branding.deeplinkerp_branding.branding.apply_boot_br
 # ------------
 
 # before_install = "deeplinkerp_branding.install.before_install"
-after_install = ["deeplinkerp_branding.inventory_install.after_install", "deeplinkerp_branding.procurement_navigation.ensure_procurement_navigation", "deeplinkerp_branding.operating_navigation.ensure_operating_navigation"]
-after_install.append("deeplinkerp_branding.mexico_expense_install.after_migrate")
+after_install = [
+	"deeplinkerp_branding.purchase_reversal_install.install_native_intent_index",
+	"deeplinkerp_branding.inventory_install.after_install",
+	"deeplinkerp_branding.procurement_navigation.ensure_procurement_navigation",
+	"deeplinkerp_branding.operating_navigation.ensure_operating_navigation",
+	"deeplinkerp_branding.mexico_expense_install.after_migrate",
+]
 
 # Uninstallation
 # ------------
