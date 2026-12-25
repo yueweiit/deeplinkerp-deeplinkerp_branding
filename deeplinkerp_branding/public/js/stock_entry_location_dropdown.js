@@ -16,7 +16,9 @@
 			if (column) column.classList.add("dlp-mv-location-editing");
 			else anchor.hidden = true;
 			const control = frappe.ui.form.make_control({
-				parent: editor, only_input: true, render_input: true,
+				parent: editor,
+				only_input: true,
+				render_input: true,
 				df: { fieldtype: "Autocomplete", fieldname, label, max_items: 16 },
 			});
 			const { input, awesomplete } = control;
@@ -43,10 +45,14 @@
 			const events = new AbortController();
 			const { signal } = events;
 			const current = () => this.session === session && editor.isConnected && active();
-			const observer = new MutationObserver(() => { if (!current()) close(); });
+			const observer = new MutationObserver(() => {
+				if (!current()) close();
+			});
 			let choices;
 			const focusTrigger = () => {
-				(display ? display.querySelector("[data-dlp-location-field]") : anchor)?.focus({ preventScroll: true });
+				(display ? display.querySelector("[data-dlp-location-field]") : anchor)?.focus({
+					preventScroll: true,
+				});
 			};
 			const close = (restoreFocus = false) => {
 				if (signal.aborted) return;
@@ -60,68 +66,110 @@
 				else anchor.hidden = false;
 				if (restoreFocus) focusTrigger();
 			};
-			const session = this.session = { close };
+			const session = (this.session = { close });
 			observer.observe(document.body, { childList: true, subtree: true });
 
 			const grid = input.closest(".grid-field");
 			const openedAt = performance.now();
 			let tabbing = false;
-			input.addEventListener("blur", (event) => {
-				// Grid Add Row schedules focus on the item field after the row is visible.
-				const item = event.relatedTarget?.matches('input[data-fieldname="item_code"]');
-				if (!tabbing && item && grid?.contains(event.relatedTarget) && performance.now() - openedAt < 180) {
-					queueMicrotask(() => { if (current()) input.focus({ preventScroll: true }); });
-				} else close();
-			}, { signal });
-			document.addEventListener("pointerdown", (event) => {
-				if (!editor.contains(event.target) && !menu.contains(event.target)) close();
-			}, { capture: true, signal });
-			input.addEventListener("keydown", (event) => {
-				if (event.isComposing) event.stopImmediatePropagation();
-				if (event.key === "Tab") tabbing = true;
-			}, { capture: true, signal });
+			input.addEventListener(
+				"blur",
+				(event) => {
+					// Grid Add Row schedules focus on the item field after the row is visible.
+					const item = event.relatedTarget?.matches('input[data-fieldname="item_code"]');
+					if (
+						!tabbing &&
+						item &&
+						grid?.contains(event.relatedTarget) &&
+						performance.now() - openedAt < 180
+					) {
+						queueMicrotask(() => {
+							if (current()) input.focus({ preventScroll: true });
+						});
+					} else close();
+				},
+				{ signal }
+			);
+			document.addEventListener(
+				"pointerdown",
+				(event) => {
+					if (!editor.contains(event.target) && !menu.contains(event.target)) close();
+				},
+				{ capture: true, signal }
+			);
+			input.addEventListener(
+				"keydown",
+				(event) => {
+					if (event.isComposing) event.stopImmediatePropagation();
+					if (event.key === "Tab") tabbing = true;
+				},
+				{ capture: true, signal }
+			);
 			editor.addEventListener("click", (event) => event.stopPropagation(), { signal });
 			// Search text is not a grid clipboard import. The inactive location cells still support it.
 			editor.addEventListener("paste", (event) => event.stopPropagation(), { signal });
-			editor.addEventListener("keydown", (event) => {
-				if (!["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key) || event.isComposing) return;
-				event.preventDefault();
-				event.stopPropagation();
-				if (event.key === "Escape") close(true);
-			}, { signal });
-			input.addEventListener("awesomplete-select", async (event) => {
-				event.preventDefault();
-				event.originalEvent?.stopPropagation();
-				const value = event.text.value;
-				if (!current() || !choices?.has(value)) return;
-				close(true);
-				try { await select(value); }
-				catch { frappe.show_alert({ message: t("Could not set warehouse or location"), indicator: "red" }); }
-				if (!this.session && document.activeElement === document.body) focusTrigger();
-			}, { signal });
+			editor.addEventListener(
+				"keydown",
+				(event) => {
+					if (
+						!["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key) ||
+						event.isComposing
+					)
+						return;
+					event.preventDefault();
+					event.stopPropagation();
+					if (event.key === "Escape") close(true);
+				},
+				{ signal }
+			);
+			input.addEventListener(
+				"awesomplete-select",
+				async (event) => {
+					event.preventDefault();
+					event.originalEvent?.stopPropagation();
+					const value = event.text.value;
+					if (!current() || !choices?.has(value)) return;
+					close(true);
+					try {
+						await select(value);
+					} catch {
+						frappe.show_alert({
+							message: t("Could not set warehouse or location"),
+							indicator: "red",
+						});
+					}
+					if (!this.session && document.activeElement === document.body) focusTrigger();
+				},
+				{ signal }
+			);
 			const reposition = (event) => {
-				if (!current()) { close(); return; }
-				if (!(event.target instanceof Node && menu.contains(event.target))) positionMenu(menu, input);
+				if (!current()) {
+					close();
+					return;
+				}
+				if (!(event.target instanceof Node && menu.contains(event.target)))
+					positionMenu(menu, input);
 			};
 			input.addEventListener("awesomplete-open", reposition, { signal });
 			window.addEventListener("scroll", reposition, { capture: true, signal });
 			window.addEventListener("resize", reposition, { signal });
 			input.focus({ preventScroll: true });
 
-			return load().then((options) => {
-				if (!current()) return;
-				choices = new Set(options.map(({ value }) => value));
-				input.removeAttribute("aria-busy");
-				input.placeholder = placeholder;
-				control.set_data(options);
-				if (!options.length) close(true);
-			}).catch(() => {
-				if (!current()) return;
-				close(true);
-				frappe.show_alert({ message: t("Cannot load warehouses"), indicator: "red" });
-			});
+			return load()
+				.then((options) => {
+					if (!current()) return;
+					choices = new Set(options.map(({ value }) => value));
+					input.removeAttribute("aria-busy");
+					input.placeholder = placeholder;
+					control.set_data(options);
+					if (!options.length) close(true);
+				})
+				.catch(() => {
+					if (!current()) return;
+					close(true);
+					frappe.show_alert({ message: t("Cannot load warehouses"), indicator: "red" });
+				});
 		}
-
 	}
 
 	function positionMenu(menu, input) {
@@ -133,8 +181,14 @@
 		const bottom = Math.min(viewport.clientHeight, grid?.bottom ?? Infinity);
 		const top = Math.max(0, grid?.top ?? 0);
 		const list = menu.firstElementChild;
-		menu.style.visibility = box.right <= left || box.left >= right || box.bottom <= top ||
-			box.top >= bottom || !box.width ? "hidden" : "visible";
+		menu.style.visibility =
+			box.right <= left ||
+			box.left >= right ||
+			box.bottom <= top ||
+			box.top >= bottom ||
+			!box.width
+				? "hidden"
+				: "visible";
 		if (list.hidden) return;
 		const margin = 8;
 		const width = Math.min(Math.max(box.width, 260), viewport.clientWidth - 2 * margin);
@@ -143,7 +197,10 @@
 		const above = box.top - margin;
 		const flip = below < Math.min(250, list.scrollHeight) && above > below;
 		const height = Math.min(300, Math.max(0, flip ? above : below));
-		menu.style.left = `${Math.max(margin, Math.min(Math.max(box.left, left), viewport.clientWidth - width - margin))}px`;
+		menu.style.left = `${Math.max(
+			margin,
+			Math.min(Math.max(box.left, left), viewport.clientWidth - width - margin)
+		)}px`;
 		menu.style.top = `${flip ? box.top : box.bottom}px`;
 		list.style.top = flip ? "auto" : "0";
 		list.style.bottom = flip ? "0" : "auto";

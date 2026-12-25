@@ -12,10 +12,15 @@
 		maximumFractionDigits: 9,
 	});
 
-	function formatStockQuantity(value, numberFormat = get_number_format(), digits = displayDigits) {
+	function formatStockQuantity(
+		value,
+		numberFormat = get_number_format(),
+		digits = displayDigits
+	) {
 		if (value == null || value === "" || !Number.isFinite(Number(value))) return "";
 		const [whole, fraction] = digits.format(value).split(".");
-		const integer = whole === "-0" && fraction ? "-0" : format_number(Number(whole), numberFormat, 0);
+		const integer =
+			whole === "-0" && fraction ? "-0" : format_number(Number(whole), numberFormat, 0);
 		if (!fraction) return integer;
 		const { decimal_str, group_sep } = get_number_format_info(numberFormat);
 		const separator = decimal_str || (group_sep === "." ? "," : ".");
@@ -72,17 +77,30 @@
 		const labels = frm._dlp_stock_entry_quantity_labels;
 		if (mesReceipt === true) labels.mes_receipt_type = frm.doc.stock_entry_type || "";
 		else if (mesReceipt === false) labels.mes_receipt_type = "";
-		const isReceipt = frm.doc.purpose === MATERIAL_RECEIPT ||
+		const isReceipt =
+			frm.doc.purpose === MATERIAL_RECEIPT ||
 			(!frm.doc.purpose && frm.doc.stock_entry_type === MATERIAL_RECEIPT) ||
-			Boolean(labels.mes_receipt_type && labels.mes_receipt_type === frm.doc.stock_entry_type);
+			Boolean(
+				labels.mes_receipt_type && labels.mes_receipt_type === frm.doc.stock_entry_type
+			);
 
 		if (frm.doc.docstatus === 0 && grid.wrapper?.hasClass("dlp-mv-items")) return;
 
-		grid.update_docfield_property("qty", "label", isReceipt ? __("Receipt Quantity") : labels.qty);
-		grid.update_docfield_property("transfer_qty", "label",
-			isReceipt ? __("入库数量（库存单位）") : labels.transfer_qty);
-		grid.update_docfield_property("actual_qty", "label",
-			isReceipt ? __("Stock Before Receipt") : labels.actual_qty);
+		grid.update_docfield_property(
+			"qty",
+			"label",
+			isReceipt ? __("Receipt Quantity") : labels.qty
+		);
+		grid.update_docfield_property(
+			"transfer_qty",
+			"label",
+			isReceipt ? __("入库数量（库存单位）") : labels.transfer_qty
+		);
+		grid.update_docfield_property(
+			"actual_qty",
+			"label",
+			isReceipt ? __("Stock Before Receipt") : labels.actual_qty
+		);
 	}
 
 	async function applyReceiptLocation(frm, cdt, cdn) {
@@ -90,16 +108,30 @@
 		const item = locals[cdt]?.[cdn]?.item_code;
 		const needsLocation = () => {
 			const row = locals[cdt]?.[cdn];
-			return row?.item_code === item && !row.t_warehouse &&
-				!frm._dlp_stock_entry_locations?.hasSelection(row, "t_warehouse") && frm.doc.company === company &&
-				frm.doc.purpose === MATERIAL_RECEIPT && !frm.doc.to_warehouse && !frm.doc.docstatus;
+			return (
+				row?.item_code === item &&
+				!row.t_warehouse &&
+				!frm._dlp_stock_entry_locations?.hasSelection(row, "t_warehouse") &&
+				frm.doc.company === company &&
+				frm.doc.purpose === MATERIAL_RECEIPT &&
+				!frm.doc.to_warehouse &&
+				!frm.doc.docstatus
+			);
 		};
-		if (!item || !["YUEWEI MX", "YW MOLDES"].includes(company) || !needsLocation() || !frappe.model.can_create("Stock Entry")) return;
+		if (
+			!item ||
+			!["YUEWEI MX", "YW MOLDES"].includes(company) ||
+			!needsLocation() ||
+			!frappe.model.can_create("Stock Entry")
+		)
+			return;
 		const { message: warehouse } = await frappe.call({
 			method: "deeplinkerp_branding.services.inventory_location_edit.get_receipt_default_location",
-			type: "GET", args: { company, item_code: item },
+			type: "GET",
+			args: { company, item_code: item },
 		});
-		if (warehouse && needsLocation()) return frappe.model.set_value(cdt, cdn, "t_warehouse", warehouse);
+		if (warehouse && needsLocation())
+			return frappe.model.set_value(cdt, cdn, "t_warehouse", warehouse);
 	}
 
 	globalThis.DeepLinkERPStockEntryQuantityLabels = {

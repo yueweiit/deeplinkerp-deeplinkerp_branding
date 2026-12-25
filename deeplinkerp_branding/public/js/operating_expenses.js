@@ -5,7 +5,11 @@
 	"use strict";
 	const API = "deeplinkerp_branding.services.operating_expenses.",
 		route = "operating-expenses";
-	const t = (value, args = []) => String((root.__ || (text => text))(value)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
+	const t = (value, args = []) =>
+		String((root.__ || ((text) => text))(value)).replace(
+			/\{(\d+)\}/g,
+			(_, i) => args[i] ?? ""
+		);
 	const esc = (value) =>
 		String(value ?? "").replace(
 			/[&<>"']/g,
@@ -37,11 +41,43 @@
 		["source_system", "来源", 140],
 		["finance_status", "凭证状态", 135],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
-	const defaultColumns = columns.slice(0, 16).map(col => col.fieldname);
+	const defaultColumns = columns.slice(0, 16).map((col) => col.fieldname);
 	const preferenceVersion = 4;
-	const oldDefaultColumns = ["source_id","source_status","source_company","applicant","account_nature","summary","amount","paid_amount","pending_amount","currency","project","payee_name","needed_payment_date","general_manager_approval","remark","actions"];
-	const quickTabs = [["pending_work","待办理"],["all","全部申请"],["approvals_running","审批中"],["paid","已付清"],["reconciliation","待核对"]];
-	const approvalLabels = {pending:"审批中",approved:"已通过",rejected:"已拒绝",terminated:"已终止",withdrawn:"已撤回",unknown:"待核对",eligible:"来源审批通过",blocked:"需复核"};
+	const oldDefaultColumns = [
+		"source_id",
+		"source_status",
+		"source_company",
+		"applicant",
+		"account_nature",
+		"summary",
+		"amount",
+		"paid_amount",
+		"pending_amount",
+		"currency",
+		"project",
+		"payee_name",
+		"needed_payment_date",
+		"general_manager_approval",
+		"remark",
+		"actions",
+	];
+	const quickTabs = [
+		["pending_work", "待办理"],
+		["all", "全部申请"],
+		["approvals_running", "审批中"],
+		["paid", "已付清"],
+		["reconciliation", "待核对"],
+	];
+	const approvalLabels = {
+		pending: "审批中",
+		approved: "已通过",
+		rejected: "已拒绝",
+		terminated: "已终止",
+		withdrawn: "已撤回",
+		unknown: "待核对",
+		eligible: "来源审批通过",
+		blocked: "需复核",
+	};
 	const sortFields = ["request_date", "amount", "applicant", "source_id", "company", "modified"];
 	const filterFields = [
 		"keyword",
@@ -55,12 +91,21 @@
 		"date_to",
 		"quick_tab",
 	];
-	const exportFields = new Set(columns.filter(col => col.fieldname !== "actions").map(col => col.fieldname));
+	const exportFields = new Set(
+		columns.filter((col) => col.fieldname !== "actions").map((col) => col.fieldname)
+	);
 	function migratePreferences(value) {
 		if (value?.version === preferenceVersion) return value;
 		const previous = value?.version === 3 && value?.columns;
-		return { ...value, version: preferenceVersion, columns: Array.isArray(previous) &&
-			JSON.stringify(previous) !== JSON.stringify(oldDefaultColumns) ? previous : defaultColumns };
+		return {
+			...value,
+			version: preferenceVersion,
+			columns:
+				Array.isArray(previous) &&
+				JSON.stringify(previous) !== JSON.stringify(oldDefaultColumns)
+					? previous
+					: defaultColumns,
+		};
 	}
 	function filters(values = {}) {
 		const result = {};
@@ -72,7 +117,7 @@
 			["application_type", ["payment", "reimbursement", "unclassified"], "申请类型"],
 			["source_status", ["未付款", "部分付款", "已付款", "付款待核对"], "来源付款状态"],
 			["approval_state", Object.keys(approvalLabels), "审批状态"],
-			["quick_tab", [...quickTabs.map(row=>row[0]), "pending_payment"], "快捷筛选"],
+			["quick_tab", [...quickTabs.map((row) => row[0]), "pending_payment"], "快捷筛选"],
 		]) {
 			if (result[field] && !allowed.includes(result[field]))
 				throw new Error(t("{0}无效", [t(label)]));
@@ -100,7 +145,11 @@
 	}
 	function defaultQuickFilters() {
 		const today = root.frappe.datetime.get_today();
-		return { quick_tab: "pending_work", date_from: root.frappe.datetime.add_days(today, -179), date_to: today };
+		return {
+			quick_tab: "pending_work",
+			date_from: root.frappe.datetime.add_days(today, -179),
+			date_to: today,
+		};
 	}
 	// Display rounds decimal text without changing the exact text used by financial controls.
 	function money(value) {
@@ -120,16 +169,26 @@
 			{ payment: "付款申请", reimbursement: "费用报销", unclassified: "待分类" }[value] ||
 				"待分类"
 		);
-	const approvalLabel = (value) => t(Object.prototype.hasOwnProperty.call(approvalLabels,value)?approvalLabels[value]:"需复核");
+	const approvalLabel = (value) =>
+		t(
+			Object.prototype.hasOwnProperty.call(approvalLabels, value)
+				? approvalLabels[value]
+				: "需复核"
+		);
 	function aggregateMoney(row, field) {
 		const total = money(row[field]);
 		const known = money(row.known_totals?.[field]);
-		return total + (total === "—" && known !== "—"
-			? ` <small class="text-muted">（${esc(t("已知"))} ${known}）</small>` : "");
+		return (
+			total +
+			(total === "—" && known !== "—"
+				? ` <small class="text-muted">（${esc(t("已知"))} ${known}）</small>`
+				: "")
+		);
 	}
 	function scopeLabel(c) {
-		return c.quick?.company ? t("范围：法律公司 {0}", [c.quick.company]) :
-			t("范围：全部可访问公司（页头当前公司不限制此页）");
+		return c.quick?.company
+			? t("范围：法律公司 {0}", [c.quick.company])
+			: t("范围：全部可访问公司（页头当前公司不限制此页）");
 	}
 	function summary(c) {
 		const totals = c.providerPayload?.currency_totals || {};
@@ -137,60 +196,163 @@
 			.map(
 				([currency, row]) =>
 					`${esc(currency || t("币种未明确"))} · ${esc(t("申请金额"))} ${aggregateMoney(
-						row, "amount"
+						row,
+						"amount"
 					)} · ${esc(t("累计已付"))} ${aggregateMoney(row, "paid_amount")} · ${esc(
 						t("剩余待付")
 					)} ${aggregateMoney(row, "pending_amount")}${
 						row.incomplete
 							? ` <span class="text-warning">${esc(t("金额不完整，需复核"))}</span>`
 							: ""
-					}${row.anomaly_count > 0 ? ` <span class="text-danger">${esc(t("异常付款"))} ${esc(row.anomaly_count)} · ${esc(t("未计入正常余额"))}</span>` : ""
+					}${
+						row.anomaly_count > 0
+							? ` <span class="text-danger">${esc(t("异常付款"))} ${esc(
+									row.anomaly_count
+							  )} · ${esc(t("未计入正常余额"))}</span>`
+							: ""
 					}`
 			)
 			.join("<br>");
-		const payload = c.providerPayload || {}, review = payload.review_counts || {};
+		const payload = c.providerPayload || {},
+			review = payload.review_counts || {};
 		if (!payload.company_overview) return currencyLines;
 		const scope = scopeLabel(c);
 		const reviewLine = [
-			["公司待确认", review.unmapped], ["历史公司待复核", review.stale],
-			["付款证据待核对", review.payment_unknown], ["审批证据待同步", review.approval_evidence_missing],
-		].map(([label, count]) => `${esc(t(label))} ${esc(count ?? 0)}`).join(" · ");
+			["公司待确认", review.unmapped],
+			["历史公司待复核", review.stale],
+			["付款证据待核对", review.payment_unknown],
+			["审批证据待同步", review.approval_evidence_missing],
+		]
+			.map(([label, count]) => `${esc(t(label))} ${esc(count ?? 0)}`)
+			.join(" · ");
 		const sourceScope = payload.source_scope || {};
-		const scopeNote = ["oa", "oa_cashier"].includes(sourceScope.mode) ?
-			`<p class="text-muted">${esc(t("当前 OA 范围：中国区域 {0} 至 {1} 的 {2} 类指定审批模板。申请额可能包含审批中或未通过记录。", [sourceScope.start_date, sourceScope.end_date, sourceScope.process_templates]))}</p>` : "";
-		const companyRows = payload.company_overview.flatMap(entry => Object.entries(entry.currencies || {}).map(([currency, row]) =>
-			`<tr><td>${esc(entry.company || t("归属待核对"))}</td><td>${esc(currency || t("币种未明确"))}</td><td>${esc(entry.currency_counts?.[currency] ?? entry.count)}</td><td>${aggregateMoney(row, "amount")}</td><td>${aggregateMoney(row, "paid_amount")}</td></tr>`)).join("");
-		const overview = `<details class="dlp-operating-company-overview" open><summary>${esc(t("按法律公司查看申请与付款"))}</summary>${scopeNote}<p class="text-muted">${esc(t("公司汇总包含所有快捷标签；日期筛选按申请日期，付款额为所选申请的累计已核实付款。"))}</p><div class="dlp-operating-company-overview-table"><table><thead><tr>${["法律公司 / 归属", "币种", "申请单数", "申请金额", "已核实付款额"].map(label => `<th>${esc(t(label))}</th>`).join("")}</tr></thead><tbody>${companyRows || `<tr><td colspan="5">${esc(t("没有符合条件的申请"))}</td></tr>`}</tbody></table></div><p class="text-muted">${esc(t("归属待核对的金额不计入任何子公司；申请和付款不等于 ERP 已入账费用，入账金额请以总账为准。"))}</p></details>`;
+		const scopeNote = ["oa", "oa_cashier"].includes(sourceScope.mode)
+			? `<p class="text-muted">${esc(
+					t(
+						"当前 OA 范围：中国区域 {0} 至 {1} 的 {2} 类指定审批模板。申请额可能包含审批中或未通过记录。",
+						[
+							sourceScope.start_date,
+							sourceScope.end_date,
+							sourceScope.process_templates,
+						]
+					)
+			  )}</p>`
+			: "";
+		const companyRows = payload.company_overview
+			.flatMap((entry) =>
+				Object.entries(entry.currencies || {}).map(
+					([currency, row]) =>
+						`<tr><td>${esc(entry.company || t("归属待核对"))}</td><td>${esc(
+							currency || t("币种未明确")
+						)}</td><td>${esc(
+							entry.currency_counts?.[currency] ?? entry.count
+						)}</td><td>${aggregateMoney(row, "amount")}</td><td>${aggregateMoney(
+							row,
+							"paid_amount"
+						)}</td></tr>`
+				)
+			)
+			.join("");
+		const overview = `<details class="dlp-operating-company-overview" open><summary>${esc(
+			t("按法律公司查看申请与付款")
+		)}</summary>${scopeNote}<p class="text-muted">${esc(
+			t("公司汇总包含所有快捷标签；日期筛选按申请日期，付款额为所选申请的累计已核实付款。")
+		)}</p><div class="dlp-operating-company-overview-table"><table><thead><tr>${[
+			"法律公司 / 归属",
+			"币种",
+			"申请单数",
+			"申请金额",
+			"已核实付款额",
+		]
+			.map((label) => `<th>${esc(t(label))}</th>`)
+			.join("")}</tr></thead><tbody>${
+			companyRows || `<tr><td colspan="5">${esc(t("没有符合条件的申请"))}</td></tr>`
+		}</tbody></table></div><p class="text-muted">${esc(
+			t(
+				"归属待核对的金额不计入任何子公司；申请和付款不等于 ERP 已入账费用，入账金额请以总账为准。"
+			)
+		)}</p></details>`;
 		return `${currencyLines}${currencyLines ? "<br>" : ""}<small>${esc(scope)} · ${reviewLine}</small>${overview}`;
 	}
 	function renderValue(field, doc) {
-		if (doc.projection_conflicts?.includes(field)) return `<span class="dlp-operating-ellipsis text-warning" title="${esc(t("来源字段冲突，待核对"))}">${esc(t("待核对"))}</span>`;
+		if (doc.projection_conflicts?.includes(field))
+			return `<span class="dlp-operating-ellipsis text-warning" title="${esc(
+				t("来源字段冲突，待核对")
+			)}">${esc(t("待核对"))}</span>`;
 		if (field === "source_id") {
-			const original = root.DeepLinkERPOperatingExpenseDrawer?.dingTalkOriginalLink(doc.original_url);
-			return original ? `<a class="dlp-operating-ellipsis" href="${esc(original.desktop_url)}" title="${esc(t("需安装并登录钉钉，原单权限由钉钉校验。"))}">${esc(doc.approval_no || "—")}</a>` : `<span class="dlp-operating-ellipsis" title="${esc(doc.approval_no || "")}">${esc(doc.approval_no || "—")}</span>`;
+			const original = root.DeepLinkERPOperatingExpenseDrawer?.dingTalkOriginalLink(
+				doc.original_url
+			);
+			return original
+				? `<a class="dlp-operating-ellipsis" href="${esc(
+						original.desktop_url
+				  )}" title="${esc(t("需安装并登录钉钉，原单权限由钉钉校验。"))}">${esc(
+						doc.approval_no || "—"
+				  )}</a>`
+				: `<span class="dlp-operating-ellipsis" title="${esc(
+						doc.approval_no || ""
+				  )}">${esc(doc.approval_no || "—")}</span>`;
 		}
 		if (["amount", "paid_amount", "pending_amount"].includes(field)) return money(doc[field]);
 		if (field === "company") {
 			const state = doc.company_review_state || (!doc.company ? "unmapped" : "confirmed");
 			const label = state === "stale" ? "历史归属待复核" : "公司待确认";
-			return state === "confirmed" ? `<span class="dlp-operating-ellipsis" title="${esc(doc.company || "")}">${esc(doc.company || "—")}</span>` :
-				`<span class="dlp-operating-ellipsis" title="${esc(doc.company || "")}">${esc(doc.company || "—")}</span><small class="text-warning">${esc(t(label))}</small>`;
+			return state === "confirmed"
+				? `<span class="dlp-operating-ellipsis" title="${esc(doc.company || "")}">${esc(
+						doc.company || "—"
+				  )}</span>`
+				: `<span class="dlp-operating-ellipsis" title="${esc(doc.company || "")}">${esc(
+						doc.company || "—"
+				  )}</span><small class="text-warning">${esc(t(label))}</small>`;
 		}
 		if (field === "effective_application_type") return esc(typeLabel(doc[field]));
 		if (field === "approval_state")
 			return `<span class="${
-				["eligible","approved"].includes(doc[field]) ? "is-approved" : ["pending"].includes(doc[field]) ? "is-pending" : "is-review"
+				["eligible", "approved"].includes(doc[field])
+					? "is-approved"
+					: ["pending"].includes(doc[field])
+					? "is-pending"
+					: "is-review"
 			} dlp-operating-badge">${esc(approvalLabel(doc[field]))}</span>`;
 		if (field === "source_status") {
-			const blocker = String(doc.blocking_reason || "").split("；").map(t).join("；");
-			return `<div class="dlp-operating-work-status"><div><span class="dlp-operating-badge ${doc[field]==="已付款"?"is-approved":doc[field]==="部分付款"?"is-pending":"is-review"}">${esc(t(doc[field]||"待核对"))}</span><small class="text-muted">${esc(approvalLabel(doc.approval_state))}</small></div>${blocker ? `<small class="dlp-operating-ellipsis text-warning" title="${esc(blocker)}">${esc(blocker)}</small>` : ""}</div>`;
+			const blocker = String(doc.blocking_reason || "")
+				.split("；")
+				.map(t)
+				.join("；");
+			return `<div class="dlp-operating-work-status"><div><span class="dlp-operating-badge ${
+				doc[field] === "已付款"
+					? "is-approved"
+					: doc[field] === "部分付款"
+					? "is-pending"
+					: "is-review"
+			}">${esc(t(doc[field] || "待核对"))}</span><small class="text-muted">${esc(
+				approvalLabel(doc.approval_state)
+			)}</small></div>${
+				blocker
+					? `<small class="dlp-operating-ellipsis text-warning" title="${esc(
+							blocker
+					  )}">${esc(blocker)}</small>`
+					: ""
+			}</div>`;
 		}
 		if (field === "finance_status") return esc(t(doc[field] || "未确认"));
 		if (field === "actions") {
-			const needsCompanyReview = doc.company_review_state && doc.company_review_state !== "confirmed";
-			const actions = [["payments","付款明细"],["approvals","查看审批"]];
-			if (needsCompanyReview && root.DeepLinkERPOperatingExpenseDrawer?.isManager?.()) actions.unshift(["request","复核公司"]);
-			return `<div class="dlp-operating-row-actions">${actions.map(([tab,label])=>`<button type="button" class="btn btn-link btn-xs dlp-operating-open" data-source="${esc(doc.source_id||doc.name)}" data-tab="${tab}">${esc(t(label))}</button>`).join("")}</div>`;
+			const needsCompanyReview =
+				doc.company_review_state && doc.company_review_state !== "confirmed";
+			const actions = [
+				["payments", "付款明细"],
+				["approvals", "查看审批"],
+			];
+			if (needsCompanyReview && root.DeepLinkERPOperatingExpenseDrawer?.isManager?.())
+				actions.unshift(["request", "复核公司"]);
+			return `<div class="dlp-operating-row-actions">${actions
+				.map(
+					([tab, label]) =>
+						`<button type="button" class="btn btn-link btn-xs dlp-operating-open" data-source="${esc(
+							doc.source_id || doc.name
+						)}" data-tab="${tab}">${esc(t(label))}</button>`
+				)
+				.join("")}</div>`;
 		}
 		return `<span class="dlp-operating-ellipsis" title="${esc(
 			doc[field] ?? ""
@@ -200,7 +362,11 @@
 		const args = {
 			filters: JSON.stringify(currentFilters(c)),
 			order_by: orderBy(c.providerOrderBy),
-			columns: JSON.stringify(c.preferences.columns.filter(field => exportFields.has(field)).map(field => field === "source_id" ? "display_source_id" : field)),
+			columns: JSON.stringify(
+				c.preferences.columns
+					.filter((field) => exportFields.has(field))
+					.map((field) => (field === "source_id" ? "display_source_id" : field))
+			),
 		};
 		if (!root.DeepLinkERPPurchaseOrderExport?.downloadWorkbook)
 			await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_order_export.js");
@@ -221,26 +387,50 @@
 			property: "--dlp-operating-result-max-height",
 			headerSelector: ".dlp-po-grid-header",
 			rowSelector: ".dlp-po-grid-row",
-			observeTargets: [
-				c.$filters?.[0]?.parentElement,
-				c.$toolbar?.[0],
-				c.$paging?.[0],
-			],
+			observeTargets: [c.$filters?.[0]?.parentElement, c.$toolbar?.[0], c.$paging?.[0]],
 		});
 	}
 	function mountControls(c) {
 		c.quick.quick_tab ||= "pending_work";
 		c.$summary.appendTo(c.list.$result.parent(".result-container"));
-		c.$operatingTabs=root.$(`<nav class="dlp-operating-list-tabs" aria-label="${esc(t("运营支出筛选"))}">${quickTabs.map(([value,label])=>`<button type="button" class="btn btn-default btn-sm" data-quick-tab="${value}">${esc(t(label))}</button>`).join("")}</nav>`).insertBefore(c.$toolbar);
-		c.updateOperatingTabs=()=>{
-			const selected=c.quick.quick_tab||"pending_work", counts=c.providerPayload?.tab_counts;
-			for(const [value,label] of quickTabs) c.$operatingTabs.find(`[data-quick-tab="${value}"]`)
-				.text(t(label)+(Number.isInteger(counts?.[value]) ? ` (${counts[value]})` : ""))
-				.toggleClass("active",value===selected).attr("aria-pressed",String(value===selected));
+		c.$operatingTabs = root
+			.$(
+				`<nav class="dlp-operating-list-tabs" aria-label="${esc(
+					t("运营支出筛选")
+				)}">${quickTabs
+					.map(
+						([value, label]) =>
+							`<button type="button" class="btn btn-default btn-sm" data-quick-tab="${value}">${esc(
+								t(label)
+							)}</button>`
+					)
+					.join("")}</nav>`
+			)
+			.insertBefore(c.$toolbar);
+		c.updateOperatingTabs = () => {
+			const selected = c.quick.quick_tab || "pending_work",
+				counts = c.providerPayload?.tab_counts;
+			for (const [value, label] of quickTabs)
+				c.$operatingTabs
+					.find(`[data-quick-tab="${value}"]`)
+					.text(
+						t(label) + (Number.isInteger(counts?.[value]) ? ` (${counts[value]})` : "")
+					)
+					.toggleClass("active", value === selected)
+					.attr("aria-pressed", String(value === selected));
 		};
-		c.$operatingTabs.on("click.dlpOperating","[data-quick-tab]",async event=>{c.quick.quick_tab=event.currentTarget.dataset.quickTab;c.setPage(0);c.updateOperatingTabs();await c.refresh();});
+		c.$operatingTabs.on("click.dlpOperating", "[data-quick-tab]", async (event) => {
+			c.quick.quick_tab = event.currentTarget.dataset.quickTab;
+			c.setPage(0);
+			c.updateOperatingTabs();
+			await c.refresh();
+		});
 		c.updateOperatingTabs();
-		root.$(`<button type="button" class="btn btn-default btn-sm">${esc(t("恢复推荐列"))}</button>`).appendTo(c.$toolbar).on("click.dlpOperating",()=>c.setColumns(defaultColumns));
+		root.$(
+			`<button type="button" class="btn btn-default btn-sm">${esc(t("恢复推荐列"))}</button>`
+		)
+			.appendTo(c.$toolbar)
+			.on("click.dlpOperating", () => c.setColumns(defaultColumns));
 		root.$(
 			`<button type="button" class="btn btn-default btn-sm">${esc(t("清空筛选"))}</button>`
 		)
@@ -256,7 +446,11 @@
 				.on("click.dlpOperating", () =>
 					root.DeepLinkERPOperatingExpenseDrawer.openSettings(() => c.refresh())
 				);
-			root.$(`<button type="button" class="btn btn-default btn-sm">${esc(t("Synchronize Data"))}</button>`)
+			root.$(
+				`<button type="button" class="btn btn-default btn-sm">${esc(
+					t("Synchronize Data")
+				)}</button>`
+			)
 				.appendTo(c.$toolbar)
 				.on("click.dlpOperating", () =>
 					root.DeepLinkERPOperatingExpenseDrawer.openSync(() => c.refresh())
@@ -283,7 +477,13 @@
 			});
 		c.$operatingNotice = root
 			.$('<p class="text-muted dlp-operating-notice"></p>')
-			.text(scopeLabel(c) + " · " + t("仅登记已发生的付款，不向银行转账；凭证另行保存草稿。") + " " + t("本页不提供批量付款"))
+			.text(
+				scopeLabel(c) +
+					" · " +
+					t("仅登记已发生的付款，不向银行转账；凭证另行保存草稿。") +
+					" " +
+					t("本页不提供批量付款")
+			)
 			.insertAfter(c.$filters);
 	}
 	function grid() {
@@ -312,7 +512,12 @@
 			["application_type", "Select", "\npayment\nreimbursement\nunclassified", "申请类型"],
 			["applicant", "Data", null, "申请人"],
 			["source_status", "Select", "\n未付款\n部分付款\n已付款\n付款待核对", "来源付款状态"],
-			["approval_state", "Select", "\npending\napproved\nrejected\nterminated\nwithdrawn\nunknown\neligible\nblocked", "审批状态"],
+			[
+				"approval_state",
+				"Select",
+				"\npending\napproved\nrejected\nterminated\nwithdrawn\nunknown\neligible\nblocked",
+				"审批状态",
+			],
 			["date_from", "Date", null, "申请开始日期"],
 			["date_to", "Date", null, "申请结束日期"],
 		].map(([fieldname, fieldtype, options, label]) => ({
@@ -342,7 +547,11 @@
 			dates: ["request_date", "needed_payment_date"],
 			dismissInitialOnboarding: true,
 			optionLabels: {
-				company_review: {unmapped:"公司待确认",stale:"历史公司待复核",confirmed:"已确认"},
+				company_review: {
+					unmapped: "公司待确认",
+					stale: "历史公司待复核",
+					confirmed: "已确认",
+				},
 				application_type: {
 					payment: "付款申请",
 					reimbursement: "费用报销",
@@ -360,7 +569,17 @@
 				summary,
 				exportCurrent,
 				mountControls,
-				onPayload: (c) => {c.updateOperatingTabs?.();c.$operatingNotice?.text(scopeLabel(c) + " · " + t("仅登记已发生的付款，不向银行转账；凭证另行保存草稿。") + " " + t("本页不提供批量付款"));fit(c);},
+				onPayload: (c) => {
+					c.updateOperatingTabs?.();
+					c.$operatingNotice?.text(
+						scopeLabel(c) +
+							" · " +
+							t("仅登记已发生的付款，不向银行转账；凭证另行保存草稿。") +
+							" " +
+							t("本页不提供批量付款")
+					);
+					fit(c);
+				},
 			},
 			afterRender: (c) => fit(c),
 			emptyLabel: t("没有符合条件的运营支出来源"),

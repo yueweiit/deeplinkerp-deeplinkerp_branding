@@ -58,27 +58,55 @@ const recognizedDetail = (docstatus = 0) => {
 };
 const api = create({});
 test("drawer presents four concise sections and preserves raw source facts in a foldout", () => {
- const a=create({DeepLinkERPOperatingExpenses:{money:String,approvalLabel:()=>"审批通过",typeLabel:()=>"付款申请"}});
- const html=a.sourceHTML(detail());
- for(const tab of ["request","approvals","payments","vouchers"]) assert.match(html,new RegExp(`data-operating-pane="${tab}"`));
- assert.match(html,/dlp-operating-hero/); assert.match(html,/<details/); assert.match(html,/累计已付/);
+	const a = create({
+		DeepLinkERPOperatingExpenses: {
+			money: String,
+			approvalLabel: () => "审批通过",
+			typeLabel: () => "付款申请",
+		},
+	});
+	const html = a.sourceHTML(detail());
+	for (const tab of ["request", "approvals", "payments", "vouchers"])
+		assert.match(html, new RegExp(`data-operating-pane="${tab}"`));
+	assert.match(html, /dlp-operating-hero/);
+	assert.match(html, /<details/);
+	assert.match(html, /累计已付/);
 });
 test("drawer business title and one money strip show real progress with readonly historical payment cards", () => {
- const a=create({DeepLinkERPOperatingExpenses:require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),DeepLinkERPOperatingPaymentPanel:require("../deeplinkerp_branding/public/js/operating_payment_panel.js")({})});
- const d=detail();
- Object.assign(d.source,{summary:"办公室服务费报销",approval_no:"AP-1",approval_state:"pending",source_status:"部分付款",amount:"1000.00",paid_amount:"300.00",pending_amount:"700.00",current_approver:"王出纳"});
- const html=a.sourceHTML(d);
- assert.match(html,/<h3>办公室服务费报销<\/h3>/);
- assert.equal((html.match(/class="dlp-operating-money-strip"/g)||[]).length,1);
- assert.match(html,/aria-valuenow="30"/);
- assert.match(html,/审批中/);
- assert.match(html,/dlp-operating-payment-card[^]*来源：历史付款/);
- assert.doesNotMatch(html,/办理付款|data-payment-delete/);
+	const a = create({
+		DeepLinkERPOperatingExpenses:
+			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
+		DeepLinkERPOperatingPaymentPanel:
+			require("../deeplinkerp_branding/public/js/operating_payment_panel.js")({}),
+	});
+	const d = detail();
+	Object.assign(d.source, {
+		summary: "办公室服务费报销",
+		approval_no: "AP-1",
+		approval_state: "pending",
+		source_status: "部分付款",
+		amount: "1000.00",
+		paid_amount: "300.00",
+		pending_amount: "700.00",
+		current_approver: "王出纳",
+	});
+	const html = a.sourceHTML(d);
+	assert.match(html, /<h3>办公室服务费报销<\/h3>/);
+	assert.equal((html.match(/class="dlp-operating-money-strip"/g) || []).length, 1);
+	assert.match(html, /aria-valuenow="30"/);
+	assert.match(html, /审批中/);
+	assert.match(html, /dlp-operating-payment-card[^]*来源：历史付款/);
+	assert.doesNotMatch(html, /办理付款|data-payment-delete/);
 });
 test("drawer application number is the original DingTalk link without a duplicate hero button", () => {
-	const a=create({DeepLinkERPOperatingExpenses:require("../deeplinkerp_branding/public/js/operating_expenses.js")({})});
-	const d=detail();d.source.approval_no="NO<&";d.source.original_url="https://aflow.dingtalk.com/?procInstId=instance-1";
-	const hero=a.sourceHTML(d).split('</header>',1)[0];
+	const a = create({
+		DeepLinkERPOperatingExpenses:
+			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
+	});
+	const d = detail();
+	d.source.approval_no = "NO<&";
+	d.source.original_url = "https://aflow.dingtalk.com/?procInstId=instance-1";
+	const hero = a.sourceHTML(d).split("</header>", 1)[0];
 	assert.match(hero, /<a[^>]+href="dingtalk:\/\/[^>]+>NO&lt;&amp;<\/a>/);
 	assert.doesNotMatch(hero, /class="btn|dlp-operating-hero-actions|>钉钉原单</);
 });
@@ -86,8 +114,13 @@ test("cashier approval decisions and reported payment state remain separately la
 	const d = detail();
 	d.source.source_status = "付款待核对";
 	d.source.cashier_reported_payment_status = "已付款";
-	d.source.approvals.raw = { cashier_general_manager_approval: "同意付款", cashier_finance_review: "已付款" };
-	const a = create({ DeepLinkERPOperatingExpenses: { money: String, approvalLabel: () => "需复核" } });
+	d.source.approvals.raw = {
+		cashier_general_manager_approval: "同意付款",
+		cashier_finance_review: "已付款",
+	};
+	const a = create({
+		DeepLinkERPOperatingExpenses: { money: String, approvalLabel: () => "需复核" },
+	});
 	const html = a.sourceHTML(d);
 	assert.match(html, /出纳总经理审批.*同意付款/);
 	assert.match(html, /出纳原付款状态.*已付款/);
@@ -116,22 +149,45 @@ function drawer() {
 		error() {},
 	};
 }
-test("operating workflow distinguishes cancellable reads from saved mapping and voucher writes",async()=>{
- const modes=[],d=drawer();d.setBusy=(value,operation)=>{d.busy=value;if(value)modes.push(operation);};
- const a=create(host(async req=>({message:req.method.endsWith("get_operating_expense_detail")?detail():req.method.endsWith("save_mapping")?{mapping:detail().mapping}:{fingerprint:"preview",source_version:"v1",accounts:[]}})));
- const w=a.workflow(d,"source:1");
- await w.load();await w.save();await w.preview();await w.create();
- assert.deepEqual(modes,["read","write","read","write"]);
+test("operating workflow distinguishes cancellable reads from saved mapping and voucher writes", async () => {
+	const modes = [],
+		d = drawer();
+	d.setBusy = (value, operation) => {
+		d.busy = value;
+		if (value) modes.push(operation);
+	};
+	const a = create(
+		host(async (req) => ({
+			message: req.method.endsWith("get_operating_expense_detail")
+				? detail()
+				: req.method.endsWith("save_mapping")
+				? { mapping: detail().mapping }
+				: { fingerprint: "preview", source_version: "v1", accounts: [] },
+		}))
+	);
+	const w = a.workflow(d, "source:1");
+	await w.load();
+	await w.save();
+	await w.preview();
+	await w.create();
+	assert.deepEqual(modes, ["read", "write", "read", "write"]);
 });
 
 test("legal company save uses the existing write gate and preserves detail on failure", async () => {
-	const d = drawer(), calls = [];
+	const d = drawer(),
+		calls = [];
 	const original = { ...detail(), company: null };
-	const a = create(host(async (req) => {
-		calls.push(req);
-		if (req.method.endsWith("get_operating_expense_detail")) return { message: original };
-		throw { _server_messages: JSON.stringify([JSON.stringify({ message: "操作冲突，法律公司未保存，请稍后重试。" })]) };
-	}));
+	const a = create(
+		host(async (req) => {
+			calls.push(req);
+			if (req.method.endsWith("get_operating_expense_detail")) return { message: original };
+			throw {
+				_server_messages: JSON.stringify([
+					JSON.stringify({ message: "操作冲突，法律公司未保存，请稍后重试。" }),
+				]),
+			};
+		})
+	);
 	const w = a.workflow(d, "source:1");
 	await w.load();
 	await assert.rejects(() => w.saveCompany("C"), /法律公司未保存/);
@@ -144,12 +200,18 @@ test("legal company save uses the existing write gate and preserves detail on fa
 
 test("pending legal company save cannot dispatch twice or refresh a closed drawer", async () => {
 	let finish;
-	const d = drawer(), calls = [], invalidations = [];
-	const a = create(host(async (req) => {
-		calls.push(req);
-		if (req.method.endsWith("get_operating_expense_detail")) return { message: detail() };
-		return new Promise((resolve) => { finish = () => resolve({ message: { company: "C" } }); });
-	}));
+	const d = drawer(),
+		calls = [],
+		invalidations = [];
+	const a = create(
+		host(async (req) => {
+			calls.push(req);
+			if (req.method.endsWith("get_operating_expense_detail")) return { message: detail() };
+			return new Promise((resolve) => {
+				finish = () => resolve({ message: { company: "C" } });
+			});
+		})
+	);
 	const w = a.workflow(d, "source:1", { onInvalidate: () => invalidations.push(true) });
 	await w.load();
 	const saving = w.saveCompany("C");
@@ -244,8 +306,16 @@ test("original approval links use the established DingTalk client route and one 
 	assert.equal(typeof api.dingTalkOriginalLink, "function");
 	const link = api.dingTalkOriginalLink(official);
 	assert.equal(link.official_url, official);
-	assert.equal(link.mobile_url, `https://aflow.dingtalk.com/dingtalk/mobile/homepage.htm?showmenu=false&dd_progress=false#/approval?procInstId=${instance}`);
-	assert.equal(link.desktop_url, `dingtalk://dingtalkclient/page/link?url=${encodeURIComponent(link.mobile_url)}&pc_slide=true`);
+	assert.equal(
+		link.mobile_url,
+		`https://aflow.dingtalk.com/dingtalk/mobile/homepage.htm?showmenu=false&dd_progress=false#/approval?procInstId=${instance}`
+	);
+	assert.equal(
+		link.desktop_url,
+		`dingtalk://dingtalkclient/page/link?url=${encodeURIComponent(
+			link.mobile_url
+		)}&pc_slide=true`
+	);
 	assert.equal(api.dingTalkOriginalLink(link.mobile_url).desktop_url, link.desktop_url);
 	for (const value of [
 		"javascript:alert(1)",
@@ -254,10 +324,13 @@ test("original approval links use the established DingTalk client route and one 
 		`${official}#/approval?procInstId=other`,
 		"https://aflow.dingtalk.com/?procInstId=%3Cscript%3E",
 		"https://aflow.dingtalk.com/?id=1",
-	]) assert.equal(api.dingTalkOriginalLink(value), null);
+	])
+		assert.equal(api.dingTalkOriginalLink(value), null);
 	const d = detail();
 	d.source.original_url = official;
-	const html = create({DeepLinkERPOperatingExpenses: {money: String, approvalLabel: () => "审批通过"}}).sourceHTML(d);
+	const html = create({
+		DeepLinkERPOperatingExpenses: { money: String, approvalLabel: () => "审批通过" },
+	}).sourceHTML(d);
 	assert.match(html, /href="dingtalk:\/\/dingtalkclient\/page\/link\?/);
 	assert.match(html, /需安装并登录钉钉/);
 	assert.match(html, /网页原单链接/);
@@ -650,16 +723,25 @@ test("source evidence view separates original approved facts, cashier payment ev
 });
 test("derived settlement status is translated without altering raw source evidence", () => {
 	const a = create({
-		__: (text) => text === "尚未核销" ? "Pendiente de conciliación" : text,
+		__: (text) => (text === "尚未核销" ? "Pendiente de conciliación" : text),
 		DeepLinkERPOperatingExpenses:
 			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
 	});
 	const d = recognizedDetail();
 	d.source.application_type_raw = "尚未核销";
-	d.events.push({ journal_entry: "JE-pay", docstatus: 0, operation: "payment",
-		payment_source_id: "pay:1", settlement_state: "尚未核销" });
-	const preview = { company: "C", posting_date: "2026-10-01",
-		settlement_state: "尚未核销", accounts: [] };
+	d.events.push({
+		journal_entry: "JE-pay",
+		docstatus: 0,
+		operation: "payment",
+		payment_source_id: "pay:1",
+		settlement_state: "尚未核销",
+	});
+	const preview = {
+		company: "C",
+		posting_date: "2026-10-01",
+		settlement_state: "尚未核销",
+		accounts: [],
+	};
 	const original = JSON.stringify({ d, preview });
 	assert.match(a.sourceHTML(d), /Pendiente de conciliación/);
 	assert.match(a.sourceHTML(d), /原始申请类型.*尚未核销/);
@@ -997,9 +1079,16 @@ test("OA source preview works without a cashier token and never starts sync impl
 			session: { user: "Administrator" },
 			call: async (req) => {
 				calls.push(req.method);
-				return { message: req.method.endsWith("get_sync_settings")
-					? { enabled: 0, token_configured: false, source_mode: "oa", company_mappings: { Legal: "C" } }
-					: { preview_fingerprint: "oa-preview", sources: [], has_more: false } };
+				return {
+					message: req.method.endsWith("get_sync_settings")
+						? {
+								enabled: 0,
+								token_configured: false,
+								source_mode: "oa",
+								company_mappings: { Legal: "C" },
+						  }
+						: { preview_fingerprint: "oa-preview", sources: [], has_more: false },
+				};
 			},
 		},
 	});
@@ -1172,7 +1261,8 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 		DeepLinkERPOperatingExpenses:
 			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
 		DeepLinkERPOperatingExpenseSettings: {
-			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}), createDialog: () => d,
+			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}),
+			createDialog: () => d,
 		},
 		DeepLinkERPPurchasePayments: {
 			createDrawer: () => d,
@@ -1215,7 +1305,8 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 		controls.filter((control) => control.df.fieldname === name).at(-1);
 	const click = async (label) => buttons.get(label).at(-1).handlers["click.dlpDrawer"]();
 	await a.openSettings();
-	for (const label of ["停用同步", "预览来源与公司映射", "确认启用同步", "Synchronize Now"]) assert.equal(buttons.has(label), false);
+	for (const label of ["停用同步", "预览来源与公司映射", "确认启用同步", "Synchronize Now"])
+		assert.equal(buttons.has(label), false);
 	assert.equal(lastControl("confirm_sync_preview"), undefined);
 	const deletedLink = lastControl("company_map_0_company");
 	await buttons.get("移除")[0].handlers["click.dlpDrawer"]();
@@ -1256,8 +1347,11 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 		"A save rebuild also rejects old Link callbacks"
 	);
 	assert.deepEqual(errors, []);
-	assert.deepEqual(requests, ["get_sync_settings", "save_sync_settings", "save_sync_settings", "save_sync_settings"],
-		"opening and saving configuration must not preview, enable or run synchronization");
+	assert.deepEqual(
+		requests,
+		["get_sync_settings", "save_sync_settings", "save_sync_settings", "save_sync_settings"],
+		"opening and saving configuration must not preview, enable or run synchronization"
+	);
 });
 test("settlement terms stay unavailable until the mapping has a saved explicit payable rate", () => {
 	assert.equal(typeof api.canEditPayment, "function");
@@ -1343,7 +1437,8 @@ test("separate sync dialog keeps the explicit preview confirmation and no editab
 		},
 		DeepLinkERPOperatingExpenses: { typeLabel: () => "付款申请" },
 		DeepLinkERPOperatingExpenseSettings: {
-			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}), createDialog: () => d,
+			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}),
+			createDialog: () => d,
 		},
 		DeepLinkERPPurchasePayments: {
 			createDrawer: () => d,
@@ -1351,20 +1446,26 @@ test("separate sync dialog keeps the explicit preview confirmation and no editab
 		},
 		frappe: {
 			...host(async (req) => ({
-				message: req.method.endsWith("preview_sync") ? {
-					preview_fingerprint: "preview-1",
-					sources: [
-						{ source_id: "mapped", application_type: "payment", company: "C" },
-						{ source_id: "pending", application_type: "payment", company: null },
-					],
-					has_more: true,
-				} : {
-					enabled: 0,
-					source_mode: "oa",
-					company_mappings: { Legal: "C" },
-					source_mode: sourceMode,
-					source_url: sourceUrl,
-				},
+				message: req.method.endsWith("preview_sync")
+					? {
+							preview_fingerprint: "preview-1",
+							sources: [
+								{ source_id: "mapped", application_type: "payment", company: "C" },
+								{
+									source_id: "pending",
+									application_type: "payment",
+									company: null,
+								},
+							],
+							has_more: true,
+					  }
+					: {
+							enabled: 0,
+							source_mode: "oa",
+							company_mappings: { Legal: "C" },
+							source_mode: sourceMode,
+							source_url: sourceUrl,
+					  },
 			})).frappe,
 			session: { user: "Administrator" },
 			ui: {
@@ -1384,12 +1485,21 @@ test("separate sync dialog keeps the explicit preview confirmation and no editab
 	});
 	assert.equal(typeof a.openSync, "function");
 	await a.openSync();
-	assert.equal(defs.find((df) => df.fieldname === "api_token"), undefined);
-	assert.equal(defs.find((df) => df.fieldname === "approval_templates"), undefined);
+	assert.equal(
+		defs.find((df) => df.fieldname === "api_token"),
+		undefined
+	);
+	assert.equal(
+		defs.find((df) => df.fieldname === "approval_templates"),
+		undefined
+	);
 	assert.equal(buttons.has("Save Settings"), false);
 	assert.equal(buttons.has("Synchronize Now"), true);
 	assert.equal(defs.find((df) => df.fieldname === "confirm_sync_preview").fieldtype, "Check");
-	assert.match(defs.find((df) => df.fieldname === "confirm_sync_preview").label, /未映射来源仅以待核对状态导入/);
+	assert.match(
+		defs.find((df) => df.fieldname === "confirm_sync_preview").label,
+		/未映射来源仅以待核对状态导入/
+	);
 	assert.match(html.join(""), /当前来源模式.*OA 审批接口/);
 	assert.doesNotMatch(html.join(""), /出纳接口|同步密钥/);
 	assert.doesNotMatch(html.join(""), /name="source_url"/);
@@ -2006,9 +2116,16 @@ test("server validation messages remain readable through silent RPC rejection an
 	assert.equal(saved, 0);
 	assert.equal(w.canCreate("pay:1"), false);
 });
-async function typeSwitchingDrawer(mapped = false, reviewCompany = false, companyReviewLocked = false) {
+async function typeSwitchingDrawer(
+	mapped = false,
+	reviewCompany = false,
+	companyReviewLocked = false
+) {
 	const controls = [],
-		disposed = [], requests = [], buttons = new Map(), htmlWrites = [];
+		disposed = [],
+		requests = [],
+		buttons = new Map(),
+		htmlWrites = [];
 	const item = detail();
 	if (reviewCompany) {
 		item.issues = "原法律公司映射已移除，需要复核";
@@ -2076,7 +2193,7 @@ async function typeSwitchingDrawer(mapped = false, reviewCompany = false, compan
 	d.panel = new Surface();
 	d.controls = [];
 	const root = {
-		$: markup => new Surface(markup),
+		$: (markup) => new Surface(markup),
 		DeepLinkERPOperatingExpenses:
 			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
 		DeepLinkERPPurchasePayments: {
@@ -2087,8 +2204,15 @@ async function typeSwitchingDrawer(mapped = false, reviewCompany = false, compan
 			},
 		},
 		frappe: {
-			...host(async req => {requests.push(req); return { message: req.method.endsWith("save_mapping") ? {mapping: JSON.parse(req.args.mapping)} : item };}).frappe,
-			...(reviewCompany ? {session:{user:"Administrator"}} : {}),
+			...host(async (req) => {
+				requests.push(req);
+				return {
+					message: req.method.endsWith("save_mapping")
+						? { mapping: JSON.parse(req.args.mapping) }
+						: item,
+				};
+			}).frappe,
+			...(reviewCompany ? { session: { user: "Administrator" } } : {}),
 			ui: {
 				form: {
 					make_control: ({ df }) => {
@@ -2115,22 +2239,22 @@ async function typeSwitchingDrawer(mapped = false, reviewCompany = false, compan
 	const a = create(root);
 	const current = (field) => controls.filter((control) => control.df.fieldname === field).at(-1);
 	await a.open("source:1");
-	return {a, d, root, current, controls, disposed, requests, buttons, htmlWrites, item};
+	return { a, d, root, current, controls, disposed, requests, buttons, htmlWrites, item };
 }
 test("historical company review offers an audited reconfirmation control", async () => {
-	const {current, buttons} = await typeSwitchingDrawer(false, true);
+	const { current, buttons } = await typeSwitchingDrawer(false, true);
 	assert.equal(current("legal_company").get_value(), "C");
 	assert.equal(current("legal_company").df.label, "重新确认法律公司");
 	assert.ok(buttons.has("重新确认法律公司"));
 });
 test("historical company with financial confirmation offers no company save control", async () => {
-	const {current, buttons, htmlWrites} = await typeSwitchingDrawer(true, true, true);
+	const { current, buttons, htmlWrites } = await typeSwitchingDrawer(true, true, true);
 	assert.equal(current("legal_company"), undefined);
 	assert.equal(buttons.has("重新确认法律公司"), false);
-	assert.ok(htmlWrites.some(html => html.includes("已有财务确认，无法在此修改法律公司")));
+	assert.ok(htmlWrites.some((html) => html.includes("已有财务确认，无法在此修改法律公司")));
 });
 test("unclassified type switching rebuilds searchable native party Links and isolates old control callbacks", async () => {
-	const {current, disposed, item} = await typeSwitchingDrawer();
+	const { current, disposed, item } = await typeSwitchingDrawer();
 	assert.equal(current("party").$input, undefined);
 	const initialType = current("application_type");
 	await current("classification").set_value("retain this");
@@ -2166,30 +2290,43 @@ test("unclassified type switching rebuilds searchable native party Links and iso
 test("advanced mapping rebuilds confirm dirty payment inputs before disposing their mounted controls", async () => {
 	for (const cause of ["type", "allocation", "save"]) {
 		const h = await typeSwitchingDrawer(true);
-		let confirmation, checks = 0;
+		let confirmation,
+			checks = 0;
 		h.d.paymentDirty = () => true;
-		h.root.frappe.confirm = (_message, yes, no) => {checks++; confirmation = {yes, no};};
-		const original = h.current("classification"), load = h.d.loadId;
+		h.root.frappe.confirm = (_message, yes, no) => {
+			checks++;
+			confirmation = { yes, no };
+		};
+		const original = h.current("classification"),
+			load = h.d.loadId;
 		const rebuild = async () => {
 			if (cause === "type") {
 				const control = h.current("application_type");
-				await control.set_value(control.value === "reimbursement" ? "payment" : "reimbursement");
+				await control.set_value(
+					control.value === "reimbursement" ? "payment" : "reimbursement"
+				);
 				control.df.change();
-			} else await h.buttons.get(cause === "allocation" ? "新增费用分摊" : "保存财务映射").handlers["click.dlpDrawer"]();
+			} else
+				await h.buttons
+					.get(cause === "allocation" ? "新增费用分摊" : "保存财务映射")
+					.handlers["click.dlpDrawer"]();
 		};
 		const declined = rebuild();
-		await new Promise(resolve => setImmediate(resolve));
+		await new Promise((resolve) => setImmediate(resolve));
 		assert.ok(confirmation, `${cause} must use the existing unsaved-input confirmation`);
 		assert.equal(h.d.loadId, load);
 		assert.equal(h.disposed.includes(original), false);
-		confirmation.no(); await declined;
-		await new Promise(resolve => setImmediate(resolve));
+		confirmation.no();
+		await declined;
+		await new Promise((resolve) => setImmediate(resolve));
 		assert.equal(h.current("classification"), original);
 		assert.equal(h.d.paymentDirty(), true);
 		const accepted = rebuild();
-		await new Promise(resolve => setImmediate(resolve));
-		assert.equal(checks, 2); confirmation.yes(); await accepted;
-		await new Promise(resolve => setImmediate(resolve));
+		await new Promise((resolve) => setImmediate(resolve));
+		assert.equal(checks, 2);
+		confirmation.yes();
+		await accepted;
+		await new Promise((resolve) => setImmediate(resolve));
 		assert.equal(h.disposed.includes(original), true);
 		assert.equal(h.d.loadId, load + 1);
 	}
@@ -2198,11 +2335,15 @@ test("leaving the drawer during payment-input discard confirmation cancels the p
 	const h = await typeSwitchingDrawer(true);
 	let accept;
 	h.d.paymentDirty = () => true;
-	h.root.frappe.confirm = (_message, yes) => {accept = yes;};
+	h.root.frappe.confirm = (_message, yes) => {
+		accept = yes;
+	};
 	const load = h.d.loadId;
 	const pending = h.buttons.get("新增费用分摊").handlers["click.dlpDrawer"]();
 	assert.equal(typeof accept, "function");
-	h.d.close(); accept(); await pending;
+	h.d.close();
+	accept();
+	await pending;
 	assert.equal(h.d.loadId, load);
 	assert.equal(h.disposed.length, 0);
 });
@@ -2215,61 +2356,124 @@ test("declined mapping rebuilds leave type party and allocations unchanged in th
 		if (cause === "type") {
 			await h.current("application_type").set_value("reimbursement");
 			h.current("application_type").df.change();
-			await new Promise(resolve => setImmediate(resolve));
-		} else await h.buttons.get(cause === "add" ? "新增费用分摊" : "移除").handlers["click.dlpDrawer"]();
+			await new Promise((resolve) => setImmediate(resolve));
+		} else
+			await h.buttons
+				.get(cause === "add" ? "新增费用分摊" : "移除")
+				.handlers["click.dlpDrawer"]();
 		h.d.paymentDirty = () => false;
 		await h.buttons.get("保存财务映射").handlers["click.dlpDrawer"]();
-		const saved = h.requests.find(req => req.method.endsWith("save_mapping"));
+		const saved = h.requests.find((req) => req.method.endsWith("save_mapping"));
 		const values = saved && JSON.parse(saved.args.mapping);
-		outcomes.push({cause, typeControl: h.current("application_type").value, type: values?.application_type, partyType: values?.party_type, party: values?.party, lines: values?.expense_lines});
+		outcomes.push({
+			cause,
+			typeControl: h.current("application_type").value,
+			type: values?.application_type,
+			partyType: values?.party_type,
+			party: values?.party,
+			lines: values?.expense_lines,
+		});
 	}
-	assert.deepEqual(outcomes, ["add", "remove", "type"].map(cause => ({cause, typeControl: "payment", type: "payment", partyType: "Supplier", party: "S", lines: detail().mapping.expense_lines})));
+	assert.deepEqual(
+		outcomes,
+		["add", "remove", "type"].map((cause) => ({
+			cause,
+			typeControl: "payment",
+			type: "payment",
+			partyType: "Supplier",
+			party: "S",
+			lines: detail().mapping.expense_lines,
+		}))
+	);
 });
 test("operating full-document warning predicate reuses live mapping and payment dirty state", async () => {
 	const h = await typeSwitchingDrawer(true);
 	assert.equal(typeof h.d.beforeUnloadShouldBlock, "function");
 	assert.equal(h.d.beforeUnloadShouldBlock(), false);
-	h.d.paymentDirty = () => true;assert.equal(h.d.beforeUnloadShouldBlock(), true);
+	h.d.paymentDirty = () => true;
+	assert.equal(h.d.beforeUnloadShouldBlock(), true);
 	h.d.paymentDirty = () => false;
-	await h.current("classification").set_value("changed");h.current("classification").df.change();
+	await h.current("classification").set_value("changed");
+	h.current("classification").df.change();
 	assert.equal(h.d.beforeUnloadShouldBlock(), true);
 	await h.buttons.get("保存财务映射").handlers["click.dlpDrawer"]();
 	assert.equal(h.d.beforeUnloadShouldBlock(), false);
 });
 
 test("OA settings cannot preview or synchronize against an older cashier backend", async () => {
-    for (const mode of ["cashier", "oa_cashier", undefined]) {
-        const a = create({ frappe: { ...host().frappe, session: { user: "Administrator" },
-            call: async () => ({ message: { enabled: 1, source_mode: mode, token_configured: true, company_mappings: {} } }) } });
-        const w = a.settingsWorkflow(drawer());
-        await w.load();
-        assert.equal(w.canPreview(), false);
-        assert.equal(w.canSync(), false);
-    }
+	for (const mode of ["cashier", "oa_cashier", undefined]) {
+		const a = create({
+			frappe: {
+				...host().frappe,
+				session: { user: "Administrator" },
+				call: async () => ({
+					message: {
+						enabled: 1,
+						source_mode: mode,
+						token_configured: true,
+						company_mappings: {},
+					},
+				}),
+			},
+		});
+		const w = a.settingsWorkflow(drawer());
+		await w.load();
+		assert.equal(w.canPreview(), false);
+		assert.equal(w.canSync(), false);
+	}
 });
 
 test("template changes invalidate preview and save with the loaded configuration version", async () => {
-    const requests=[], templates=[{enabled:1,template_name:"Original",process_code:"PROC-A"}];
-    const h=host(async req=>{
-        requests.push(req);
-        return {message:req.method.endsWith("preview_sync") ? {preview_fingerprint:"p",sources:[]} :
-            {enabled:0,source_mode:"oa",company_mappings:{},approval_templates:templates,config_version:"v1"}};
-    });h.frappe.session={user:"Administrator"};
-    const a=create(h), w=a.settingsWorkflow(drawer());await w.load();await w.preview();w.confirm(true);
-    assert.equal(w.canEnable(),true);w.setTemplates([{...templates[0],enabled:0}]);
-    assert.equal(w.canEnable(),false);assert.equal(w.canPreview(),false);
-    await w.save();const req=requests.find(req=>req.method.endsWith("save_sync_settings"));
-    assert.equal(req.args.expected_config_version,"v1");assert.equal(JSON.parse(req.args.approval_templates)[0].enabled,0);
+	const requests = [],
+		templates = [{ enabled: 1, template_name: "Original", process_code: "PROC-A" }];
+	const h = host(async (req) => {
+		requests.push(req);
+		return {
+			message: req.method.endsWith("preview_sync")
+				? { preview_fingerprint: "p", sources: [] }
+				: {
+						enabled: 0,
+						source_mode: "oa",
+						company_mappings: {},
+						approval_templates: templates,
+						config_version: "v1",
+				  },
+		};
+	});
+	h.frappe.session = { user: "Administrator" };
+	const a = create(h),
+		w = a.settingsWorkflow(drawer());
+	await w.load();
+	await w.preview();
+	w.confirm(true);
+	assert.equal(w.canEnable(), true);
+	w.setTemplates([{ ...templates[0], enabled: 0 }]);
+	assert.equal(w.canEnable(), false);
+	assert.equal(w.canPreview(), false);
+	await w.save();
+	const req = requests.find((req) => req.method.endsWith("save_sync_settings"));
+	assert.equal(req.args.expected_config_version, "v1");
+	assert.equal(JSON.parse(req.args.approval_templates)[0].enabled, 0);
 });
 test("company history groups retain distinct original names and hide per-application decisions", () => {
-    const api=require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({});
-    const groups=api.groups([{source_company:"Old name",company:"C"},{source_company:"New name",company:"C"},
-        {source_company:"source:private-application",company:"C"},{source_company:"Other",company:"D"}]);
-    assert.deepEqual(groups.map(g=>[g.company,g.aliases.map(a=>a.index)]),[["C",[0,1]],["D",[3]]]);
+	const api = require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({});
+	const groups = api.groups([
+		{ source_company: "Old name", company: "C" },
+		{ source_company: "New name", company: "C" },
+		{ source_company: "source:private-application", company: "C" },
+		{ source_company: "Other", company: "D" },
+	]);
+	assert.deepEqual(
+		groups.map((g) => [g.company, g.aliases.map((a) => a.index)]),
+		[
+			["C", [0, 1]],
+			["D", [3]],
+		]
+	);
 });
 
 test("both configuration and synchronization dialogs require a system manager before any request", async () => {
-    const a = create(host(() => assert.fail("unauthorized settings request")));
-    await assert.rejects(() => a.openSettings(), /仅系统管理员/);
-    await assert.rejects(() => a.openSync(), /仅系统管理员/);
+	const a = create(host(() => assert.fail("unauthorized settings request")));
+	await assert.rejects(() => a.openSettings(), /仅系统管理员/);
+	await assert.rejects(() => a.openSync(), /仅系统管理员/);
 });

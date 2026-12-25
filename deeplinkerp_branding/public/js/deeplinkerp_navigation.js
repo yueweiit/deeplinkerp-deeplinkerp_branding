@@ -13,9 +13,9 @@
 		"ai assistant": "bot",
 		"china finance": "file-text",
 		"mexico expenses": "receipt-text",
-        "china operating expenses": "receipt-text",
-        "运营支出（cn）": "receipt-text",
-        "gastos operativos (cn)": "receipt-text",
+		"china operating expenses": "receipt-text",
+		"运营支出（cn）": "receipt-text",
+		"gastos operativos (cn)": "receipt-text",
 		"支出（cn）": "receipt-text",
 		"expenses (cn)": "receipt-text",
 		"gastos (cn)": "receipt-text",
@@ -51,8 +51,25 @@
 		["china finance", "中国财务", "财务"],
 		["expense management", "支出管理", "gestión de gastos"],
 		["overseas costing", "overseas cost", "overseas cost workbench", "海外成本核算"],
-		["mexico expenses", "operating expenses (mx)", "运营支出（mx）", "gastos operativos (mx)", "expenses (mx)", "费用支出（mx）", "gastos (mx)", "支出（mx）"],
-		["china operating expenses", "operating expenses (cn)", "运营支出（cn）", "gastos operativos (cn)", "支出（cn）", "expenses (cn)", "gastos (cn)"],
+		[
+			"mexico expenses",
+			"operating expenses (mx)",
+			"运营支出（mx）",
+			"gastos operativos (mx)",
+			"expenses (mx)",
+			"费用支出（mx）",
+			"gastos (mx)",
+			"支出（mx）",
+		],
+		[
+			"china operating expenses",
+			"operating expenses (cn)",
+			"运营支出（cn）",
+			"gastos operativos (cn)",
+			"支出（cn）",
+			"expenses (cn)",
+			"gastos (cn)",
+		],
 		["projects", "项目"],
 		["quality", "质量"],
 		["subcontracting", "委外"],
@@ -130,27 +147,54 @@
 		const icon = (authorizedIcons || []).find((item) => desktopIconKey(item) === key);
 		const present = runtimeLayout.some((item) => desktopIconKey(item) === key);
 		if (!icon || icon.hidden === 1 || icon.hidden === "1") {
-			return present ? runtimeLayout.filter((item) => desktopIconKey(item) !== key) : runtimeLayout;
+			return present
+				? runtimeLayout.filter((item) => desktopIconKey(item) !== key)
+				: runtimeLayout;
 		}
 		if (present) return runtimeLayout;
-		const lastIndex = Math.max(-1, ...runtimeLayout.map((item) => Number(item.idx)).filter(Number.isFinite));
+		const lastIndex = Math.max(
+			-1,
+			...runtimeLayout.map((item) => Number(item.idx)).filter(Number.isFinite)
+		);
 		// Add only this new, permission-filtered entry in memory. Keep user layout choices intact.
 		return [...runtimeLayout, { ...icon, idx: lastIndex + 1 }];
 	}
 
-    function restoreNativeBudgetPlacement(authorizedIcons, runtimeLayout) {
-        if (!Array.isArray(runtimeLayout) || !(authorizedIcons || []).some((icon) => desktopIconKey(icon) === "china operating expenses")) return runtimeLayout;
-        const native = authorizedIcons.find((icon) => desktopIconKey(icon) === "budget" && icon.parent_icon === "Accounting");
-        if (!native || !runtimeLayout.some((icon) => desktopIconKey(icon) === "budget" && icon.parent_icon !== "Accounting")) return runtimeLayout;
-        return runtimeLayout.map((icon) => desktopIconKey(icon) === "budget" ? {...icon, parent_icon:native.parent_icon, idx:native.idx} : icon);
-    }
+	function restoreNativeBudgetPlacement(authorizedIcons, runtimeLayout) {
+		if (
+			!Array.isArray(runtimeLayout) ||
+			!(authorizedIcons || []).some(
+				(icon) => desktopIconKey(icon) === "china operating expenses"
+			)
+		)
+			return runtimeLayout;
+		const native = authorizedIcons.find(
+			(icon) => desktopIconKey(icon) === "budget" && icon.parent_icon === "Accounting"
+		);
+		if (
+			!native ||
+			!runtimeLayout.some(
+				(icon) => desktopIconKey(icon) === "budget" && icon.parent_icon !== "Accounting"
+			)
+		)
+			return runtimeLayout;
+		return runtimeLayout.map((icon) =>
+			desktopIconKey(icon) === "budget"
+				? { ...icon, parent_icon: native.parent_icon, idx: native.idx }
+				: icon
+		);
+	}
 
-    function includeMexicoExpenseDesktopIcon(authorizedIcons, runtimeLayout) {
-        return includeExpenseDesktopIcon(authorizedIcons, runtimeLayout, "mexico expenses");
-    }
-    function includeChinaExpenseDesktopIcon(authorizedIcons, runtimeLayout) {
-        return includeExpenseDesktopIcon(authorizedIcons, restoreNativeBudgetPlacement(authorizedIcons, runtimeLayout), "china operating expenses");
-    }
+	function includeMexicoExpenseDesktopIcon(authorizedIcons, runtimeLayout) {
+		return includeExpenseDesktopIcon(authorizedIcons, runtimeLayout, "mexico expenses");
+	}
+	function includeChinaExpenseDesktopIcon(authorizedIcons, runtimeLayout) {
+		return includeExpenseDesktopIcon(
+			authorizedIcons,
+			restoreNativeBudgetPlacement(authorizedIcons, runtimeLayout),
+			"china operating expenses"
+		);
+	}
 
 	function replaceNavigationRoot(top, nativeItems, buildNavigation) {
 		top.appendChild(nativeItems);
@@ -235,11 +279,7 @@
 		return true;
 	}
 
-	function restoreDesktopSidebarExpansion(
-		navigation,
-		sidebarContainer,
-		isNarrowViewport
-	) {
+	function restoreDesktopSidebarExpansion(navigation, sidebarContainer, isNarrowViewport) {
 		const shouldRestore = Boolean(
 			navigation?.dataset.restoreSidebarExpanded === "true" &&
 				sidebarContainer &&
@@ -253,9 +293,7 @@
 		if (!navigation) return new Set();
 		return new Set(
 			Array.from(
-				navigation.querySelectorAll(
-					`.dlp-mes-navigation__group[data-${attribute}="true"]`
-				)
+				navigation.querySelectorAll(`.dlp-mes-navigation__group[data-${attribute}="true"]`)
 			)
 				.map((group) => group.dataset.navigationKey)
 				.filter(Boolean)
@@ -338,7 +376,9 @@
 			const base = new URL(origin);
 			const target = new URL(href, base);
 			const path = normalizePath(target.pathname);
-			return target.origin === base.origin && (path === "/desk" || path.startsWith("/desk/"));
+			return (
+				target.origin === base.origin && (path === "/desk" || path.startsWith("/desk/"))
+			);
 		} catch (error) {
 			return false;
 		}
@@ -348,12 +388,16 @@
 		// Frappe renders URL items with target=_blank, even for its own Desk.
 		// Capture works for late-rendered classic and DL sidebars. Keep native
 		// routing (including modifier-clicks) and all genuinely external links.
-		document.addEventListener("click", (event) => {
-			const link = event.target?.closest?.(".body-sidebar-container a.item-anchor");
-			if (link && isInternalDeskLink(link.getAttribute("href"), origin)) {
-				link.removeAttribute("target");
-			}
-		}, true);
+		document.addEventListener(
+			"click",
+			(event) => {
+				const link = event.target?.closest?.(".body-sidebar-container a.item-anchor");
+				if (link && isInternalDeskLink(link.getAttribute("href"), origin)) {
+					link.removeAttribute("target");
+				}
+			},
+			true
+		);
 	}
 
 	function routesMatch(candidate, current) {
@@ -387,7 +431,8 @@
 
 	function getNavigationDisplayLabel(node) {
 		const aliases = nodeAliases(node);
-		if (aliases.includes("deeplinkerp settings") || aliases.includes("erpnext settings")) return "Settings";
+		if (aliases.includes("deeplinkerp settings") || aliases.includes("erpnext settings"))
+			return "Settings";
 		if (aliases.includes("logistics")) return "Logistics";
 		if (aliases.includes("china finance") || aliases.includes("中国财务")) return "Finance";
 		return node?.translated_label || node?.label || node?.name || "";
@@ -424,10 +469,12 @@
 		if (!container) return false;
 		const buttons = Array.from(container.children);
 		const icons = new Map((controller.items || []).map((icon) => [icon.label, icon]));
-		const ordered = arrangeNavigationRoots(buttons.map((element) => ({
-			...(icons.get(element.dataset.iconLabel) || { label: element.dataset.iconLabel }),
-			element,
-		}))).map((item) => item.element);
+		const ordered = arrangeNavigationRoots(
+			buttons.map((element) => ({
+				...(icons.get(element.dataset.iconLabel) || { label: element.dataset.iconLabel }),
+				element,
+			}))
+		).map((item) => item.element);
 		if (ordered.every((button, index) => button === buttons[index])) return false;
 		ordered.forEach((button) => container.appendChild(button));
 		return true;
@@ -520,16 +567,18 @@
 	}
 
 	function findByExactRoute(items, route) {
-		return findPath(items, (item) => {
-			const candidate = nodeRoute(item);
-			return candidate && normalizeRoute(candidate).path === route.path;
-		}, []);
+		return findPath(
+			items,
+			(item) => {
+				const candidate = nodeRoute(item);
+				return candidate && normalizeRoute(candidate).path === route.path;
+			},
+			[]
+		);
 	}
 
 	function sidebarItemAliases(item) {
-		return [item?.label, item?.name, item?.link_to]
-			.map(normalizeIdentity)
-			.filter(Boolean);
+		return [item?.label, item?.name, item?.link_to].map(normalizeIdentity).filter(Boolean);
 	}
 
 	function flattenSidebarItems(items) {
@@ -621,9 +670,7 @@
 		);
 		const nativeWorkspacePath = findBySidebar(items, nativeWorkspaceLabel);
 		const currentSidebarPath = findBySidebar(items, currentSidebar);
-		const nativeOwnerPath = nativeActivePath.length
-			? nativeActivePath
-			: nativeWorkspacePath;
+		const nativeOwnerPath = nativeActivePath.length ? nativeActivePath : nativeWorkspacePath;
 		const nativeOwnerKey = nativeOwnerPath.at(-1)?.key || "";
 		let activePath = findBySidebar(items, normalizedRoute.sidebar);
 		if (!activePath.length) activePath = findByExactRoute(items, normalizedRoute);
@@ -635,8 +682,8 @@
 		const activeLeaf = activePath.at(-1) || null;
 		const exactRoute = Boolean(
 			activeLeaf &&
-			nodeRoute(activeLeaf) &&
-			normalizeRoute(nodeRoute(activeLeaf)).path === normalizedRoute.path
+				nodeRoute(activeLeaf) &&
+				normalizeRoute(nodeRoute(activeLeaf)).path === normalizedRoute.path
 		);
 		let activeItem = null;
 		let nativeHostKey = "";
@@ -658,11 +705,13 @@
 						)
 				);
 				const hasNativeChildren = Boolean(
-					(nativeSidebar && nativeSidebar.items?.length) || (isActive && nativeLeafSelected)
+					(nativeSidebar && nativeSidebar.items?.length) ||
+						(isActive && nativeLeafSelected)
 				);
 				node.workspaceSidebar = nativeSidebar;
 				node.hasNativeChildren = hasNativeChildren;
-				node.isOpen = activeKeys.has(node.key) && (node.children.length > 0 || hasNativeChildren);
+				node.isOpen =
+					activeKeys.has(node.key) && (node.children.length > 0 || hasNativeChildren);
 				const hasSelectedNativeLeaf = Boolean(
 					hasNativeChildren &&
 						(normalizedRoute.sidebar ||
@@ -711,7 +760,7 @@
 		getNavigationDisplayLabel,
 		getNavigationIcon,
 		includeMexicoExpenseDesktopIcon,
-        includeChinaExpenseDesktopIcon,
+		includeChinaExpenseDesktopIcon,
 		isInternalDeskLink,
 		normalizeRoute,
 		observeNativeSidebarChanges,

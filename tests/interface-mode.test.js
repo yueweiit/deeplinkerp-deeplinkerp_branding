@@ -140,7 +140,10 @@ test("normalizes missing or invalid boot state to DL mode", () => {
 		effectiveMode: "dl",
 		canManageCompanyDefault: false,
 	});
-	assert.equal(getModeState({ deeplinkerp_interface_mode: { effective_mode: "legacy" } }).effectiveMode, "dl");
+	assert.equal(
+		getModeState({ deeplinkerp_interface_mode: { effective_mode: "legacy" } }).effectiveMode,
+		"dl"
+	);
 });
 
 test("uses the server resolved effective mode without recalculating precedence", () => {
@@ -163,7 +166,10 @@ test("builds follow-company, classic, and DL choices from the boot payload", () 
 		(value) => value
 	);
 
-	assert.deepEqual(options.map((option) => option.value), ["follow_company", "classic", "dl"]);
+	assert.deepEqual(
+		options.map((option) => option.value),
+		["follow_company", "classic", "dl"]
+	);
 	assert.match(options[0].label, /Classic Mode/);
 	assert.equal(options[0].checked, false);
 	assert.equal(options[1].checked, false);
@@ -203,10 +209,7 @@ test("starts one synchronous preparation only for an explicit DL boot mode", () 
 
 test("does not prepare classic or missing boot state", () => {
 	const startDLPreparation = productionFunction("startDLPreparation");
-	for (const boot of [
-		{},
-		{ deeplinkerp_interface_mode: { effective_mode: "classic" } },
-	]) {
+	for (const boot of [{}, { deeplinkerp_interface_mode: { effective_mode: "classic" } }]) {
 		const root = new FakeElement("html");
 		const document = new FakeDocument(root);
 		assert.equal(startDLPreparation({ document, boot }), null);
@@ -322,12 +325,18 @@ test("mounts one accessible avatar menu and retains the profile action", () => {
 	const container = root.appendChild(new FakeElement());
 	const userButton = container.appendChild(new FakeElement("a"));
 	userButton.className = "sidebar-user-button";
-	userButton.setAttribute("onclick", "return frappe.ui.toolbar.route_to_user()" );
+	userButton.setAttribute("onclick", "return frappe.ui.toolbar.route_to_user()");
 	const document = new FakeDocument(root);
 	let profileCalls = 0;
 	const frappe = {
 		boot: { deeplinkerp_interface_mode: { company_default: "dl", effective_mode: "dl" } },
-		ui: { toolbar: { route_to_user: () => { profileCalls += 1; } } },
+		ui: {
+			toolbar: {
+				route_to_user: () => {
+					profileCalls += 1;
+				},
+			},
+		},
 	};
 
 	const first = ensureUserMenu({ document, frappe, translate: (value) => value });
@@ -336,11 +345,19 @@ test("mounts one accessible avatar menu and retains the profile action", () => {
 	assert.equal(first, second);
 	assert.equal(userButton.getAttribute("onclick"), null);
 	assert.equal((userButton.listeners.click || []).length, 1);
-	assert.equal(container.children.filter((child) => child.className === "dlp-interface-mode-menu").length, 1);
+	assert.equal(
+		container.children.filter((child) => child.className === "dlp-interface-mode-menu").length,
+		1
+	);
 	assert.equal(first.menu.getAttribute("role"), "menu");
-	const radioItems = first.menu.children.filter((child) => child.getAttribute("role") === "menuitemradio");
+	const radioItems = first.menu.children.filter(
+		(child) => child.getAttribute("role") === "menuitemradio"
+	);
 	assert.equal(radioItems.length, 3);
-	assert.equal(radioItems.filter((item) => item.getAttribute("aria-checked") === "true").length, 1);
+	assert.equal(
+		radioItems.filter((item) => item.getAttribute("aria-checked") === "true").length,
+		1
+	);
 	const profile = first.menu.children.find((child) => child.dataset.action === "profile");
 	profile.dispatch("click");
 	assert.equal(profileCalls, 1);
@@ -450,6 +467,9 @@ test("keeps the user mode menu available outside the DL-only style scope", () =>
 	);
 
 	assert.match(stylesheet, /(?:^|\n)\.dlp-interface-mode-menu\s*\{/);
-	assert.doesNotMatch(stylesheet, /body\.dlp-mes-navigation-enabled\s+\.dlp-interface-mode-menu/);
+	assert.doesNotMatch(
+		stylesheet,
+		/body\.dlp-mes-navigation-enabled\s+\.dlp-interface-mode-menu/
+	);
 	assert.match(stylesheet, /body\.dlp-mes-navigation-enabled[\s\S]*\.dlp-mes-navigation__row/);
 });

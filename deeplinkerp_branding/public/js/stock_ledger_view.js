@@ -8,14 +8,46 @@
 	const t = (key) => __(key, null, "Stock movement");
 	const esc = (value) => frappe.utils.escape_html(value == null ? "" : String(value));
 
-	const PRIMARY_FILTERS = new Set(["company", "from_date", "to_date", "warehouse", "item_code", "voucher_no"]);
+	const PRIMARY_FILTERS = new Set([
+		"company",
+		"from_date",
+		"to_date",
+		"warehouse",
+		"item_code",
+		"voucher_no",
+	]);
 	const ALWAYS_SHOWN = new Set(["item_code", "qty_after_transaction"]);
 	// Cost and item detail columns: only in "Show all columns".
-	const FULL_ONLY = new Set(["item_group", "description", "incoming_rate", "valuation_rate", "in_out_rate", "stock_value"]);
+	const FULL_ONLY = new Set([
+		"item_group",
+		"description",
+		"incoming_rate",
+		"valuation_rate",
+		"in_out_rate",
+		"stock_value",
+	]);
 	// Simple view order; columns not listed keep their place after these.
-	const SIMPLE_ORDER = ["date", "item_code", "item_name", "warehouse", "in_qty", "out_qty", "qty_after_transaction", "stock_uom", "stock_value_difference"];
+	const SIMPLE_ORDER = [
+		"date",
+		"item_code",
+		"item_name",
+		"warehouse",
+		"in_qty",
+		"out_qty",
+		"qty_after_transaction",
+		"stock_uom",
+		"stock_value_difference",
+	];
 	// Shown once in the summary line when every row has the same value.
-	const SHARED_FIELDS = ["date", "warehouse", "item_group", "stock_uom", "brand", "project", "batch_no"];
+	const SHARED_FIELDS = [
+		"date",
+		"warehouse",
+		"item_group",
+		"stock_uom",
+		"brand",
+		"project",
+		"batch_no",
+	];
 	const SHARED_HIDDEN = new Set([...SHARED_FIELDS, "voucher_type", "voucher_no", "company"]);
 	const ABBR = / - [A-Z0-9]{2,8}$/;
 	const MIN_WIDTH = 56;
@@ -63,8 +95,9 @@
 		const inner = header
 			? `<div class="dt-header"><div class="dt-row dt-row-header"><div class="dt-cell dt-cell--header" style="width:auto">${content}</div></div></div>`
 			: `<div class="dt-scrollable" style="width:auto;height:auto;overflow:visible"><div class="dt-row"><div class="dt-cell" style="width:auto">${content}</div></div></div>`;
-		const $probe = $(`<div class="datatable" style="position:absolute;visibility:hidden;left:-9999px;top:0;width:auto">${inner}</div>`)
-			.appendTo(document.body);
+		const $probe = $(
+			`<div class="datatable" style="position:absolute;visibility:hidden;left:-9999px;top:0;width:auto">${inner}</div>`
+		).appendTo(document.body);
 		const el = $probe.find(".dt-cell__content")[0];
 		const style = getComputedStyle(el);
 		canvas = canvas || document.createElement("canvas");
@@ -103,7 +136,9 @@
 					const key = typeof html === "string" ? html : String(html);
 					if (!seen.has(key)) seen.set(key, cell.rough(plainText(html)));
 				});
-				const widestCells = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, CANDIDATES);
+				const widestCells = [...seen.entries()]
+					.sort((a, b) => b[1] - a[1])
+					.slice(0, CANDIDATES);
 				let widest = head.exact(esc(column.name || column.label || "")) + 12;
 				widestCells.forEach(([html]) => (widest = Math.max(widest, cell.exact(html) + 4)));
 				column.width = Math.ceil(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, widest)));
@@ -116,7 +151,9 @@
 		// Leftover space goes to the text columns so the table spans the page.
 		const available = report.$report.width() || report.page.main.width() || 0;
 		const room = available - 60 - columns.reduce((sum, c) => sum + c.width, 0);
-		const textColumns = columns.filter((c) => !["Float", "Int", "Currency", "Percent"].includes(c.fieldtype));
+		const textColumns = columns.filter(
+			(c) => !["Float", "Int", "Currency", "Percent"].includes(c.fieldtype)
+		);
 		if (room > 0 && textColumns.length) {
 			const extra = Math.floor(room / textColumns.length);
 			textColumns.forEach((c) => (c.width += extra));
@@ -161,7 +198,9 @@
 		return Object.assign(column, {
 			format: (...args) => {
 				const html = format(...args);
-				return typeof html === "string" ? html.replace(/ - [A-Z0-9]{2,8}(<\/a>|$)/, "$1") : html;
+				return typeof html === "string"
+					? html.replace(/ - [A-Z0-9]{2,8}(<\/a>|$)/, "$1")
+					: html;
 			},
 		});
 	}
@@ -173,9 +212,13 @@
 			const voucherNo = sameValue(rows, "voucher_no");
 			if (voucherNo) {
 				const voucherType = rows[0].voucher_type;
-				const link = voucherType ? frappe.utils.get_form_link(voucherType, voucherNo) : null;
+				const link = voucherType
+					? frappe.utils.get_form_link(voucherType, voucherNo)
+					: null;
 				const label = esc(voucherNo);
-				parts.push(`<span><span class="text-muted">${esc(__(voucherType || "Voucher No"))}</span>
+				parts.push(`<span><span class="text-muted">${esc(
+					__(voucherType || "Voucher No")
+				)}</span>
 					<b>${link ? `<a href="${link}">${label}</a>` : label}</b></span>`);
 			}
 			SHARED_FIELDS.forEach((field) => {
@@ -185,11 +228,18 @@
 				let text = field === "date" ? shortDateTime(value) : String(value);
 				if (field === "warehouse") text = text.replace(ABBR, "");
 				else if (field === "stock_uom") text = __(text);
-				parts.push(`<span><span class="text-muted">${esc(column ? column.label : __(field))}</span>
+				parts.push(`<span><span class="text-muted">${esc(
+					column ? column.label : __(field)
+				)}</span>
 					<b title="${esc(value)}">${esc(text)}</b></span>`);
 			});
 		}
-		if (rows.length) parts.push(`<span><span class="text-muted">${esc(t("Lines"))}</span> <b>${rows.length}</b></span>`);
+		if (rows.length)
+			parts.push(
+				`<span><span class="text-muted">${esc(t("Lines"))}</span> <b>${
+					rows.length
+				}</b></span>`
+			);
 		const toggle = full ? t("Simple view") : t("Show all columns");
 		$(`<div class="dlp-sl-summary">${parts.join("")}
 			<button class="btn btn-xs btn-default dlp-sl-toggle">${esc(toggle)}</button></div>`)
@@ -218,12 +268,18 @@
 		let folded = 0;
 		report.filters.forEach((filter) => {
 			if (PRIMARY_FILTERS.has(filter.df.fieldname) || !filter.$wrapper) return;
-			filter.$wrapper.addClass("dlp-sl-secondary").toggleClass("dlp-sl-set", hasValue(filter));
+			filter.$wrapper
+				.addClass("dlp-sl-secondary")
+				.toggleClass("dlp-sl-set", hasValue(filter));
 			if (!hasValue(filter)) folded++;
 		});
 		if (!folded) return;
 		form.addClass("dlp-sl-folded");
-		$(`<div class="form-group dlp-sl-more"><button class="btn btn-xs btn-default">${esc(t("More filters"))} (${folded})</button></div>`)
+		$(
+			`<div class="form-group dlp-sl-more"><button class="btn btn-xs btn-default">${esc(
+				t("More filters")
+			)} (${folded})</button></div>`
+		)
 			.appendTo(form)
 			.on("click", "button", () => form.toggleClass("dlp-sl-open"));
 	}
@@ -262,7 +318,9 @@
 
 		const full = isFull();
 		const rows = (this.data || []).filter((row) => row && !row.is_total_row);
-		const visible = (this.columns || []).filter((c) => !c.hidden).map((c) => Object.assign({}, c));
+		const visible = (this.columns || [])
+			.filter((c) => !c.hidden)
+			.map((c) => Object.assign({}, c));
 		const columns = full ? visible : simpleColumns(visible, rows).map(withoutAbbr);
 		this.$report.show(); // the original shows it too; showing first gives the real width
 		fitWidths(this, columns, rows);

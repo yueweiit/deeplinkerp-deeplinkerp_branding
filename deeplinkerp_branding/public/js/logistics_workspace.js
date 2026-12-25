@@ -29,7 +29,11 @@
 		},
 		link: ([, key]) => "/desk/logistics" + (key ? "?panel=" + key : ""),
 		open([, key = "ledger"]) {
-			if (activeWorkspace && frappe.get_route()[0] === "logistics" && !window.DLPDeskFirstLoad?.pending())
+			if (
+				activeWorkspace &&
+				frappe.get_route()[0] === "logistics" &&
+				!window.DLPDeskFirstLoad?.pending()
+			)
 				return activeWorkspace.open(key);
 			return frappe.set_route("logistics", { panel: key });
 		},
@@ -50,15 +54,25 @@
 	let opening;
 	frappe.router?.on?.("change", () => {
 		opening = null;
-		if (frappe.get_route()?.[0] !== "logistics" || frappe.pages?.logistics ||
-			!frappe.boot.page_info?.logistics || frappe.boot.dlp_initial_logistics || location.search ||
-			Object.keys(frappe.route_options || {}).length || !frappe.session?.user ||
-			window.navigator?.onLine === false) return;
+		if (
+			frappe.get_route()?.[0] !== "logistics" ||
+			frappe.pages?.logistics ||
+			!frappe.boot.page_info?.logistics ||
+			frappe.boot.dlp_initial_logistics ||
+			location.search ||
+			Object.keys(frappe.route_options || {}).length ||
+			!frappe.session?.user ||
+			window.navigator?.onLine === false
+		)
+			return;
 		const started = window.performance?.now();
-		const request = Promise.resolve(frappe.call({
-			method: "deeplinkerp_branding.services.logistics_desk.home",
-			type: "GET", args: { view: "combined", year: "follow" },
-		})).then(r => r.message);
+		const request = Promise.resolve(
+			frappe.call({
+				method: "deeplinkerp_branding.services.logistics_desk.home",
+				type: "GET",
+				args: { view: "combined", year: "follow" },
+			})
+		).then((r) => r.message);
 		// The user may navigate away before the Page can consume the promise.
 		request.catch(() => {});
 		opening = { started, request };
@@ -93,7 +107,9 @@
 			[
 				"Logistics",
 				"logistics",
-				frappe.boot.lang === "zh" || frappe.boot.lang?.startsWith("zh-") ? "物流" : __("Logistics"),
+				frappe.boot.lang === "zh" || frappe.boot.lang?.startsWith("zh-")
+					? "物流"
+					: __("Logistics"),
 			],
 			[finance, "finance", __("Finance")],
 			["Deeplinkerp Settings", null, __("Settings")],
@@ -137,7 +153,12 @@
 			}
 		}
 		if (window.DeepLinkApprovalBadges) window.DeepLinkApprovalBadges.paint();
-		else if (!badgesLoading && frappe.session?.user && frappe.session.user !== "Guest" && frappe.require) {
+		else if (
+			!badgesLoading &&
+			frappe.session?.user &&
+			frappe.session.user !== "Guest" &&
+			frappe.require
+		) {
 			badgesLoading = true;
 			frappe.require("/assets/deeplinkerp_branding/js/approval_badges.js?v=1&ext=.js");
 		}
@@ -206,8 +227,11 @@
 	function feeApprovals(links, slot) {
 		const approvals = new Map();
 		for (const item of links || []) {
-			if (item.slot === slot && item.kind === "approval" &&
-				item.url?.startsWith("dingtalk://dingtalkclient/page/link?url=")) {
+			if (
+				item.slot === slot &&
+				item.kind === "approval" &&
+				item.url?.startsWith("dingtalk://dingtalkclient/page/link?url=")
+			) {
 				approvals.set(item.number, item.url);
 			}
 		}
@@ -217,9 +241,12 @@
 	function feeNotes(links, slot, fee, t) {
 		const status = fee?.amount_status || fee?.status;
 		const value = Number(fee?.applied_amount ?? fee?.amount);
-		const pending = ["clearance_fee", "tax_certificate"].includes(slot)
-			&& (status === "MISSING" || (status === "ESTIMATED" && !value));
-		const notes = pending ? [t("待核对 · 未确认是否另收", "Por revisar · Cargo sin confirmar")] : [];
+		const pending =
+			["clearance_fee", "tax_certificate"].includes(slot) &&
+			(status === "MISSING" || (status === "ESTIMATED" && !value));
+		const notes = pending
+			? [t("待核对 · 未确认是否另收", "Por revisar · Cargo sin confirmar")]
+			: [];
 		const groups = new Map();
 		for (const item of links || []) {
 			if (item.slot !== slot) continue;
@@ -231,31 +258,61 @@
 			const sources = new Set();
 			for (const i of items) {
 				if (i.kind === "bill") {
-					sources.add([t("货代账单", "Factura de flete"), i.file, i.sheet,
-						i.row && t("第 " + i.row + " 行", "Fila " + i.row)].filter(Boolean).join(" · "));
+					sources.add(
+						[
+							t("货代账单", "Factura de flete"),
+							i.file,
+							i.sheet,
+							i.row && t("第 " + i.row + " 行", "Fila " + i.row),
+						]
+							.filter(Boolean)
+							.join(" · ")
+					);
 				} else if (i.kind === "erp") {
-					sources.add("ERP " + i.number + " · " + ({
-						back: t("已退回", "Devuelto"), pending: t("审批中", "En revisión"),
-						approved: t("已通过", "Aprobado"), paid: t("已付款", "Pagado"),
-					}[i.state] || t("待核对", "Por revisar")));
+					sources.add(
+						"ERP " +
+							i.number +
+							" · " +
+							({
+								back: t("已退回", "Devuelto"),
+								pending: t("审批中", "En revisión"),
+								approved: t("已通过", "Aprobado"),
+								paid: t("已付款", "Pagado"),
+							}[i.state] || t("待核对", "Por revisar"))
+					);
 				} else {
-					sources.add(t("钉钉 ", "DingTalk ") + i.number + " · " +
-						(i.pending ? t("审批中", "En revisión") : t("已通过", "Aprobado")));
+					sources.add(
+						t("钉钉 ", "DingTalk ") +
+							i.number +
+							" · " +
+							(i.pending ? t("审批中", "En revisión") : t("已通过", "Aprobado"))
+					);
 				}
 			}
 			const item = items[0];
-			const sameCurrency = (fee?.currency === "CNY" ? "RMB" : fee?.currency) === item.currency;
+			const sameCurrency =
+				(fee?.currency === "CNY" ? "RMB" : fee?.currency) === item.currency;
 			const diff = Math.round(Number(item.amount) * 100) - Math.round(value * 100);
-			const comparable = sameCurrency && value > 0 && ["ACTUAL", "ESTIMATED"].includes(status);
-			const several = items.filter(i => i.kind !== "bill").length > 1 ||
-				items.filter(i => i.kind === "bill").length > 1;
-			const check = status === "INCLUDED" ? t("已包含 · 不另计", "Incluido · Sin cargo adicional")
-				: status === "NOT_INCURRED" ? t("未发生 · 不计费", "No incurrido · Sin cargo")
-				: several ? t("多条记录 · 待核对", "Varias partidas · Por revisar")
-				: comparable && diff === 0 && groups.size === 1
-				? t("与当前金额一致", "Importe coincidente")
-				: t("待核对", "Por revisar") + (comparable && diff ?
-					t(" · 与当前差额 ", " · Diferencia ") + (diff > 0 ? "+" : "") + (diff / 100).toFixed(2) : "");
+			const comparable =
+				sameCurrency && value > 0 && ["ACTUAL", "ESTIMATED"].includes(status);
+			const several =
+				items.filter((i) => i.kind !== "bill").length > 1 ||
+				items.filter((i) => i.kind === "bill").length > 1;
+			const check =
+				status === "INCLUDED"
+					? t("已包含 · 不另计", "Incluido · Sin cargo adicional")
+					: status === "NOT_INCURRED"
+					? t("未发生 · 不计费", "No incurrido · Sin cargo")
+					: several
+					? t("多条记录 · 待核对", "Varias partidas · Por revisar")
+					: comparable && diff === 0 && groups.size === 1
+					? t("与当前金额一致", "Importe coincidente")
+					: t("待核对", "Por revisar") +
+					  (comparable && diff
+							? t(" · 与当前差额 ", " · Diferencia ") +
+							  (diff > 0 ? "+" : "") +
+							  (diff / 100).toFixed(2)
+							: "");
 			notes.push([amount, check, ...sources].join(" · "));
 		}
 		return notes;
@@ -264,23 +321,33 @@
 	// Keep the native workbench's fee editor, lease, evidence review and private preview.
 	function installFeeColumns(view) {
 		if (!view.renderMaterialFeeTable) return;
-		const t = (zh, es) => /^es/i.test(frappe.boot.lang || frappe.boot.user?.language || "") ? es : zh;
+		const t = (zh, es) =>
+			/^es/i.test(frappe.boot.lang || frappe.boot.user?.language || "") ? es : zh;
 		const api = "deeplinkerp_branding.services.logistics_costs.";
 		const fetch = view.fetchMaterialFeeSnapshot.bind(view);
 		const render = view.renderMaterialFeeTable.bind(view);
-		let context = {}, uploads = Promise.resolve();
+		let context = {},
+			uploads = Promise.resolve();
 		view.fetchMaterialFeeSnapshot = async (batch, version, state, force) => {
 			if (version || force) {
-				if (context.batch !== batch || (version && context.version !== version)) context = {};
+				if (context.batch !== batch || (version && context.version !== version))
+					context = {};
 				return fetch(batch, version, state, force);
 			}
 			const result = await view.call(api + "open_workspace", {
-				batch_name: batch, page: state.page, page_length: state.pageLength,
+				batch_name: batch,
+				page: state.page,
+				page_length: state.pageLength,
 			});
-			if (view.detailState.batchName === batch) context = {
-				batch, version: result.batch?.current_version, links: result.fee_links,
-				verify: result.can_verify_fees, write: result.can_add_document, refs: result.fee_intake?.references || [],
-			};
+			if (view.detailState.batchName === batch)
+				context = {
+					batch,
+					version: result.batch?.current_version,
+					links: result.fee_links,
+					verify: result.can_verify_fees,
+					write: result.can_add_document,
+					refs: result.fee_intake?.references || [],
+				};
 			return result;
 		};
 
@@ -303,9 +370,13 @@
 			link.dataset.fileUrl = doc.file_url || "";
 			link.dataset.fileName = link.title;
 			const state = document.createElement("small");
-			state.textContent = doc.reference ? t("钉钉参考", "Referencia DingTalk") :
-				doc.validation_status === "VALID" ? t("已核对", "Validado") :
-				doc.validation_status === "INVALID" ? t("无效", "No válido") : t("待核对", "Por validar");
+			state.textContent = doc.reference
+				? t("钉钉参考", "Referencia DingTalk")
+				: doc.validation_status === "VALID"
+				? t("已核对", "Validado")
+				: doc.validation_status === "INVALID"
+				? t("无效", "No válido")
+				: t("待核对", "Por validar");
 			cell.append(link, state);
 		}
 		view.renderMaterialFeeTable = (fees) => {
@@ -314,12 +385,18 @@
 			const table = fragment.content.querySelector(".ocw-mf-fee-table");
 			if (!table) return fragment.innerHTML;
 			table.tHead.rows[0].cells[3].textContent = t("凭证状态", "Comprobantes");
-			const candidates = new Map((view.materialFeeState.fees?.evidence_candidates || [])
-				.map(file => [file.attachment, file]));
-			const byKey = new Map(fees.map(f => [f.logical_fee_key, f]));
+			const candidates = new Map(
+				(view.materialFeeState.fees?.evidence_candidates || []).map((file) => [
+					file.attachment,
+					file,
+				])
+			);
+			const byKey = new Map(fees.map((f) => [f.logical_fee_key, f]));
 			for (const row of table.tBodies[0].rows) {
 				const action = row.querySelector('[data-action="mf-link-evidence"]');
-				const key = action?.dataset.feeKey || row.querySelector("[data-mf-fee-status]")?.dataset.feeKey;
+				const key =
+					action?.dataset.feeKey ||
+					row.querySelector("[data-mf-fee-status]")?.dataset.feeKey;
 				const fee = byKey.get(key);
 				if (!fee) continue;
 				const status = row.querySelector("[data-mf-fee-status]");
@@ -327,19 +404,32 @@
 					status.querySelector('[value="ACTUAL"]').disabled = true;
 					if (status.value === "ACTUAL") {
 						status.disabled = true;
-						row.querySelectorAll("[data-mf-fee-input]").forEach(input => input.disabled = true);
+						row.querySelectorAll("[data-mf-fee-input]").forEach(
+							(input) => (input.disabled = true)
+						);
 					}
 				}
-				if (String(fee.amount_revision || "").startsWith("oa:") && fee.amount_status === "ESTIMATED") {
+				if (
+					String(fee.amount_revision || "").startsWith("oa:") &&
+					fee.amount_status === "ESTIMATED"
+				) {
 					const note = document.createElement("small");
 					note.className = "dlp-oa-estimate";
-					note.textContent = t("钉钉暂估 · 待财务核对", "Estimado de DingTalk · Por validar");
+					note.textContent = t(
+						"钉钉暂估 · 待财务核对",
+						"Estimado de DingTalk · Por validar"
+					);
 					row.cells[0].append(note);
 				}
 				const docs = new Map();
-				const slot = { customs_clearance_fee: "clearance_fee", import_tax: "tax_certificate",
-					international_sea_freight: "bill", international_air_freight: "bill",
-					international_express_fee: "bill" }[key] || key;
+				const slot =
+					{
+						customs_clearance_fee: "clearance_fee",
+						import_tax: "tax_certificate",
+						international_sea_freight: "bill",
+						international_air_freight: "bill",
+						international_express_fee: "bill",
+					}[key] || key;
 				if (!view.materialFeeState.settlementData?.historical) {
 					for (const text of feeNotes(context.links, slot, fee, t)) {
 						const note = document.createElement("small");
@@ -369,17 +459,25 @@
 					if (i === row.cells.length - 1) addColumn(table);
 					proof(row.cells[i++], file);
 				}
-				if (!context.write || view.detailState.readOnly || view.detailState.readonly ||
-					view.materialFeeState.settlementData?.historical || Number(fee.is_final) || !status) continue;
+				if (
+					!context.write ||
+					view.detailState.readOnly ||
+					view.detailState.readonly ||
+					view.materialFeeState.settlementData?.historical ||
+					Number(fee.is_final) ||
+					!status
+				)
+					continue;
 				const button = document.createElement("button");
 				button.type = "button";
 				button.className = "dlp-proof-upload";
 				button.dataset.pickProof = key;
-				const label = {
-					freight_invoice: t("上传运费账单", "Subir factura de flete"),
-					customs_declaration: t("上传清关费凭证", "Subir despacho"),
-					tax_certificate: t("上传完税凭证", "Subir comprobante fiscal"),
-				}[fee.required_evidence_role] || t("上传凭证", "Subir comprobante");
+				const label =
+					{
+						freight_invoice: t("上传运费账单", "Subir factura de flete"),
+						customs_declaration: t("上传清关费凭证", "Subir despacho"),
+						tax_certificate: t("上传完税凭证", "Subir comprobante fiscal"),
+					}[fee.required_evidence_role] || t("上传凭证", "Subir comprobante");
 				button.textContent = label;
 				button.title = label + " · " + row.cells[0].querySelector("strong").textContent;
 				row.cells[3].querySelector("span").after(button);
@@ -390,28 +488,56 @@
 		};
 		view.$root.on("click", "[data-pick-proof]", async ({ currentTarget: button }) => {
 			const key = button.dataset.pickProof;
-			const batch = view.getDetailBatch(), version = view.detailState.versionName;
+			const batch = view.getDetailBatch(),
+				version = view.detailState.versionName;
 			const fee = view.findMaterialFee(key);
 			if (!fee || batch.current_version !== version) return;
 			try {
-				if (!await view.ensureEditSession()) return;
+				if (!(await view.ensureEditSession())) return;
 				const token = view.detailState.editToken;
 				const type = view.detectManualDocumentLogisticsType(batch);
-				const slot = { code: "fee_evidence_" + key, label: fee.expense_category || key, attachmentType: "Other" };
+				const slot = {
+					code: "fee_evidence_" + key,
+					label: fee.expense_category || key,
+					attachmentType: "Other",
+				};
 				new frappe.ui.FileUploader({
-					allow_multiple: true, allow_toggle_private: false, make_attachments_public: false,
+					allow_multiple: true,
+					allow_toggle_private: false,
+					make_attachments_public: false,
 					on_success(file) {
-						uploads = uploads.then(async () => {
-							if (view.detailState.batchName !== batch.name || token !== view.detailState.editToken)
-								throw new Error(t("请回到原批次核对上传资料", "Vuelve al lote para revisar el archivo"));
-							const result = await view.registerManualDocumentAttachment(batch, null, type, slot, file);
-							if (!result?.attachment?.name) return;
-							await view.call(api + "add_fee_document", {
-								batch: batch.name, version, key, attachment: result.attachment.name,
-								edit_token: token, expected_modified: view.detailState.expectedModified,
-							});
-							if (view.detailState.batchName === batch.name) await view.refreshMaterialFeeData();
-						}).catch(error => view.showError(error));
+						uploads = uploads
+							.then(async () => {
+								if (
+									view.detailState.batchName !== batch.name ||
+									token !== view.detailState.editToken
+								)
+									throw new Error(
+										t(
+											"请回到原批次核对上传资料",
+											"Vuelve al lote para revisar el archivo"
+										)
+									);
+								const result = await view.registerManualDocumentAttachment(
+									batch,
+									null,
+									type,
+									slot,
+									file
+								);
+								if (!result?.attachment?.name) return;
+								await view.call(api + "add_fee_document", {
+									batch: batch.name,
+									version,
+									key,
+									attachment: result.attachment.name,
+									edit_token: token,
+									expected_modified: view.detailState.expectedModified,
+								});
+								if (view.detailState.batchName === batch.name)
+									await view.refreshMaterialFeeData();
+							})
+							.catch((error) => view.showError(error));
 					},
 				});
 			} catch (error) {
@@ -424,7 +550,8 @@
 	let cost;
 	let activeCostHost;
 	function canSwitchBatch(batch) {
-		if (!batch || batch === cost?.detailState.batchName || !cost?.hasPendingBatchChanges()) return true;
+		if (!batch || batch === cost?.detailState.batchName || !cost?.hasPendingBatchChanges())
+			return true;
 		frappe.msgprint(__("请先回到海外成本核算，保存当前批次的修改后再切换。"));
 		return false;
 	}
@@ -443,11 +570,16 @@
 		if (activeCostHost && activeCostHost !== host) pauseCost(activeCostHost);
 		activeCostHost = host;
 		if (!cost) {
-			loadPanel("cost", host, (instance) => {
-				cost = instance;
-				installFeeColumns(cost);
-				cost.showLogisticsPanel(batch);
-			}, () => showCost(host, batch));
+			loadPanel(
+				"cost",
+				host,
+				(instance) => {
+					cost = instance;
+					installFeeColumns(cost);
+					cost.showLogisticsPanel(batch);
+				},
+				() => showCost(host, batch)
+			);
 			return;
 		}
 		if (cost.wrapper.parentNode !== host) host.replaceChildren(cost.wrapper);
@@ -456,7 +588,8 @@
 
 	// DLP Shipment loads this entry point from the cached DocType script.
 	function mount(host, panel, batch) {
-		if (panel !== "cost" || !frappe.boot.page_info?.[panels.cost] || !canSwitchBatch(batch)) return false;
+		if (panel !== "cost" || !frappe.boot.page_info?.[panels.cost] || !canSwitchBatch(batch))
+			return false;
 		host.classList.add("dlp-logistics-cost");
 		showCost(host, batch);
 		return true;
@@ -482,9 +615,14 @@
 				comparison.show();
 				return;
 			}
-			loadPanel("compare", views.compare, (instance) => {
-				comparison = instance;
-			}, showComparison);
+			loadPanel(
+				"compare",
+				views.compare,
+				(instance) => {
+					comparison = instance;
+				},
+				showComparison
+			);
 		}
 		function pauseSelected() {
 			if (selected === "cost") pauseCost(views.cost);
@@ -497,7 +635,11 @@
 			key === "ledger" ||
 			Boolean(allowed && Object.hasOwn(panels, key) && frappe.boot.page_info?.[panels[key]]);
 		function select(key, batch, replace = false) {
-			if (!canOpen(key) && !(navigate && ["contacts", "settings", "requests", "approvals"].includes(key))) key = "ledger";
+			if (
+				!canOpen(key) &&
+				!(navigate && ["contacts", "settings", "requests", "approvals"].includes(key))
+			)
+				key = "ledger";
 			const host = views[key] || ledger;
 			const changeBatch = batch && batch !== cost?.detailState.batchName;
 			if (key === "cost" && !canSwitchBatch(batch)) return;
@@ -512,21 +654,30 @@
 				buttons[name].setAttribute("aria-pressed", String(name === key));
 			}
 			if (key === "cost" && (activeCostHost !== host || batch)) showCost(host, batch);
-			if (key === "compare" && (changed || !host.firstChild || comparison?.active === false)) {
+			if (
+				key === "compare" &&
+				(changed || !host.firstChild || comparison?.active === false)
+			) {
 				showComparison();
 			}
 			if (changed || changeBatch) {
-				window.scrollTo({ top: changeBatch ? 0 : positions[key] || 0, behavior: "instant" });
+				window.scrollTo({
+					top: changeBatch ? 0 : positions[key] || 0,
+					behavior: "instant",
+				});
 			}
 			const current = new URL(location.href);
 			if (!current.pathname.endsWith("/logistics")) return;
 			if (key === "ledger") current.searchParams.delete("panel");
 			else current.searchParams.set("panel", key);
 			if (navigate) {
-				for (const arg of ["ticket", "arrange", "purchase_order"]) current.searchParams.delete(arg);
-				const method = replace || current.href === location.href ? "replaceState" : "pushState";
+				for (const arg of ["ticket", "arrange", "purchase_order"])
+					current.searchParams.delete(arg);
+				const method =
+					replace || current.href === location.href ? "replaceState" : "pushState";
 				history[method]({ ...history.state, logistics: key }, "", current.href);
-			} else if (current.href !== location.href) history.replaceState(history.state, "", current.href);
+			} else if (current.href !== location.href)
+				history.replaceState(history.state, "", current.href);
 			markActive();
 			activeWorkspace = controller;
 			window.CustomFiltersDeskTabs?.on_route_change();
@@ -549,7 +700,12 @@
 				const item = a.closest(".standard-sidebar-item");
 				if (!item) continue;
 				const caption = a.querySelector(".sidebar-item-label");
-				if (!navigate && key === "cost" && caption && caption.textContent.trim() !== __(labels.cost))
+				if (
+					!navigate &&
+					key === "cost" &&
+					caption &&
+					caption.textContent.trim() !== __(labels.cost)
+				)
 					caption.textContent = __(labels.cost);
 				item.classList.toggle("active-sidebar", key === selected);
 				item.dataset.logisticsSelected = String(key === selected);
@@ -603,7 +759,7 @@
 				.forEach((r) => r.removeAttribute("data-logistics-selected"));
 		});
 		const controller = {
-			open: (key) => navigate ? navigate(key) : select(key),
+			open: (key) => (navigate ? navigate(key) : select(key)),
 			select,
 			markActive,
 			canOpen,
@@ -615,19 +771,26 @@
 				nav.hidden = !canOpen("cost") && !canOpen("compare");
 				if (frappe.get_route()?.[0] === "logistics") {
 					const panel =
-						frappe.route_options?.panel || new URL(location.href).searchParams.get("panel");
+						frappe.route_options?.panel ||
+						new URL(location.href).searchParams.get("panel");
 					if (frappe.route_options?.panel) delete frappe.route_options.panel;
 					select(panel || "ledger");
 					if (!warmupScheduled && !nav.hidden && selected === "ledger") {
 						warmupScheduled = true;
 						const warmup = async () => {
 							for (const key of Object.keys(panels)) {
-								if (frappe.get_route()?.[0] !== "logistics" || selected !== "ledger" ||
-									window.navigator?.connection?.saveData || document.hidden) return;
+								if (
+									frappe.get_route()?.[0] !== "logistics" ||
+									selected !== "ledger" ||
+									window.navigator?.connection?.saveData ||
+									document.hidden
+								)
+									return;
 								if (canOpen(key)) await preparePanel(key).catch(() => {}); // Retry visibly when opened.
 							}
 						};
-						if (window.requestIdleCallback) window.requestIdleCallback(warmup, { timeout: 1500 });
+						if (window.requestIdleCallback)
+							window.requestIdleCallback(warmup, { timeout: 1500 });
 						else window.setTimeout(warmup, 250);
 					}
 				}
@@ -635,12 +798,26 @@
 		};
 		// The server checked both the Page and cost permissions for this direct link.
 		const panel = new URL(location.href).searchParams.get("panel");
-		if (!navigate && frappe.boot.dlp_logistics_panel?.name && frappe.boot.dlp_logistics_panel.name === panels[panel]) {
+		if (
+			!navigate &&
+			frappe.boot.dlp_logistics_panel?.name &&
+			frappe.boot.dlp_logistics_panel.name === panels[panel]
+		) {
 			controller.render(true);
 		}
 		return controller;
 	}
 
-	window.DeepLinkLogistics = { mount, pauseCost, workspace, decorateModules, tabs, installFeeColumns, takeOpening, feeNotes, feeApprovals,
-		safe: () => !cost?.hasPendingBatchChanges?.() };
+	window.DeepLinkLogistics = {
+		mount,
+		pauseCost,
+		workspace,
+		decorateModules,
+		tabs,
+		installFeeColumns,
+		takeOpening,
+		feeNotes,
+		feeApprovals,
+		safe: () => !cost?.hasPendingBatchChanges?.(),
+	};
 })();

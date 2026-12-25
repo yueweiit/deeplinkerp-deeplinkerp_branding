@@ -1,5 +1,5 @@
 /* One nine-stage timeline for the procurement desks and native purchase documents. */
-(function(root) {
+(function (root) {
 	"use strict";
 	if (root.DeepLinkPurchaseTrack) return;
 	root.frappe?.dom?.set_style?.(`.src-flow {
@@ -75,149 +75,249 @@
 .dpt-order .dpt-status small { color:var(--text-muted); font-size:var(--text-sm); }
 .dpt-order .dpt-status .dlp-po-ref { display:inline-flex; gap:6px; align-items:center; }
 `);
-	root.DeepLinkPurchaseTrack = (t,esc) => {
-			const labels = service => [
-				["request", t("采购需求","Solicitud de compra")], ["review", t("需求审批","Aprobación de solicitud")],
-				["quote", t("报价选商","Cotización y selección")], ["order", t("采购订单","Orden de compra")],
-				["receipt", service ? t("服务验收","Aceptación del servicio") : t("入库／验收","Recepción")],
-				["unit", t("BU 负责人审批","Aprobación de la unidad")],
-				["draft", t("自动生成应付草稿","Borrador automático de factura")],
-				["posting", t("财务确认入账","Registro contable")], ["payment", t("付款","Pago")],
-			];
+	root.DeepLinkPurchaseTrack = (t, esc) => {
+		const labels = (service) => [
+			["request", t("采购需求", "Solicitud de compra")],
+			["review", t("需求审批", "Aprobación de solicitud")],
+			["quote", t("报价选商", "Cotización y selección")],
+			["order", t("采购订单", "Orden de compra")],
+			[
+				"receipt",
+				service ? t("服务验收", "Aceptación del servicio") : t("入库／验收", "Recepción"),
+			],
+			["unit", t("BU 负责人审批", "Aprobación de la unidad")],
+			["draft", t("自动生成应付草稿", "Borrador automático de factura")],
+			["posting", t("财务确认入账", "Registro contable")],
+			["payment", t("付款", "Pago")],
+		];
 		function flowEvent(fact, role = "") {
-			const stamp = fact?.at ? String(fact.at).slice(0,16).replace("T"," ") : "";
-			return (fact?.name ? `<span>${role}${esc(fact.name)}</span>` : "") + (stamp ? `<time>${esc(stamp)}</time>` : "");
+			const stamp = fact?.at ? String(fact.at).slice(0, 16).replace("T", " ") : "";
+			return (
+				(fact?.name ? `<span>${role}${esc(fact.name)}</span>` : "") +
+				(stamp ? `<time>${esc(stamp)}</time>` : "")
+			);
 		}
 
 		function batchState(status) {
-			return {Pending:t("待审批","Pendiente"),Returned:t("已退回","Devuelta"),Approved:t("已通过","Aprobada"),
-				Unlinked:t("待关联物流入库","Vincular recepción logística"),Unassigned:t("待补承担 BU","Falta unidad"),
-				Reconcile:t("待财务核对","En revisión")}[status];
+			return {
+				Pending: t("待审批", "Pendiente"),
+				Returned: t("已退回", "Devuelta"),
+				Approved: t("已通过", "Aprobada"),
+				Unlinked: t("待关联物流入库", "Vincular recepción logística"),
+				Unassigned: t("待补承担 BU", "Falta unidad"),
+				Reconcile: t("待财务核对", "En revisión"),
+			}[status];
 		}
 
 		function fulfilmentSteps(orders, service, orderCount) {
-			const facts=orders.map(o=>o.receiving);
-			if (facts.some(f=>f.docstatus===0 || f.docstatus===2)) {
-				const draft=orders.length===orderCount && facts.every(f=>f.docstatus===0);
-				return {order:{active:draft,state:draft ? t("草稿 · 待提交","Borrador · Por enviar") : t("请查看各订单","Consulta cada orden")}};
+			const facts = orders.map((o) => o.receiving);
+			if (facts.some((f) => f.docstatus === 0 || f.docstatus === 2)) {
+				const draft =
+					orders.length === orderCount && facts.every((f) => f.docstatus === 0);
+				return {
+					order: {
+						active: draft,
+						state: draft
+							? t("草稿 · 待提交", "Borrador · Por enviar")
+							: t("请查看各订单", "Consulta cada orden"),
+					},
+				};
 			}
-			const batches=facts.flatMap(f=>f.batches);
-			const lines=facts.flatMap(f=>f.lines);
-			const steps={};
+			const batches = facts.flatMap((f) => f.batches);
+			const lines = facts.flatMap((f) => f.lines);
+			const steps = {};
 			// A carrier signature or an advance is not a receipt. A settled batch may still be a partial delivery.
-			const quantities=orders.length===orderCount && facts.every(f=>f.lines.length);
-			const received=quantities && lines.every(l=>Number(l.received)>=Number(l.qty));
-			const partial=lines.some(l=>l.received>0);
-			if (quantities) steps.receipt={done:received,state:received ? (service?t("已验收","Aceptado"):t("已入库","Recibido")) :
-				partial ? (service?t("部分验收","Aceptación parcial"):t("部分入库","Recepción parcial")) :
-				(service?t("待验收","Por aceptar"):t("待入库","Por recibir"))};
-			const covered=received && facts.every(f=>f.batches.length && !f.batches_partial);
-			const approved=batches.filter(b=>b.status==="Approved");
-			const invoices=approved.filter(b=>b.invoice);
-			const posted=invoices.filter(b=>b.posted);
-			const settled=posted.filter(b=>b.balance===0);
-			function batchProgress(rows,label) {
-				const done=covered && rows.length===batches.length;
-				const count=t(`${rows.length} 批`,`${rows.length} lote${rows.length===1?"":"s"}`);
-				return {done,state:!rows.length?"":done?label:`${label} · ${count}`};
+			const quantities = orders.length === orderCount && facts.every((f) => f.lines.length);
+			const received = quantities && lines.every((l) => Number(l.received) >= Number(l.qty));
+			const partial = lines.some((l) => l.received > 0);
+			if (quantities)
+				steps.receipt = {
+					done: received,
+					state: received
+						? service
+							? t("已验收", "Aceptado")
+							: t("已入库", "Recibido")
+						: partial
+						? service
+							? t("部分验收", "Aceptación parcial")
+							: t("部分入库", "Recepción parcial")
+						: service
+						? t("待验收", "Por aceptar")
+						: t("待入库", "Por recibir"),
+				};
+			const covered = received && facts.every((f) => f.batches.length && !f.batches_partial);
+			const approved = batches.filter((b) => b.status === "Approved");
+			const invoices = approved.filter((b) => b.invoice);
+			const posted = invoices.filter((b) => b.posted);
+			const settled = posted.filter((b) => b.balance === 0);
+			function batchProgress(rows, label) {
+				const done = covered && rows.length === batches.length;
+				const count = t(
+					`${rows.length} 批`,
+					`${rows.length} lote${rows.length === 1 ? "" : "s"}`
+				);
+				return { done, state: !rows.length ? "" : done ? label : `${label} · ${count}` };
 			}
-			steps.unit=batchProgress(approved,batchState("Approved"));
-			steps.draft=batchProgress(invoices,t("已生成","Generado"));
-			steps.posting=batchProgress(posted,t("已入账","Registrada"));
-			steps.payment=batchProgress(settled,t("已结清","Liquidada"));
-			const pending=["Returned","Unlinked","Unassigned","Pending"].find(s=>batches.some(b=>b.status===s));
-			const due=posted.some(b=>b.balance>0);
-			if (pending) steps.unit={active:true,returned:pending==="Returned",state:batchState(pending)};
-			else if (batches.some(b=>b.status==="Reconcile") || posted.some(b=>b.balance<0))
-				steps.posting={active:true,state:batchState("Reconcile")};
-			else if (invoices.length>posted.length) steps.posting={active:true,state:t("待入账","Por registrar")};
-			else if (due) steps.payment={active:true,state:facts.some(f=>f.held && f.batches.some(b=>b.balance>0)) ?
-				t("待补合同资料","Falta el contrato"):t("待付","Por pagar")};
-			else if (steps.receipt && !received && !facts.some(f=>["Closed","On Hold"].includes(f.order_status))) steps.receipt.active=true;
+			steps.unit = batchProgress(approved, batchState("Approved"));
+			steps.draft = batchProgress(invoices, t("已生成", "Generado"));
+			steps.posting = batchProgress(posted, t("已入账", "Registrada"));
+			steps.payment = batchProgress(settled, t("已结清", "Liquidada"));
+			const pending = ["Returned", "Unlinked", "Unassigned", "Pending"].find((s) =>
+				batches.some((b) => b.status === s)
+			);
+			const due = posted.some((b) => b.balance > 0);
+			if (pending)
+				steps.unit = {
+					active: true,
+					returned: pending === "Returned",
+					state: batchState(pending),
+				};
+			else if (
+				batches.some((b) => b.status === "Reconcile") ||
+				posted.some((b) => b.balance < 0)
+			)
+				steps.posting = { active: true, state: batchState("Reconcile") };
+			else if (invoices.length > posted.length)
+				steps.posting = { active: true, state: t("待入账", "Por registrar") };
+			else if (due)
+				steps.payment = {
+					active: true,
+					state: facts.some((f) => f.held && f.batches.some((b) => b.balance > 0))
+						? t("待补合同资料", "Falta el contrato")
+						: t("待付", "Por pagar"),
+				};
+			else if (
+				steps.receipt &&
+				!received &&
+				!facts.some((f) => ["Closed", "On Hold"].includes(f.order_status))
+			)
+				steps.receipt.active = true;
 			return steps;
 		}
 
-		function button(kind, name, step, label, service=false) {
-			const title = t("流程评论","Comentarios del proceso");
-			return `<button type="button" class="dpt-comment" data-discuss="${esc(kind)}" data-source="${esc(name)}"
-				data-service="${service ? 1 : 0}" title="${esc(title)}" aria-label="${esc(title)}" aria-haspopup="dialog">
+		function button(kind, name, step, label, service = false) {
+			const title = t("流程评论", "Comentarios del proceso");
+			return `<button type="button" class="dpt-comment" data-discuss="${esc(
+				kind
+			)}" data-source="${esc(name)}"
+				data-service="${service ? 1 : 0}" title="${esc(title)}" aria-label="${esc(
+				title
+			)}" aria-haspopup="dialog">
 				<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-4.5 2.3v-2.4a1.5 1.5 0 0 1-1-1.4V4A1.5 1.5 0 0 1 3 2.5Z"/><path d="M5 6h6M5 8.5h4"/></svg>
 				${title}<small></small></button>`;
 		}
 
-		function bar(kindName, name, service, steps, node, detail="") {
+		function bar(kindName, name, service, steps, node, detail = "") {
 			const progress = labels(service).map(([key, label], i) => {
-				const {active, returned, done, state, extra, fact} = steps[key] || {};
-				const kind = active ? returned ? "returned" : "active" : done ? "done" : "future";
-				const icon = done ? "✓" : active && returned ? "!" : i+1;
-				return `<li class="is-${kind}"${active?' aria-current="step"':""} data-step="${key}" data-caption="${esc(label)}">
-					<div><span class="dpt-marker">${icon}</span>${node(key,label,steps[key])}</div>
+				const { active, returned, done, state, extra, fact } = steps[key] || {};
+				const kind = active
+					? returned
+						? "returned"
+						: "active"
+					: done
+					? "done"
+					: "future";
+				const icon = done ? "✓" : active && returned ? "!" : i + 1;
+				return `<li class="is-${kind}"${
+					active ? ' aria-current="step"' : ""
+				} data-step="${key}" data-caption="${esc(label)}">
+					<div><span class="dpt-marker">${icon}</span>${node(key, label, steps[key])}</div>
 					${state ? `<strong>${esc(state)}</strong>` : ""}${flowEvent(fact)}${extra || ""}</li>`;
 			});
-			const header=name ? `<dlp-flow-comments>${t("采购进度","Progreso de compra")}
-				${button(kindName,name,null,null,service)}</dlp-flow-comments>` : "";
-			return `<section class="src-flow" aria-label="${t("审批进度","Seguimiento de aprobación")}">${header}<ol>${progress.join("")}</ol>
+			const header = name
+				? `<dlp-flow-comments>${t("采购进度", "Progreso de compra")}
+				${button(kindName, name, null, null, service)}</dlp-flow-comments>`
+				: "";
+			return `<section class="src-flow" aria-label="${t(
+				"审批进度",
+				"Seguimiento de aprobación"
+			)}">${header}<ol>${progress.join("")}</ol>
 				${detail}</section>`;
 		}
 
-		return {bar, labels, button, batchState, fulfilmentSteps, flowEvent};
+		return { bar, labels, button, batchState, fulfilmentSteps, flowEvent };
 	};
 	// Mounted in native forms and in the sourcing desk. Never request a count per step.
 	function update(flow, data) {
-		const main=flow.querySelector("button[data-discuss]");
+		const main = flow.querySelector("button[data-discuss]");
 		if (!main || !data?.counts) return;
-		const total=Object.values(data.counts).reduce((sum,n)=>sum+n,0);
-		main.querySelector("small").textContent=total || "";
-		main.classList.toggle("has-messages",!!total);
-		const nodes=[...flow.querySelectorAll("ol > li[data-step]")];
-		const current=nodes.findIndex(li=>li.dataset.step===data.current);
-		nodes.forEach((li,i)=>{
-			const marker=li.querySelector(".dpt-marker"), step=li.dataset.step;
-			const count=data.counts[step];
-			const reached=current>=0 ? i<=current : li.classList.contains("is-done");
+		const total = Object.values(data.counts).reduce((sum, n) => sum + n, 0);
+		main.querySelector("small").textContent = total || "";
+		main.classList.toggle("has-messages", !!total);
+		const nodes = [...flow.querySelectorAll("ol > li[data-step]")];
+		const current = nodes.findIndex((li) => li.dataset.step === data.current);
+		nodes.forEach((li, i) => {
+			const marker = li.querySelector(".dpt-marker"),
+				step = li.dataset.step;
+			const count = data.counts[step];
+			const reached = current >= 0 ? i <= current : li.classList.contains("is-done");
 			marker.querySelector(".dpt-count")?.remove();
 			if (!reached || !count) return;
-			const badge=document.createElement("button");
-			badge.type="button";
-			badge.className="dpt-count";
-			badge.dataset.history=step;
-			badge.setAttribute("aria-haspopup","dialog");
-			badge.title=main.getAttribute("aria-label")+" · "+li.dataset.caption+" · "+count;
-			badge.setAttribute("aria-label",badge.title);
-			badge.textContent=count;
+			const badge = document.createElement("button");
+			badge.type = "button";
+			badge.className = "dpt-count";
+			badge.dataset.history = step;
+			badge.setAttribute("aria-haspopup", "dialog");
+			badge.title =
+				main.getAttribute("aria-label") + " · " + li.dataset.caption + " · " + count;
+			badge.setAttribute("aria-label", badge.title);
+			badge.textContent = count;
 			marker.append(badge);
 		});
 	}
 	if (root.customElements && !root.customElements.get("dlp-flow-comments")) {
-		root.customElements.define("dlp-flow-comments",class extends HTMLElement {
-			connectedCallback() {
-				const token=this.token={};
-				queueMicrotask(async()=>{
-					const flow=this.closest(".src-flow");
-					if (!this.isConnected || token!==this.token || !flow) return;
-					const {discuss:kind,source:name}=this.querySelector("button").dataset;
-					try {
-						const res=await root.frappe.call({method:"deeplinkerp_branding.services.procurement_discussion.discussion",
-							type:"GET",args:{kind,name,view:"summary"},quiet:true});
-						if (this.isConnected && this.token===token) update(flow,res.message);
-					} catch { /* Keep the drawer available for a fresh, permission-checked read. */ }
-				});
+		root.customElements.define(
+			"dlp-flow-comments",
+			class extends HTMLElement {
+				connectedCallback() {
+					const token = (this.token = {});
+					queueMicrotask(async () => {
+						const flow = this.closest(".src-flow");
+						if (!this.isConnected || token !== this.token || !flow) return;
+						const { discuss: kind, source: name } =
+							this.querySelector("button").dataset;
+						try {
+							const res = await root.frappe.call({
+								method: "deeplinkerp_branding.services.procurement_discussion.discussion",
+								type: "GET",
+								args: { kind, name, view: "summary" },
+								quiet: true,
+							});
+							if (this.isConnected && this.token === token)
+								update(flow, res.message);
+						} catch {
+							/* Keep the drawer available for a fresh, permission-checked read. */
+						}
+					});
+				}
+				refresh(data) {
+					this.token = null;
+					update(this.closest(".src-flow"), data);
+				}
 			}
-			refresh(data) {
-				this.token=null;
-				update(this.closest(".src-flow"),data);
-			}
-		});
+		);
 	}
-	root.document?.addEventListener?.("click", async event => {
-		const badge=event.target.closest?.("button[data-history]");
-		const target=badge ? badge.closest(".src-flow")?.querySelector("button[data-discuss]") : event.target.closest?.("button[data-discuss]");
+	root.document?.addEventListener?.("click", async (event) => {
+		const badge = event.target.closest?.("button[data-history]");
+		const target = badge
+			? badge.closest(".src-flow")?.querySelector("button[data-discuss]")
+			: event.target.closest?.("button[data-discuss]");
 		if (!target || target.disabled) return;
-		const {discuss,source,service}=target.dataset;
-		target.disabled=true;
+		const { discuss, source, service } = target.dataset;
+		target.disabled = true;
 		try {
-			await root.frappe.require("/assets/deeplinkerp_branding/js/procurement_discussion.js?v=261224c1&ext=.js");
-			await root.DeepLinkProcurementDiscussion(discuss,source,badge?.dataset.history,service==="1",!!badge);
-		} finally { target.disabled=false; }
+			await root.frappe.require(
+				"/assets/deeplinkerp_branding/js/procurement_discussion.js?v=261224c1&ext=.js"
+			);
+			await root.DeepLinkProcurementDiscussion(
+				discuss,
+				source,
+				badge?.dataset.history,
+				service === "1",
+				!!badge
+			);
+		} finally {
+			target.disabled = false;
+		}
 	});
 })(globalThis);

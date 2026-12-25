@@ -26,8 +26,11 @@
 
 		readable(field) {
 			const df = this.grid.fields_map[field];
-			return Boolean(df) && !this.grid.meta.masked_fields?.includes(field) &&
-				this.frm.get_perm(df.permlevel || 0, "read");
+			return (
+				Boolean(df) &&
+				!this.grid.meta.masked_fields?.includes(field) &&
+				this.frm.get_perm(df.permlevel || 0, "read")
+			);
 		}
 
 		// The one value every row shares, or null when rows differ.
@@ -49,19 +52,28 @@
 			if (!value) return "";
 			const plain = value.replace(/ - [A-Z0-9]{2,8}$/, ""); // ERPNext appends " - <company abbr>"
 			const [, code, rest] = plain.match(/^(\S+)\s+(.+)$/) || [null, plain, ""];
-			return `<div class="dlp-se-view-item" title="${esc(value)}"><span class="dlp-se-view-wh">${esc(code)}</span>` +
-				(rest ? `<span class="dlp-se-view-name">${esc(rest)}</span>` : "") + "</div>";
+			return (
+				`<div class="dlp-se-view-item" title="${esc(
+					value
+				)}"><span class="dlp-se-view-wh">${esc(code)}</span>` +
+				(rest ? `<span class="dlp-se-view-name">${esc(rest)}</span>` : "") +
+				"</div>"
+			);
 		}
 
 		quantity(value) {
 			const labels = window.DeepLinkERPStockEntryQuantityLabels;
-			return labels?.formatExact ? labels.formatExact(value) : format_number(value, null, 3).replace(/\.?0+$/, "");
+			return labels?.formatExact
+				? labels.formatExact(value)
+				: format_number(value, null, 3).replace(/\.?0+$/, "");
 		}
 
 		setUpColumns() {
 			const { grid } = this;
 			// Warehouses every row shares move to the summary strip; only differing ones get a column.
-			const warehouses = ["s_warehouse", "t_warehouse"].filter((field) => this.varies(field));
+			const warehouses = ["s_warehouse", "t_warehouse"].filter((field) =>
+				this.varies(field)
+			);
 			const warehouseWidth = warehouses.length === 1 ? 3 : 2;
 			let money = this.hasMoney();
 			let itemWidth = GRID_UNITS - 2 - warehouseWidth * warehouses.length - (money ? 2 : 0);
@@ -72,31 +84,80 @@
 			const column = (fieldname, width, label, formatter) => {
 				const df = grid.fields_map[fieldname];
 				return df && !df.hidden && this.readable(fieldname)
-					? [[{ ...df, label, formatter, columns: width, colsize: width, sticky: 0, in_list_view: 1 }, width]]
+					? [
+							[
+								{
+									...df,
+									label,
+									formatter,
+									columns: width,
+									colsize: width,
+									sticky: 0,
+									in_list_view: 1,
+								},
+								width,
+							],
+					  ]
 					: [];
 			};
 			const visible = [
 				...column("item_code", itemWidth, t("Material"), (value, df, options, row) => {
 					if (!value) return "";
-					const link = frappe.form.formatters.Link(value, df, { ...options, label: value }, row);
-					const name = row?.item_name && row.item_name !== value
-						? `<span class="dlp-se-view-name" title="${esc(row.item_name)}">${esc(row.item_name)}</span>` : "";
+					const link = frappe.form.formatters.Link(
+						value,
+						df,
+						{ ...options, label: value },
+						row
+					);
+					const name =
+						row?.item_name && row.item_name !== value
+							? `<span class="dlp-se-view-name" title="${esc(row.item_name)}">${esc(
+									row.item_name
+							  )}</span>`
+							: "";
 					return `<div class="dlp-se-view-item">${link}${name}</div>`;
 				}),
-				...warehouses.flatMap((field) => column(field, warehouseWidth,
-					__(field === "s_warehouse" ? "Source Warehouse" : "Target Warehouse"),
-					(value) => this.warehouseCell(value))),
-				...column("qty", 2, __("Qty"), (value, df, options, row) =>
-					`<div class="dlp-se-view-qty">${esc(this.quantity(value))}<small>${esc(__(row?.uom || row?.stock_uom || ""))}</small></div>`),
-				...(money ? column("amount", 2, __("Amount"), (value, df, options, row) => {
-					if (!flt(value)) return '<div class="dlp-se-view-money text-muted">—</div>';
-					// Format with the original docfield: the column copy carries this formatter.
-					const amount = frappe.format(value, grid.fields_map.amount, { inline: true }, row);
-					const rateDf = grid.fields_map.basic_rate;
-					const rate = rateDf && this.readable("basic_rate") && flt(row?.basic_rate)
-						? `<small>@ ${frappe.format(row.basic_rate, rateDf, { inline: true }, row)}</small>` : "";
-					return `<div class="dlp-se-view-money">${amount}${rate}</div>`;
-				}) : []),
+				...warehouses.flatMap((field) =>
+					column(
+						field,
+						warehouseWidth,
+						__(field === "s_warehouse" ? "Source Warehouse" : "Target Warehouse"),
+						(value) => this.warehouseCell(value)
+					)
+				),
+				...column(
+					"qty",
+					2,
+					__("Qty"),
+					(value, df, options, row) =>
+						`<div class="dlp-se-view-qty">${esc(this.quantity(value))}<small>${esc(
+							__(row?.uom || row?.stock_uom || "")
+						)}</small></div>`
+				),
+				...(money
+					? column("amount", 2, __("Amount"), (value, df, options, row) => {
+							if (!flt(value))
+								return '<div class="dlp-se-view-money text-muted">—</div>';
+							// Format with the original docfield: the column copy carries this formatter.
+							const amount = frappe.format(
+								value,
+								grid.fields_map.amount,
+								{ inline: true },
+								row
+							);
+							const rateDf = grid.fields_map.basic_rate;
+							const rate =
+								rateDf && this.readable("basic_rate") && flt(row?.basic_rate)
+									? `<small>@ ${frappe.format(
+											row.basic_rate,
+											rateDf,
+											{ inline: true },
+											row
+									  )}</small>`
+									: "";
+							return `<div class="dlp-se-view-money">${amount}${rate}</div>`;
+					  })
+					: []),
 			];
 			grid.visible_columns = visible;
 			grid.user_defined_columns = visible.map(([df]) => df);
@@ -104,24 +165,43 @@
 
 		renderSummary() {
 			const parts = [];
-			for (const [field, label] of [["s_warehouse", "Source Warehouse"], ["t_warehouse", "Target Warehouse"]]) {
+			for (const [field, label] of [
+				["s_warehouse", "Source Warehouse"],
+				["t_warehouse", "Target Warehouse"],
+			]) {
 				const value = this.readable(field) && this.shared(field);
-				if (value) parts.push(`<span><span class="text-muted">${esc(__(label))}</span> <b>${esc(value)}</b></span>`);
+				if (value)
+					parts.push(
+						`<span><span class="text-muted">${esc(__(label))}</span> <b>${esc(
+							value
+						)}</b></span>`
+					);
 			}
 			const lines = this.rows.filter((row) => row.item_code).length;
-			parts.push(`<span><span class="text-muted">${esc(t("Lines"))}</span> <b>${lines}</b></span>`);
+			parts.push(
+				`<span><span class="text-muted">${esc(t("Lines"))}</span> <b>${lines}</b></span>`
+			);
 			if (this.readable("qty")) {
 				const totals = new Map();
 				for (const row of this.rows) {
 					const unit = row.uom || row.stock_uom;
-					if (row.item_code && unit) totals.set(unit, (totals.get(unit) || 0) + flt(row.qty));
+					if (row.item_code && unit)
+						totals.set(unit, (totals.get(unit) || 0) + flt(row.qty));
 				}
-				const text = [...totals].map(([unit, qty]) => this.quantity(qty) + " " + __(unit)).join(" · ");
-				if (text) parts.push(`<span><span class="text-muted">${esc(__("Total Quantity"))}</span> <b>${esc(text)}</b></span>`);
+				const text = [...totals]
+					.map(([unit, qty]) => this.quantity(qty) + " " + __(unit))
+					.join(" · ");
+				if (text)
+					parts.push(
+						`<span><span class="text-muted">${esc(
+							__("Total Quantity")
+						)}</span> <b>${esc(text)}</b></span>`
+					);
 			}
 			this.summary.html(parts.join(""));
 			const anchor = this.grid.wrapper.find(".form-grid-container");
-			if (!this.summary.parent().length || this.summary.next()[0] !== anchor[0]) this.summary.insertBefore(anchor);
+			if (!this.summary.parent().length || this.summary.next()[0] !== anchor[0])
+				this.summary.insertBefore(anchor);
 		}
 
 		refresh() {

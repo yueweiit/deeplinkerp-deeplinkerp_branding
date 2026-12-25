@@ -1,12 +1,26 @@
 (function () {
- const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
+	const translateText = (text, args = []) =>
+		String((globalThis.__ || ((value) => value))(text)).replace(
+			/\{(\d+)\}/g,
+			(_, i) => args[i] ?? ""
+		);
 	const ERPNextBrandName = "ERPNext";
 	const DeeplinkERPBrandName = "Deeplinkerp";
 	const ERPNextSettingsName = "ERPNext Settings";
 	const DeeplinkERPSettingsName = "Deeplinkerp Settings";
 	const ProductAppNames = new Set(["ai_assistant", "mes_integration"]);
-	const ProductSidebarTitles = new Set(["AI Assistant", "Mes Integration", "MES Integration", "MES Integration Log"]);
-	const ProductSidebarSubtitles = new Set(["AI Assistant", "Mes Integration", "MES Integration", "MES Integration Log"]);
+	const ProductSidebarTitles = new Set([
+		"AI Assistant",
+		"Mes Integration",
+		"MES Integration",
+		"MES Integration Log",
+	]);
+	const ProductSidebarSubtitles = new Set([
+		"AI Assistant",
+		"Mes Integration",
+		"MES Integration",
+		"MES Integration Log",
+	]);
 	const FrappeFrameworkName = "Frappe Framework";
 	const DLPFrameworkName = "DLP Framework";
 	const translate = (text) => (typeof window.__ === "function" ? window.__(text) : text);
@@ -49,10 +63,18 @@
 		(frappe.boot.app_data || []).forEach((app) => {
 			const brandName = getBrandName();
 			const frameworkName = getFrameworkName();
-			if (app.app_name === "erpnext" || app.app_title === ERPNextBrandName || app.app_title === DeeplinkERPBrandName) {
+			if (
+				app.app_name === "erpnext" ||
+				app.app_title === ERPNextBrandName ||
+				app.app_title === DeeplinkERPBrandName
+			) {
 				if (app.app_title !== brandName) app.app_title = brandName;
 			}
-			if (app.app_name === "frappe" || app.app_title === FrappeFrameworkName || app.app_title === DLPFrameworkName) {
+			if (
+				app.app_name === "frappe" ||
+				app.app_title === FrappeFrameworkName ||
+				app.app_title === DLPFrameworkName
+			) {
 				if (app.app_title !== frameworkName) app.app_title = frameworkName;
 			}
 			if (ProductAppNames.has(app.app_name)) {
@@ -63,13 +85,16 @@
 		const brandName = getBrandName();
 		const frameworkName = getFrameworkName();
 		if (frappe.current_app?.app_name === "erpnext") {
-			if (frappe.current_app.app_title !== brandName) frappe.current_app.app_title = brandName;
+			if (frappe.current_app.app_title !== brandName)
+				frappe.current_app.app_title = brandName;
 		}
 		if (frappe.current_app?.app_name === "frappe") {
-			if (frappe.current_app.app_title !== frameworkName) frappe.current_app.app_title = frameworkName;
+			if (frappe.current_app.app_title !== frameworkName)
+				frappe.current_app.app_title = frameworkName;
 		}
 		if (ProductAppNames.has(frappe.current_app?.app_name)) {
-			if (frappe.current_app.app_title !== brandName) frappe.current_app.app_title = brandName;
+			if (frappe.current_app.app_title !== brandName)
+				frappe.current_app.app_title = brandName;
 		}
 	}
 
@@ -84,8 +109,14 @@
 		}
 
 		Object.entries(frappe.boot.workspace_sidebar_item || {}).forEach(([key, sidebar]) => {
-			if (ProductSidebarTitles.has(sidebar.label) || ProductSidebarTitles.has(sidebar.module) || ProductSidebarTitles.has(key)) {
-				sidebar.app = sidebar.app || (sidebar.label === "AI Assistant" ? "ai_assistant" : "mes_integration");
+			if (
+				ProductSidebarTitles.has(sidebar.label) ||
+				ProductSidebarTitles.has(sidebar.module) ||
+				ProductSidebarTitles.has(key)
+			) {
+				sidebar.app =
+					sidebar.app ||
+					(sidebar.label === "AI Assistant" ? "ai_assistant" : "mes_integration");
 			}
 		});
 
@@ -126,7 +157,10 @@
 		});
 	}
 
-	function replaceDisplayAttributes(replacements, selector = "[title], [data-original-title], [aria-label], [alt]") {
+	function replaceDisplayAttributes(
+		replacements,
+		selector = "[title], [data-original-title], [aria-label], [alt]"
+	) {
 		const attributes = ["title", "data-original-title", "aria-label", "alt"];
 		document.querySelectorAll(selector).forEach((element) => {
 			attributes.forEach((attribute) => {
@@ -151,33 +185,51 @@
 		addReplacement(replacements, FrappeFrameworkName, frameworkName);
 		addReplacement(replacements, DLPFrameworkName, frameworkName);
 		const inventoryLabels = {};
-		[
-			"物料库存明细", "半成品库存明细", "成品库存明细", "模具库存明细",
-		].forEach((label) => addReplacement(inventoryLabels, label, translate(label)));
+		["物料库存明细", "半成品库存明细", "成品库存明细", "模具库存明细"].forEach((label) =>
+			addReplacement(inventoryLabels, label, translate(label))
+		);
 		replaceTextContent(".body-sidebar-container .sidebar-item-label", inventoryLabels);
-		replaceDisplayAttributes(inventoryLabels, ".body-sidebar-container [title], .body-sidebar-container [aria-label]");
+		replaceDisplayAttributes(
+			inventoryLabels,
+			".body-sidebar-container [title], .body-sidebar-container [aria-label]"
+		);
 
-		if (window.frappe?.app?.sidebar?.header_subtitle === FrappeFrameworkName || window.frappe?.app?.sidebar?.header_subtitle === DLPFrameworkName) {
-			if (frappe.app.sidebar.header_subtitle !== frameworkName) frappe.app.sidebar.header_subtitle = frameworkName;
+		if (
+			window.frappe?.app?.sidebar?.header_subtitle === FrappeFrameworkName ||
+			window.frappe?.app?.sidebar?.header_subtitle === DLPFrameworkName
+		) {
+			if (frappe.app.sidebar.header_subtitle !== frameworkName)
+				frappe.app.sidebar.header_subtitle = frameworkName;
 		}
 		if (ProductSidebarSubtitles.has(window.frappe?.app?.sidebar?.header_subtitle)) {
-			if (frappe.app.sidebar.header_subtitle !== brandName) frappe.app.sidebar.header_subtitle = brandName;
+			if (frappe.app.sidebar.header_subtitle !== brandName)
+				frappe.app.sidebar.header_subtitle = brandName;
 		}
 
 		document.querySelectorAll(".title-container").forEach((container) => {
 			const title = container.querySelector(".header-title")?.textContent.trim();
 			const subtitle = container.querySelector(".header-subtitle");
-			if (subtitle && ProductSidebarTitles.has(title) && subtitle.textContent.trim() !== brandName) {
+			if (
+				subtitle &&
+				ProductSidebarTitles.has(title) &&
+				subtitle.textContent.trim() !== brandName
+			) {
 				subtitle.textContent = brandName;
 			}
 		});
 
 		document.querySelectorAll(".header-subtitle").forEach((subtitle) => {
 			const text = subtitle.textContent.trim();
-			if ((text === ERPNextBrandName || ProductSidebarSubtitles.has(text)) && text !== brandName) {
+			if (
+				(text === ERPNextBrandName || ProductSidebarSubtitles.has(text)) &&
+				text !== brandName
+			) {
 				subtitle.textContent = brandName;
 			}
-			if ((text === FrappeFrameworkName || text === DLPFrameworkName) && text !== frameworkName) {
+			if (
+				(text === FrappeFrameworkName || text === DLPFrameworkName) &&
+				text !== frameworkName
+			) {
 				subtitle.textContent = frameworkName;
 			}
 		});
@@ -224,7 +276,10 @@
 		const originalChooseAppName = frappe.ui.Sidebar.prototype.choose_app_name;
 		frappe.ui.Sidebar.prototype.choose_app_name = function (...args) {
 			const result = originalChooseAppName.apply(this, args);
-			if (this.header_subtitle === FrappeFrameworkName || this.header_subtitle === DLPFrameworkName) {
+			if (
+				this.header_subtitle === FrappeFrameworkName ||
+				this.header_subtitle === DLPFrameworkName
+			) {
 				this.header_subtitle = getFrameworkName();
 			}
 			if (
@@ -235,7 +290,9 @@
 			) {
 				this.header_subtitle = getBrandName();
 			}
-			if ((frappe.boot?.app_data || []).some((app) => app.app_title === this.header_subtitle)) {
+			if (
+				(frappe.boot?.app_data || []).some((app) => app.app_title === this.header_subtitle)
+			) {
 				this.header_subtitle = translate(this.header_subtitle);
 			}
 			return result;
@@ -245,8 +302,9 @@
 
 	// Desk rebuilds both elements after page-change on list routes. Translate at render time.
 	function frameworkCaption(title) {
-		const icon = window.frappe?.boot?.desktop_icons?.find(item =>
-			item.parent_icon === DLPFrameworkName && item.label === title);
+		const icon = window.frappe?.boot?.desktop_icons?.find(
+			(item) => item.parent_icon === DLPFrameworkName && item.label === title
+		);
 		return window.DeepLinkERPNavigation?.getFrameworkLabel?.(icon, window.frappe?.boot?.lang);
 	}
 
@@ -282,7 +340,10 @@
 	function getDesktopIcons() {
 		const authorizedIcons = frappe.boot.desktop_icons || [];
 		let runtimeLayout = frappe.desktop_icons || authorizedIcons;
-		if (frappe.pages?.desktop?.desktop_page?.edit_mode && Array.isArray(frappe.new_desktop_icons)) {
+		if (
+			frappe.pages?.desktop?.desktop_page?.edit_mode &&
+			Array.isArray(frappe.new_desktop_icons)
+		) {
 			runtimeLayout = frappe.new_desktop_icons;
 		}
 		return DeepLinkERPNavigation.projectAuthorizedDesktopIcons(authorizedIcons, runtimeLayout);
@@ -301,17 +362,14 @@
 
 	function getAuthorizedWorkspaceSidebars() {
 		const currentSidebars = frappe.boot.workspace_sidebar_item || {};
-		const currentItemCount =
-			DeepLinkERPNavigation.countWorkspaceSidebarItems(currentSidebars);
-		const snapshotItemCount =
-			DeepLinkERPNavigation.countWorkspaceSidebarItems(
-				authorizedWorkspaceSidebarSnapshot
-			);
+		const currentItemCount = DeepLinkERPNavigation.countWorkspaceSidebarItems(currentSidebars);
+		const snapshotItemCount = DeepLinkERPNavigation.countWorkspaceSidebarItems(
+			authorizedWorkspaceSidebarSnapshot
+		);
 
 		if (!authorizedWorkspaceSidebarSnapshot || currentItemCount > snapshotItemCount) {
-			authorizedWorkspaceSidebarSnapshot = DeepLinkERPNavigation.cloneWorkspaceSidebars(
-				currentSidebars
-			);
+			authorizedWorkspaceSidebarSnapshot =
+				DeepLinkERPNavigation.cloneWorkspaceSidebars(currentSidebars);
 		}
 		return authorizedWorkspaceSidebarSnapshot;
 	}
@@ -431,8 +489,9 @@
 
 		const label = document.createElement("span");
 		label.className = "dlp-mes-navigation__label";
-		label.textContent = DeepLinkERPNavigation.getFrameworkLabel?.(item, frappe.boot.lang)
-			|| translate(DeepLinkERPNavigation.getNavigationDisplayLabel(item));
+		label.textContent =
+			DeepLinkERPNavigation.getFrameworkLabel?.(item, frappe.boot.lang) ||
+			translate(DeepLinkERPNavigation.getNavigationDisplayLabel(item));
 		row.appendChild(label);
 
 		if (hasChildren) {
@@ -539,13 +598,7 @@
 		branch.hidden = !isOpen;
 		item.children.forEach((child) => {
 			branch.appendChild(
-				renderNavigationItem(
-					child,
-					nativeItems,
-					nativeHostKey,
-					disclosureState,
-					depth + 1
-				)
+				renderNavigationItem(child, nativeItems, nativeHostKey, disclosureState, depth + 1)
 			);
 		});
 		if (item.key === nativeHostKey) {
@@ -561,7 +614,8 @@
 			branch,
 			updateChevron: (open) => {
 				const chevron = row.querySelector(".dlp-mes-navigation__chevron");
-				if (chevron) chevron.innerHTML = makeLineIcon(open ? "chevron-down" : "chevron-right");
+				if (chevron)
+					chevron.innerHTML = makeLineIcon(open ? "chevron-down" : "chevron-right");
 			},
 		});
 		return group;
@@ -578,7 +632,8 @@
 
 	function renderPersistentNavigation() {
 		if (!window.frappe?.boot || !window.DeepLinkERPNavigation || !frappe.app?.sidebar) return;
-		const sidebarContainer = frappe.app.sidebar.wrapper?.[0] || document.querySelector(".body-sidebar-container");
+		const sidebarContainer =
+			frappe.app.sidebar.wrapper?.[0] || document.querySelector(".body-sidebar-container");
 		const sidebar = sidebarContainer?.querySelector(".body-sidebar");
 		const top = sidebar?.querySelector(".body-sidebar-top");
 		const nativeItems = DeepLinkERPNavigation.claimNativeSidebarItems(sidebar);
@@ -597,9 +652,7 @@
 			sidebarContainer,
 			isNarrowNavigationViewport()
 		);
-		const disclosureState = DeepLinkERPNavigation.collectDisclosureState(
-			previousNavigation
-		);
+		const disclosureState = DeepLinkERPNavigation.collectDisclosureState(previousNavigation);
 
 		const model = DeepLinkERPNavigation.buildNavigationModel({
 			desktopIcons: getIconsWithRoutes(),
@@ -619,12 +672,7 @@
 			navigation.setAttribute("aria-label", translate("Modules"));
 			model.items.forEach((item) => {
 				navigation.appendChild(
-					renderNavigationItem(
-						item,
-						nativeItems,
-						model.nativeHostKey,
-						disclosureState
-					)
+					renderNavigationItem(item, nativeItems, model.nativeHostKey, disclosureState)
 				);
 			});
 			if (!model.nativeHostKey) {
@@ -643,22 +691,25 @@
 
 	function enhanceDesktopIcons() {
 		if (!window.DeepLinkERPNavigation || !window.frappe?.utils?.icon) return;
-		document.querySelectorAll(".desktop-container .desktop-icon:not(.add-new-icon)").forEach((entry) => {
-			const label = entry.dataset.id || entry.querySelector(".icon-title")?.textContent.trim();
-			if (!label) return;
-			const iconName = DeepLinkERPNavigation.getNavigationIcon(label);
-			entry.classList.add("dlp-desktop-icon-enhanced");
-			let visual = entry.querySelector(":scope > .dlp-desktop-line-icon");
-			if (!visual) {
-				visual = document.createElement("div");
-				visual.className = "icon-container dlp-desktop-line-icon";
-				entry.prepend(visual);
-			}
-			if (visual.dataset.dlpIcon !== iconName) {
-				visual.innerHTML = makeLineIcon(iconName, "md");
-				visual.dataset.dlpIcon = iconName;
-			}
-		});
+		document
+			.querySelectorAll(".desktop-container .desktop-icon:not(.add-new-icon)")
+			.forEach((entry) => {
+				const label =
+					entry.dataset.id || entry.querySelector(".icon-title")?.textContent.trim();
+				if (!label) return;
+				const iconName = DeepLinkERPNavigation.getNavigationIcon(label);
+				entry.classList.add("dlp-desktop-icon-enhanced");
+				let visual = entry.querySelector(":scope > .dlp-desktop-line-icon");
+				if (!visual) {
+					visual = document.createElement("div");
+					visual.className = "icon-container dlp-desktop-line-icon";
+					entry.prepend(visual);
+				}
+				if (visual.dataset.dlpIcon !== iconName) {
+					visual.innerHTML = makeLineIcon(iconName, "md");
+					visual.dataset.dlpIcon = iconName;
+				}
+			});
 	}
 
 	function disableDLEnhancements() {
@@ -689,8 +740,13 @@
 		const desktop = frappe.pages?.desktop?.desktop_page;
 		if (!desktop || desktop.edit_mode || !window.DeepLinkERPNavigation) return false;
 		const layout = frappe.desktop_icons;
-		const projected = DeepLinkERPNavigation.includeChinaExpenseDesktopIcon(frappe.boot.desktop_icons,
-            DeepLinkERPNavigation.includeMexicoExpenseDesktopIcon(frappe.boot.desktop_icons, layout));
+		const projected = DeepLinkERPNavigation.includeChinaExpenseDesktopIcon(
+			frappe.boot.desktop_icons,
+			DeepLinkERPNavigation.includeMexicoExpenseDesktopIcon(
+				frappe.boot.desktop_icons,
+				layout
+			)
+		);
 		if (projected === layout) return false;
 		// Native rendering only; never save or reset the user's Desktop Layout.
 		desktop.data = projected;
@@ -733,7 +789,10 @@
 		}
 
 		if (window.jQuery) {
-			jQuery(document).on("page-change form-refresh desktop_screen", refreshDeskEnhancements);
+			jQuery(document).on(
+				"page-change form-refresh desktop_screen",
+				refreshDeskEnhancements
+			);
 		}
 	}
 

@@ -20,7 +20,8 @@
 		const left = new Date(start.getFullYear(), start.getMonth(), 1);
 		const right = new Date(end.getFullYear(), end.getMonth(), 1);
 		if (mode === "month") {
-			if (left.getFullYear() === right.getFullYear() && left.getFullYear() > 1900) left.setFullYear(left.getFullYear() - 1);
+			if (left.getFullYear() === right.getFullYear() && left.getFullYear() > 1900)
+				left.setFullYear(left.getFullYear() - 1);
 			return [left, right];
 		}
 		// The right panel always contains the selected end date. Avoid duplicate
@@ -38,7 +39,10 @@
 		const [y, m, d] = today.split("-").map(Number);
 		if (mode === "month") {
 			if (kind === "month") return wholeMonths(today, today);
-			if (kind === "last-month") {const previous = iso(new Date(y, m - 2, 1));return wholeMonths(previous, previous);}
+			if (kind === "last-month") {
+				const previous = iso(new Date(y, m - 2, 1));
+				return wholeMonths(previous, previous);
+			}
 			if (kind === "quarter") return wholeMonths(iso(new Date(y, m - 3, 1)), today);
 			if (kind === "year") return wholeMonths(`${y}-01-01`, `${y}-12-01`);
 			throw new Error("Unknown month range preset");
@@ -88,8 +92,14 @@
 		}
 		formatValue(value) {
 			if (this.mode !== "month") return root.frappe.datetime.str_to_user(value);
-			const locale = (root.frappe.boot?.lang || root.frappe.boot?.user?.language || "en").replace("_", "-");
-			return new Intl.DateTimeFormat(locale, {year:"numeric", month:"short"}).format(localDate(value));
+			const locale = (
+				root.frappe.boot?.lang ||
+				root.frappe.boot?.user?.language ||
+				"en"
+			).replace("_", "-");
+			return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short" }).format(
+				localDate(value)
+			);
 		}
 		renderValue() {
 			this.trigger.replaceChildren();
@@ -103,7 +113,15 @@
 				const text = root.document.createElement("span");
 				text.textContent = value
 					? this.formatValue(value)
-					: t(this.mode === "month" ? (index ? "End Month" : "Start Month") : (index ? "End Date" : "Start Date"));
+					: t(
+							this.mode === "month"
+								? index
+									? "End Month"
+									: "Start Month"
+								: index
+								? "End Date"
+								: "Start Date"
+					  );
 				this.trigger.appendChild(text);
 			}
 			const icon = root.document.createElement("span");
@@ -134,14 +152,19 @@
 			popup.appendChild(this.status);
 			const footer = root.document.createElement("div");
 			footer.className = "mx-range-shortcuts";
-			for (const [id, label] of (this.mode === "month" ? [
-				["month", "This Month"], ["last-month", "Last Month"], ["quarter", "Last 3 Months"], ["year", "This Year"],
-			] : [
-				["today", "Today"],
-				["month", "This Month"],
-				["quarter", "Last 3 Months"],
-				["180-days", "Last 180 Days"],
-			])) {
+			for (const [id, label] of this.mode === "month"
+				? [
+						["month", "This Month"],
+						["last-month", "Last Month"],
+						["quarter", "Last 3 Months"],
+						["year", "This Year"],
+				  ]
+				: [
+						["today", "Today"],
+						["month", "This Month"],
+						["quarter", "Last 3 Months"],
+						["180-days", "Last 180 Days"],
+				  ]) {
 				const button = root.document.createElement("button");
 				button.type = "button";
 				button.dataset.rangePreset = id;
@@ -189,26 +212,37 @@
 					"click",
 					(event) => {
 						const cell = event.target.closest(
-							this.mode === "month" ? ".datepicker--cell-month:not(.-disabled-)" : ".datepicker--cell-day:not(.-disabled-)"
+							this.mode === "month"
+								? ".datepicker--cell-month:not(.-disabled-)"
+								: ".datepicker--cell-day:not(.-disabled-)"
 						);
 						if (!cell) return;
 						event.stopImmediatePropagation();
 						event.preventDefault();
 						const { month } = cell.dataset;
-						const year = this.mode === "month" ? picker.date.getFullYear() : +cell.dataset.year;
+						const year =
+							this.mode === "month" ? picker.date.getFullYear() : +cell.dataset.year;
 						const date = this.mode === "month" ? 1 : +cell.dataset.date;
 						picker.selectDate(new Date(year, +month, date));
 						this.makeAccessible();
 						holder
 							.querySelector(
-								this.mode === "month" ? `.datepicker--cell-month[data-month="${month}"]` : `[data-date="${date}"][data-month="${month}"][data-year="${year}"]`
+								this.mode === "month"
+									? `.datepicker--cell-month[data-month="${month}"]`
+									: `[data-date="${date}"][data-month="${month}"][data-year="${year}"]`
 							)
 							?.focus();
 					},
 					true
 				);
 			}
-			this.sync([this.value.from_date, this.value.to_date].filter(Boolean).map(value => localDate(this.mode === "month" ? value.slice(0, 7) + "-01" : value)));
+			this.sync(
+				[this.value.from_date, this.value.to_date]
+					.filter(Boolean)
+					.map((value) =>
+						localDate(this.mode === "month" ? value.slice(0, 7) + "-01" : value)
+					)
+			);
 			this.watchPopup(calendars);
 		}
 		watchPopup(calendars) {
@@ -234,7 +268,9 @@
 			this.observer.observe(calendars, { childList: true, subtree: true });
 			popup
 				.querySelector(
-					this.mode === "month" ? ".datepicker--cell-month.-selected-, .datepicker--cell-month:not(.-disabled-)" : ".datepicker--cell-day.-selected-:not(.-other-month-), .datepicker--cell-day:not(.-other-month-):not(.-disabled-)"
+					this.mode === "month"
+						? ".datepicker--cell-month.-selected-, .datepicker--cell-month:not(.-disabled-)"
+						: ".datepicker--cell-day.-selected-:not(.-other-month-), .datepicker--cell-day:not(.-other-month-):not(.-disabled-)"
 				)
 				?.focus();
 		}
@@ -257,7 +293,11 @@
 			this.status.textContent = "";
 			if (dates.length === 1) return;
 			const values = dates.map(iso).sort();
-			this.commit(this.mode === "month" ? wholeMonths(values[0], values[1]) : { from_date: values[0], to_date: values[1] });
+			this.commit(
+				this.mode === "month"
+					? wholeMonths(values[0], values[1])
+					: { from_date: values[0], to_date: values[1] }
+			);
 		}
 		async choosePreset(kind) {
 			const request = ++this.request;
@@ -311,10 +351,23 @@
 							"aria-pressed",
 							String(cell.classList.contains("-selected-"))
 						);
-					} else if (this.mode === "month" && cell.classList.contains("datepicker--cell-month")) {
-						const picker = root.$(cell.closest(".mx-range-calendar")).data("datepicker");
-						cell.setAttribute("aria-label", this.formatValue(iso(new Date(picker.date.getFullYear(), +cell.dataset.month, 1))));
-						cell.setAttribute("aria-pressed", String(cell.classList.contains("-selected-")));
+					} else if (
+						this.mode === "month" &&
+						cell.classList.contains("datepicker--cell-month")
+					) {
+						const picker = root
+							.$(cell.closest(".mx-range-calendar"))
+							.data("datepicker");
+						cell.setAttribute(
+							"aria-label",
+							this.formatValue(
+								iso(new Date(picker.date.getFullYear(), +cell.dataset.month, 1))
+							)
+						);
+						cell.setAttribute(
+							"aria-pressed",
+							String(cell.classList.contains("-selected-"))
+						);
 					} else if (cell.dataset.action)
 						cell.setAttribute(
 							"aria-label",
@@ -336,15 +389,24 @@
 				event.preventDefault();
 				cell.click();
 			}
-			if (this.mode === "month" && cell?.classList.contains("datepicker--cell-month") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+			if (
+				this.mode === "month" &&
+				cell?.classList.contains("datepicker--cell-month") &&
+				["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+			) {
 				event.preventDefault();
-				const holder = cell.closest(".mx-range-calendar"), picker = root.$(holder).data("datepicker");
-				const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
+				const holder = cell.closest(".mx-range-calendar"),
+					picker = root.$(holder).data("datepicker");
+				const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[
+					event.key
+				];
 				const next = new Date(picker.date.getFullYear(), +cell.dataset.month + delta, 1);
 				if (next.getFullYear() < 1900 || next.getFullYear() > 2200) return;
 				picker.date = next;
 				this.makeAccessible();
-				holder.querySelector(`.datepicker--cell-month[data-month="${next.getMonth()}"]`)?.focus();
+				holder
+					.querySelector(`.datepicker--cell-month[data-month="${next.getMonth()}"]`)
+					?.focus();
 				return;
 			}
 			if (
@@ -417,16 +479,22 @@
 			const value = root.document.createElement("span");
 			const month = this.value.from_date?.slice(0, 7) || this.today.slice(0, 7);
 			const range = wholeMonths(month, month);
-			value.textContent = this.value.from_date === range.from_date && this.value.to_date === range.to_date
-				? this.formatValue(range.from_date)
-				: `${root.frappe.datetime.str_to_user(this.value.from_date)} → ${root.frappe.datetime.str_to_user(this.value.to_date)}`;
+			value.textContent =
+				this.value.from_date === range.from_date && this.value.to_date === range.to_date
+					? this.formatValue(range.from_date)
+					: `${root.frappe.datetime.str_to_user(
+							this.value.from_date
+					  )} → ${root.frappe.datetime.str_to_user(this.value.to_date)}`;
 			this.trigger.appendChild(value);
 			const icon = root.document.createElement("span");
 			icon.className = "mx-range-icon";
 			icon.setAttribute("aria-hidden", "true");
 			icon.innerHTML = root.frappe.utils.icon("calendar", "sm");
 			this.trigger.appendChild(icon);
-			this.trigger.setAttribute("aria-label", `${t("Reporting Month")}: ${value.textContent}`);
+			this.trigger.setAttribute(
+				"aria-label",
+				`${t("Reporting Month")}: ${value.textContent}`
+			);
 		}
 		open() {
 			if (this.popup || this.destroyed) return;
@@ -444,20 +512,31 @@
 			if (!root.$.fn.datepicker.language[language]) language = "en";
 			const selected = localDate((this.value.from_date || this.today).slice(0, 7) + "-01");
 			root.$(holder).datepicker({
-				inline: true, view: "months", minView: "months", range: false,
-				toggleSelected: false, keyboardNav: false, language,
-				startDate: selected, minDate: new Date(1900, 0, 1), maxDate: localDate(this.today),
+				inline: true,
+				view: "months",
+				minView: "months",
+				range: false,
+				toggleSelected: false,
+				keyboardNav: false,
+				language,
+				startDate: selected,
+				minDate: new Date(1900, 0, 1),
+				maxDate: localDate(this.today),
 				onSelect: (_, dates) => this.select(dates),
 			});
 			const picker = root.$(holder).data("datepicker");
 			this.pickers.push(picker);
-			holder.addEventListener("click", event => {
-				const cell = event.target.closest(".datepicker--cell-month:not(.-disabled-)");
-				if (!cell) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				this.select(new Date(picker.date.getFullYear(), +cell.dataset.month, 1));
-			}, true);
+			holder.addEventListener(
+				"click",
+				(event) => {
+					const cell = event.target.closest(".datepicker--cell-month:not(.-disabled-)");
+					if (!cell) return;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					this.select(new Date(picker.date.getFullYear(), +cell.dataset.month, 1));
+				},
+				true
+			);
 			this.sync([selected]);
 			this.watchPopup(holder);
 		}
@@ -471,11 +550,16 @@
 		}
 		onKeydown(event) {
 			const cell = event.target.closest(".datepicker--cell-month");
-			const delta = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3}[event.key];
+			const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key];
 			if (cell && delta) {
 				const picker = root.$(cell.closest(".mx-range-calendar")).data("datepicker");
-				const next = iso(new Date(picker.date.getFullYear(), +cell.dataset.month + delta, 1)).slice(0, 7);
-				if (next < "1900-01" || next > this.today.slice(0, 7)) { event.preventDefault(); return; }
+				const next = iso(
+					new Date(picker.date.getFullYear(), +cell.dataset.month + delta, 1)
+				).slice(0, 7);
+				if (next < "1900-01" || next > this.today.slice(0, 7)) {
+					event.preventDefault();
+					return;
+				}
 			}
 			super.onKeydown(event);
 		}

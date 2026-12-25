@@ -62,18 +62,27 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		// Ship the renderer and its adapter atomically with the permission-checked Page.
 		// {% include "deeplinkerp_branding/public/js/transport_desk.js" %}
 		// {% include "deeplinkerp_branding/public/js/transport_adapter.js" %}
-		frappe.dom.set_style(String.raw`{% include "deeplinkerp_branding/public/css/transport_desk.css" %}`, "dlp-transport-desk");
+		frappe.dom.set_style(
+			String.raw`{% include "deeplinkerp_branding/public/css/transport_desk.css" %}`,
+			"dlp-transport-desk"
+		);
 		// An open Desk may still have the workspace from before fee columns.
 		const ready = window.DeepLinkLogistics?.installFeeColumns
 			? Promise.resolve()
-			: frappe.require(["/assets/deeplinkerp_branding/js/logistics_workspace.js?v=1988cba0d0b4&ext=.js"]);
+			: frappe.require([
+					"/assets/deeplinkerp_branding/js/logistics_workspace.js?v=1988cba0d0b4&ext=.js",
+			  ]);
 		const loaded = ready.then(() =>
 			window.mountInternationalDesk(wrapper, { imageURL, viewImages, thumbnails })
 		);
-		wrapper.refresh_logistics = () => loaded.then(desk => desk.refresh());
+		wrapper.refresh_logistics = () => loaded.then((desk) => desk.refresh());
 		return;
 	}
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("物流"), single_column: true });
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("物流"),
+		single_column: true,
+	});
 	const canCreate = frappe.model.can_create("DLP Shipment");
 	const request = async (method, args = {}, type = "GET") => {
 		const r = await frappe.call({
@@ -86,7 +95,17 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 	const data = page.main[0];
 	const $find = (key) => data.querySelector("[data-" + key + "]");
 	const modes = ["海运 DDP", "海运", "空运 DDP", "空运", "快递"];
-	const stages = ["草稿", "待审批", "待发货", "运输中", "已到港", "清关中", "派送中", "已到厂", "已作废"];
+	const stages = [
+		"草稿",
+		"待审批",
+		"待发货",
+		"运输中",
+		"已到港",
+		"清关中",
+		"派送中",
+		"已到厂",
+		"已作废",
+	];
 	const queues = {
 		approval: "待审批",
 		missing: "待关联采购",
@@ -146,7 +165,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		<div class="ln-info"><strong data-heading></strong><span data-info role="status"></span></div>
 		<div class="ln-table" aria-live="polite"></div>
 		<div class="ln-pages"><button class="btn btn-default btn-sm" data-prev>${tr("上一页")}</button>
-		<span data-range></span><button class="btn btn-default btn-sm" data-next>${tr("下一页")}</button></div>`;
+		<span data-range></span><button class="btn btn-default btn-sm" data-next>${tr(
+			"下一页"
+		)}</button></div>`;
 	const company = frappe.ui.form.make_control({
 		parent: $find("company"),
 		df: {
@@ -250,10 +271,12 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			controls.forEach((el) => (el.inert = false));
 			editing = false;
 			if (saved) {
-				const rowKey = (item) => JSON.stringify([item.sheet_ref?.file || item.file_name, item.label]);
+				const rowKey = (item) =>
+					JSON.stringify([item.sheet_ref?.file || item.file_name, item.label]);
 				const openRows = new Set(
-					Array.from(ledger.querySelectorAll('[data-goods][aria-expanded="true"]'), (btn) =>
-						rowKey(shown[btn.dataset.goods])
+					Array.from(
+						ledger.querySelectorAll('[data-goods][aria-expanded="true"]'),
+						(btn) => rowKey(shown[btn.dataset.goods])
 					)
 				);
 				await refresh(start);
@@ -273,7 +296,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 				"/assets/deeplinkerp_branding/vendor/vtable-1.26.9.min.js",
 				"/assets/deeplinkerp_branding/js/logistics_packing.js?v=20261216.9&ext=.js",
 			]);
-			if (!window.VTable?.editors || !window.DeepLinkLogistics.packing || !button.isConnected)
+			if (
+				!window.VTable?.editors ||
+				!window.DeepLinkLogistics.packing ||
+				!button.isConnected
+			)
 				throw Error("Grid unavailable");
 			root.classList.add("ln-editing");
 			panel.className = "ln-sheet-host";
@@ -334,7 +361,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 									while (row.goods[i + span]?.box === g.box) span++;
 								}
 								return `<td rowspan="${span}" data-gcol="${k}">${esc(g[k] || "–")}
-				${k === "name" && g.review ? ` <span class="indicator-pill orange">${tr("待核对")}</span>` : ""}</td>`;
+				${
+					k === "name" && g.review
+						? ` <span class="indicator-pill orange">${tr("待核对")}</span>`
+						: ""
+				}</td>`;
 							})
 							.join("")}
 				</tr>`
@@ -368,7 +399,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			([k]) => result.cost || k !== "cost"
 		);
 	const shipmentLink = (name) =>
-		`<a class="ln-name" href="/desk/dlp-shipment/${encodeURIComponent(name)}">${esc(name)}</a>`;
+		`<a class="ln-name" href="/desk/dlp-shipment/${encodeURIComponent(name)}">${esc(
+			name
+		)}</a>`;
 	const canConfigure = frappe.user_roles.includes("System Manager");
 	async function trackingSettings() {
 		const { enabled, run } = await request("_dhl.settings");
@@ -420,7 +453,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 				? {
 						secondary_action_label: __("停用"),
 						secondary_action: () =>
-							frappe.confirm(__("停用每日追踪并移除密钥？"), () => apply({ disable: 1 })),
+							frappe.confirm(__("停用每日追踪并移除密钥？"), () =>
+								apply({ disable: 1 })
+							),
 				  }
 				: {}),
 		});
@@ -464,7 +499,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			.map(([key, label]) => ({ time: values[key], label }))
 			.sort((a, b) => b.time.localeCompare(a.time));
 		const status = row.status || row.stage;
-		if (status && status !== "待确认" && status !== nodes[0]?.label) nodes.unshift({ label: status });
+		if (status && status !== "待确认" && status !== nodes[0]?.label)
+			nodes.unshift({ label: status });
 		return nodes;
 	}
 	function shipmentProgress(row) {
@@ -476,15 +512,23 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			? { ...carrier, label: progressLabel(scan) }
 			: ledger[0] || { label: "待确认" };
 		const done = ["已送达", "已签收", "已到厂"].includes(current.label);
-		const exception = ["退回件", "运输异常", "异常", "已退回", "已作废"].includes(current.label);
+		const exception = ["退回件", "运输异常", "异常", "已退回", "已作废"].includes(
+			current.label
+		);
 		const tone = done ? "is-done" : exception ? "is-alert" : "";
 		const dates = carrier
 			? scan.code !== "delivered" && !scan.returned && scan.eta
 				? [["预计送达", scan.eta.slice(0, 10)]]
 				: []
 			: [
-					[values.departed_on ? "实际发货" : "预计发货", values.departed_on || values.depart_on],
-					[values.delivered_on ? "实际到厂" : "预计到厂", values.delivered_on || values.eta],
+					[
+						values.departed_on ? "实际发货" : "预计发货",
+						values.departed_on || values.depart_on,
+					],
+					[
+						values.delivered_on ? "实际到厂" : "预计到厂",
+						values.delivered_on || values.eta,
+					],
 			  ];
 		const hint = [
 			carrier?.place,
@@ -507,12 +551,17 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		const earlier = history.map((event) => node(event)).join("");
 		let steps = carrier ? node(current, true) + earlier : earlier + node(current, true);
 		if (!carrier && !done && !exception && !values.delivered_on) {
-			if (!values.departed_on && ["已交货代", "已装柜", "已订柜", "待发货"].includes(current.label)) {
+			if (
+				!values.departed_on &&
+				["已交货代", "已装柜", "已订柜", "待发货"].includes(current.label)
+			) {
 				steps += `<li class="ln-pending">${tr("发货待确认")}</li>`;
 			}
 			steps += `<li class="ln-pending">${tr("到厂待确认")}</li>`;
 		}
-		const panel = `<aside hidden id="${id}" class="ln-nodes ${tone}" aria-label="${tr("物流节点")}">
+		const panel = `<aside hidden id="${id}" class="ln-nodes ${tone}" aria-label="${tr(
+			"物流节点"
+		)}">
 			<div class="ln-node-title"><strong>${tr("物流节点")}</strong>
 				<button type="button" data-close-progress aria-label="${tr("关闭")}">${frappe.utils.icon(
 			"close",
@@ -532,7 +581,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			}
 			${
 				carrier && ledger.length
-					? `<small>${tr("物流台账")}</small><ol>${ledger.map((e) => node(e)).join("")}</ol>`
+					? `<small>${tr("物流台账")}</small><ol>${ledger
+							.map((e) => node(e))
+							.join("")}</ol>`
 					: ""
 			}
 		</aside>`;
@@ -556,7 +607,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		const separate = rows.some((g) => g.spec);
 		const fmt = (n) =>
 			typeof n === "number" ? n.toLocaleString("en-US", { maximumFractionDigits: 9 }) : n;
-		return `<div class="ln-parts"><table><thead><tr><th>${tr("物料编码")}</th><th>${tr("货物名称")}</th>
+		return `<div class="ln-parts"><table><thead><tr><th>${tr("物料编码")}</th><th>${tr(
+			"货物名称"
+		)}</th>
 			${separate ? `<th>${tr("规格型号")}</th>` : ""}<th>${tr("数量")}</th></tr></thead>
 			<tbody>${rows
 				.map(
@@ -594,9 +647,12 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		function setProgress(open) {
 			nodes.hidden = !open;
 			dialog.$wrapper.toggleClass("ln-with-nodes", open);
-			body.find(".ln-record")[0].inert = open && getComputedStyle(nodes).position === "fixed";
+			body.find(".ln-record")[0].inert =
+				open && getComputedStyle(nodes).position === "fixed";
 			trigger.setAttribute("aria-expanded", String(open));
-			trigger.querySelector(".ln-track-action").textContent = __(open ? "收起节点" : "查看节点");
+			trigger.querySelector(".ln-track-action").textContent = __(
+				open ? "收起节点" : "查看节点"
+			);
 			(open ? close : trigger).focus({ preventScroll: true });
 		}
 		trigger.onclick = () => setProgress(nodes.hidden);
@@ -632,11 +688,15 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		};
 		const amount = (k) => {
 			const n = Number(values[k]);
-			const unit = k === "total" ? values.currency : k === "customs" ? values.customs_currency : "";
+			const unit =
+				k === "total" ? values.currency : k === "customs" ? values.customs_currency : "";
 			return esc(
 				[
 					Number.isFinite(n)
-						? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+						? n.toLocaleString("en-US", {
+								minimumFractionDigits: 2,
+								maximumFractionDigits: 6,
+						  })
 						: values[k],
 					unit,
 				]
@@ -657,7 +717,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			"declared",
 		];
 		const band = (keys) => {
-			const visible = keys.filter((k) => values[k] && !(fees.includes(k) && Number(values[k]) === 0));
+			const visible = keys.filter(
+				(k) => values[k] && !(fees.includes(k) && Number(values[k]) === 0)
+			);
 			return visible.length
 				? `<dl class="ln-record-band">${visible
 						.map(
@@ -681,7 +743,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 						label
 				  )}</summary>${html}</details>`
 				: "";
-		const original = `<div class="ln-record-byline">${esc(row.file_name)} · ${esc(row.label)}</div>
+		const original = `<div class="ln-record-byline">${esc(row.file_name)} · ${esc(
+			row.label
+		)}</div>
 			<div class="ln-record-scroll" tabindex="0"><table class="table table-bordered">
 				<thead><tr>${row.cells.map(([key]) => `<th>${esc(key)}</th>`).join("")}</tr></thead>
 				<tbody><tr>${row.cells.map(([, v]) => `<td>${esc(v)}</td>`).join("")}</tr></tbody>
@@ -714,7 +778,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		return `<div class="ln-record-byline">${meta.join(" · ")}${
 			photos.length ? thumbnails(photos) : ""
 		}</div>
-			${row.issues.length ? `<div class="ln-issue">${[...new Set(row.issues)].map(tr).join(" · ")}</div>` : ""}
+			${
+				row.issues.length
+					? `<div class="ln-issue">${[...new Set(row.issues)].map(tr).join(" · ")}</div>`
+					: ""
+			}
 			${progress}
 			${values.memo ? `<p class="ln-memo">${esc(values.memo)}</p>` : ""}
 			${
@@ -729,7 +797,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 					: band(["description"])
 			}
 			${details("运输与费用", freight, true)}
-			${details("收货地址", values.destination ? `<p class="ln-memo">${esc(values.destination)}</p>` : "", true)}
+			${details(
+				"收货地址",
+				values.destination ? `<p class="ln-memo">${esc(values.destination)}</p>` : "",
+				true
+			)}
 			${details("查看原表字段", original)}`;
 	}
 	function fillOptions(key, label, options) {
@@ -845,9 +917,10 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 						const detail = r.details
 							.map(
 								(x) =>
-									`<a href="/desk/dlp-shipment/${encodeURIComponent(x.shipment)}">${esc(
+									`<a href="/desk/dlp-shipment/${encodeURIComponent(
 										x.shipment
-									)}</a> · ` + [x.item, x.fee, x.amount, x.version].map(esc).join(" · ")
+									)}">${esc(x.shipment)}</a> · ` +
+									[x.item, x.fee, x.amount, x.version].map(esc).join(" · ")
 							)
 							.join("<br>");
 						return (
@@ -943,7 +1016,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		templateFields = result.template_fields;
 		goodsFields = result.goods_fields;
 		packing = {
-			enabled: result.packing, headers: result.work_fields, states: result.work_states,
+			enabled: result.packing,
+			headers: result.work_fields,
+			states: result.work_states,
 			dates: result.work_dates,
 		};
 		const canEdit = excel && shown.some((r) => r.sheet_ref);
@@ -997,13 +1072,17 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 						: "Excel 原表 · 只读"
 			  )
 			: order ||
-			  (view === "history" ? $find("history").textContent : __(queues[view] || mode || "全部物流"));
+			  (view === "history"
+					? $find("history").textContent
+					: __(queues[view] || mode || "全部物流"));
 		$find("info").textContent = __(excel ? "共 {0} 行" : "共 {0} 票", [result.total]);
 		const cell = (r, k, index) => {
 			const raw = cellValue(r, k);
 			const value = esc(Array.isArray(raw) ? raw.join(", ") : raw ?? "");
 			const edit = () =>
-				`<button type="button" class="ln-pack" data-pack="${index}">${tr("装箱")}</button>`;
+				`<button type="button" class="ln-pack" data-pack="${index}">${tr(
+					"装箱"
+				)}</button>`;
 			if (k === "images") return thumbnails(shipmentImages(r));
 			if (k === "status")
 				return `<span class="indicator-pill ${r.edited ? "blue" : "gray"}" title="${esc(
@@ -1028,9 +1107,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			if (k === "issues") return r.issues.map(tr).join(" · ") || "–";
 			if (k === "mode" && !r.mode) return tr("待核对");
 			if (k === "cost" && panels.canOpen("cost") && r.cost_reference)
-				return `<button class="ln-open-cost" type="button" data-batch="${esc(r.cost_reference)}">${
-					r.cost ? tr(r.cost) : tr("待关联")
-				}</button>`;
+				return `<button class="ln-open-cost" type="button" data-batch="${esc(
+					r.cost_reference
+				)}">${r.cost ? tr(r.cost) : tr("待关联")}</button>`;
 			if (k === "name") {
 				const details = r.detail
 					.map((x) =>
@@ -1048,10 +1127,15 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 					.join("<br>");
 				return (
 					shipmentLink(r.name) +
-					(packing.enabled && view !== "history" && r.stage !== "已作废" && r.detail.length
+					(packing.enabled &&
+					view !== "history" &&
+					r.stage !== "已作废" &&
+					r.detail.length
 						? edit()
 						: "") +
-					(details ? `<details><summary>${tr("货物与采购")}</summary>${details}</details>` : "")
+					(details
+						? `<details><summary>${tr("货物与采购")}</summary>${details}</details>`
+						: "")
 				);
 			}
 			if (k === "stage")
@@ -1087,7 +1171,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 							.join("")}</tr>`
 				)
 				.join("")}</tbody></table>`
-			: `<div class="ln-empty">${tr(excel ? "未找到匹配的原表记录" : "当前条件下没有物流单")}</div>`;
+			: `<div class="ln-empty">${tr(
+					excel ? "未找到匹配的原表记录" : "当前条件下没有物流单"
+			  )}</div>`;
 		$find("range").textContent = result.rows.length
 			? start + 1 + " – " + (start + result.rows.length) + " / " + result.total
 			: "0";
@@ -1127,7 +1213,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		if (btn.hasAttribute("data-mode")) {
 			mode = btn.dataset.mode;
 			if (!["history", "excel"].includes(view)) view = "";
-		} else if (btn.hasAttribute("data-view")) view = view === btn.dataset.view ? "" : btn.dataset.view;
+		} else if (btn.hasAttribute("data-view"))
+			view = view === btn.dataset.view ? "" : btn.dataset.view;
 		else if (btn === $find("excel") || btn === $find("active") || btn === $find("history")) {
 			view =
 				btn === $find("excel")
@@ -1144,7 +1231,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		else if (btn === $find("reset")) {
 			mode = order = "";
 			if (!["history", "excel"].includes(view)) view = "";
-			for (const k of ["search", "status", "from", "to", "year", "source"]) $find(k).value = "";
+			for (const k of ["search", "status", "from", "to", "year", "source"])
+				$find(k).value = "";
 			company.set_value("");
 		} else return;
 		refresh();
@@ -1153,7 +1241,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 		"input",
 		frappe.utils.debounce(() => refresh(), 300)
 	);
-	for (const k of ["status", "from", "to", "year", "source"]) $find(k).onchange = () => refresh();
+	for (const k of ["status", "from", "to", "year", "source"])
+		$find(k).onchange = () => refresh();
 	if (canCreate)
 		page.set_primary_action(
 			__("新建物流"),
@@ -1210,7 +1299,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 						reqd: 1,
 					},
 				],
-				async (v) => frappe.set_route("Form", "DLP Shipment", await request(".from_oa", v, "POST")),
+				async (v) =>
+					frappe.set_route("Form", "DLP Shipment", await request(".from_oa", v, "POST")),
 				__("从钉钉关联")
 			)
 		);
@@ -1246,7 +1336,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 								.find("input[data-pos]:checked")
 								.toArray()
 								.map((el) => rows[el.dataset.pos].review);
-							await request("_import.archive", { ...v, keys: JSON.stringify(keys) }, "POST");
+							await request(
+								"_import.archive",
+								{ ...v, keys: JSON.stringify(keys) },
+								"POST"
+							);
 							d.hide();
 							view = "history";
 							refresh();
@@ -1260,7 +1354,9 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 						(r, i) => `<tr><td><input type="checkbox" data-pos="${i}" ${
 							r.can_import ? "" : "disabled"
 						}></td>
-				<td>${esc(r.source_label)}</td><td>${tr(r.mode || "待核对")}</td><td>${esc(r.tracking || r.containers)}</td>
+				<td>${esc(r.source_label)}</td><td>${tr(r.mode || "待核对")}</td><td>${esc(
+							r.tracking || r.containers
+						)}</td>
 				<td>${r.issues.map(tr).join(" · ")}</td></tr>`
 					)
 					.join("")}</tbody></table>`);
@@ -1280,7 +1376,8 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 			for (const k of ["search", "status", "from", "to"]) $find(k).value = "";
 			company.set_value("");
 		} else if (
-			(frappe.route_options?.view || new URL(location.href).searchParams.get("view")) === "excel"
+			(frappe.route_options?.view || new URL(location.href).searchParams.get("view")) ===
+			"excel"
 		) {
 			view = "excel";
 			order = "";

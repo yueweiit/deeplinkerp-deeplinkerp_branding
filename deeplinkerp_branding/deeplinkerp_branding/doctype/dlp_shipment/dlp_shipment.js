@@ -4,7 +4,9 @@
 	const escape = (s) => frappe.utils.escape_html(String(s ?? ""));
 	const text = (s) => escape(__(s));
 	const message = (method, args = {}, type = "POST") =>
-		frappe.call({ method: prefix + method, args, type, freeze: type === "POST" }).then((r) => r.message);
+		frappe
+			.call({ method: prefix + method, args, type, freeze: type === "POST" })
+			.then((r) => r.message);
 	const ref = (frm) => ({ name: frm.doc.name, modified: frm.doc.modified });
 	const saved = (frm) => !frm.is_new() && !frm.is_dirty();
 	const link = (v, dt) =>
@@ -26,7 +28,9 @@
 			],
 			async (args) => {
 				const order = await message("_orders.available", args, "GET");
-				const rows = order.items.filter((r) => !frm.doc.cargo.some((x) => x.po_line === r.po_line));
+				const rows = order.items.filter(
+					(r) => !frm.doc.cargo.some((x) => x.po_line === r.po_line)
+				);
 				if (!rows.length) return frappe.msgprint(__("没有可安排的数量"));
 				const d = new frappe.ui.Dialog({
 					title: __("选择订单明细"),
@@ -112,34 +116,76 @@
 		for (const r of result.requests) {
 			const row = $("<p>").appendTo(root);
 			row.append($("<strong>").text(r.number + "　"));
-			for (const po of r.orders) row.append(link(po.name, "Purchase Order") + " · " + text(po.status) + "　");
+			for (const po of r.orders)
+				row.append(link(po.name, "Purchase Order") + " · " + text(po.status) + "　");
 			if (r.reason) row.append($("<span>").text(r.reason));
 			const notes = [];
 			for (const item of r.materials?.create || [])
-				notes.push([r.start ? __("按原编码补建物料") : __("已按原编码补建物料"), item.code, item.name, item.spec, item.unit, item.group].join(" · "));
+				notes.push(
+					[
+						r.start ? __("按原编码补建物料") : __("已按原编码补建物料"),
+						item.code,
+						item.name,
+						item.spec,
+						item.unit,
+						item.group,
+					].join(" · ")
+				);
 			for (const kit of r.materials?.kits || [])
-				notes.push(kit.qty + " " + __("套") + " · " + kit.parts.map((p) =>
-					p.code + " (" + p.part + ") × " + p.qty + " " + p.unit).join(" + "));
-			const reasons = { missing: __("未匹配到物料编码"), model: __("型号待核对"), unit: __("单位不一致") };
+				notes.push(
+					kit.qty +
+						" " +
+						__("套") +
+						" · " +
+						kit.parts
+							.map((p) => p.code + " (" + p.part + ") × " + p.qty + " " + p.unit)
+							.join(" + ")
+				);
+			const reasons = {
+				missing: __("未匹配到物料编码"),
+				model: __("型号待核对"),
+				unit: __("单位不一致"),
+			};
 			for (const part of r.materials?.pending || [])
-				notes.push([reasons[part.reason], part.code, part.name, part.model].filter(Boolean).join(" · "));
+				notes.push(
+					[reasons[part.reason], part.code, part.name, part.model]
+						.filter(Boolean)
+						.join(" · ")
+				);
 			if (r.line_count) notes.push(__("原申请行数") + " " + r.line_count);
 			for (const note of notes) root.append($("<div>").text(note));
 			if (r.request)
-				$("<a>").text(__("打开采购需求")).attr("href", "/desk/procurement-sourcing/" + encodeURIComponent(r.request)).appendTo(row);
+				$("<a>")
+					.text(__("打开采购需求"))
+					.attr("href", "/desk/procurement-sourcing/" + encodeURIComponent(r.request))
+					.appendTo(row);
 			if (r.start) {
-				$('<button class="btn btn-default btn-xs">').text(__("送采购需求审批")).appendTo(row).on("click", () =>
-					frappe.confirm([...notes.map(escape), text("将整张原申请送采购需求审批，选商审批通过后再生成订单。")].join("<br>"), async () => {
-						const response = await frappe.call({
-							method: "deeplinkerp_branding.services.procurement_sourcing_handoff.continue_purchase",
-							args: { name: r.start, source_version: r.version, shipment: doc.name,
-								material_version: r.materials?.version || "" },
-							type: "POST", freeze: true,
-						});
-						d.hide();
-						frappe.set_route("procurement-sourcing", response.message.name);
-					})
-				);
+				$('<button class="btn btn-default btn-xs">')
+					.text(__("送采购需求审批"))
+					.appendTo(row)
+					.on("click", () =>
+						frappe.confirm(
+							[
+								...notes.map(escape),
+								text("将整张原申请送采购需求审批，选商审批通过后再生成订单。"),
+							].join("<br>"),
+							async () => {
+								const response = await frappe.call({
+									method: "deeplinkerp_branding.services.procurement_sourcing_handoff.continue_purchase",
+									args: {
+										name: r.start,
+										source_version: r.version,
+										shipment: doc.name,
+										material_version: r.materials?.version || "",
+									},
+									type: "POST",
+									freeze: true,
+								});
+								d.hide();
+								frappe.set_route("procurement-sourcing", response.message.name);
+							}
+						)
+					);
 			}
 		}
 		if (!result.requests.length)
@@ -147,15 +193,21 @@
 		if (result.comparing_request && result.requests.length)
 			root.append($("<p>").text(__("尚无可发货订单，先按采购申请核对编码、数量和单位")));
 		for (const r of result.rows)
-			root.append($("<div>").text(
-				[r.purchase_order, r.item_code, r.qty, r.uom, r.weight && r.weight + " kg"].filter(Boolean).join(" · ")
-			));
+			root.append(
+				$("<div>").text(
+					[r.purchase_order, r.item_code, r.qty, r.uom, r.weight && r.weight + " kg"]
+						.filter(Boolean)
+						.join(" · ")
+				)
+			);
 		for (const r of result.problems) {
 			const label = result.comparing_request ? __("申请数量") : __("订单可安排数量");
 			const expected = r.expected_uom && [label, r.expected_qty, r.expected_uom].join(" ");
-			root.append($('<div class="text-warning">').text(
-				[r.item, r.qty, r.unit, expected, r.reason].filter(Boolean).join(" · ")
-			));
+			root.append(
+				$('<div class="text-warning">').text(
+					[r.item, r.qty, r.unit, expected, r.reason].filter(Boolean).join(" · ")
+				)
+			);
 		}
 		if (result.version && frm.perm[0].write)
 			d.set_primary_action(__("按本票数量带入"), async () => {
@@ -177,7 +229,14 @@
 			frm.add_custom_button(__(label), () =>
 				reason
 					? frappe.prompt(
-							[{ fieldname: "reason", fieldtype: "Small Text", label: __("原因"), reqd: 1 }],
+							[
+								{
+									fieldname: "reason",
+									fieldtype: "Small Text",
+									label: __("原因"),
+									reqd: 1,
+								},
+							],
 							(data) => run(action, data),
 							__(label)
 					  )
@@ -205,13 +264,20 @@
 						],
 						async (data) => {
 							if (!saved(frm)) return frappe.msgprint(__("请先保存物流单"));
-							await message(".from_oa", { ...ref(frm), company: doc.company, ...data });
+							await message(".from_oa", {
+								...ref(frm),
+								company: doc.company,
+								...data,
+							});
 							frm.reload_doc();
 						}
 					)
 				);
 		}
-		if (doc.stage === "待审批" && (doc.approvers || "").split("\n").includes(frappe.session.user)) {
+		if (
+			doc.stage === "待审批" &&
+			(doc.approvers || "").split("\n").includes(frappe.session.user)
+		) {
 			act("通过发货", "approve");
 			act("驳回", "reject", true);
 		}
@@ -305,7 +371,11 @@
 					selected.some((r) => !r.qty || r.qty < 0 || (r.requires_wh && !r.warehouse))
 				)
 					return frappe.msgprint(__("请选择明细，入库行需填仓库"));
-				const entries = selected.map((r) => ({ line: r.line, qty: r.qty, warehouse: r.warehouse }));
+				const entries = selected.map((r) => ({
+					line: r.line,
+					qty: r.qty,
+					warehouse: r.warehouse,
+				}));
 				const args = {
 					...ref(frm),
 					entries: JSON.stringify(entries),
@@ -314,17 +384,26 @@
 				};
 				const preview = await message("_receiving.receive", { ...args, preview: 1 });
 				const details = preview.groups.map((g) =>
-					[g.supplier, g.receipt && __("复用入库草稿") + " " + g.receipt,
+					[
+						g.supplier,
+						g.receipt && __("复用入库草稿") + " " + g.receipt,
 						...g.items.map((i) => {
 							const qty = (i.before == null ? "" : i.before + " → ") + i.qty;
-							const wh = i.previous_warehouse && i.previous_warehouse !== i.warehouse
-								? i.previous_warehouse + " → " + (i.warehouse || "—") : i.warehouse;
+							const wh =
+								i.previous_warehouse && i.previous_warehouse !== i.warehouse
+									? i.previous_warehouse + " → " + (i.warehouse || "—")
+									: i.warehouse;
 							return [i.item + " × " + qty, wh].filter(Boolean).join(" · ");
-						})]
-						.filter(Boolean).map(escape).join(" · ")
+						}),
+					]
+						.filter(Boolean)
+						.map(escape)
+						.join(" · ")
 				);
 				for (const r of selected.filter((s) => !s.purchase))
-					details.push(escape(r.label) + " × " + escape(r.qty) + " · " + escape(r.method));
+					details.push(
+						escape(r.label) + " × " + escape(r.qty) + " · " + escape(r.method)
+					);
 				if (preview.groups.some((g) => g.receipt && g.items.some((i) => i.qty < i.before)))
 					details.push(text("未收数量保留在订单上，数量为零的行将移出本次草稿。"));
 				frappe.confirm(
@@ -333,7 +412,9 @@
 						text("签收立即生效，库存单据保存为草稿，提交后增加库存。"),
 					async () => {
 						const res = await message("_receiving.receive", {
-							...args, preview: 0, draft_versions: JSON.stringify(preview.draft_versions),
+							...args,
+							preview: 0,
+							draft_versions: JSON.stringify(preview.draft_versions),
 						});
 						d.hide();
 						await frm.reload_doc();
@@ -364,11 +445,22 @@
 			const label = r.item_code || r.description;
 			html +=
 				"<tr>" +
-				[label, __(r.receive_mode || "待核对"), r.qty, s.received, s.returned, s.draft, s.remaining]
+				[
+					label,
+					__(r.receive_mode || "待核对"),
+					r.qty,
+					s.received,
+					s.returned,
+					s.draft,
+					s.remaining,
+				]
 					.map((k) => "<td>" + escape(k) + "</td>")
 					.join("") +
 				"</tr>";
-			if (s.remaining > 0 && (r.receive_mode !== "直接签收" || r.receiver === frappe.session.user))
+			if (
+				s.remaining > 0 &&
+				(r.receive_mode !== "直接签收" || r.receiver === frappe.session.user)
+			)
 				pending.push({
 					label,
 					method: __(r.receive_mode),
@@ -382,9 +474,11 @@
 		for (const row of doc.receipts || []) {
 			if (row.reference) html += link(row.reference, row.ref_type) + " &nbsp; ";
 			else if (!row.reversed_by && row.receiver === frappe.session.user)
-				html += `<button data-correct="${escape(row.name)}" class="btn btn-default btn-xs">${text(
-					"更正签收"
-				)} · ${escape(row.description)} × ${escape(row.qty)}</button> `;
+				html += `<button data-correct="${escape(
+					row.name
+				)}" class="btn btn-default btn-xs">${text("更正签收")} · ${escape(
+					row.description
+				)} × ${escape(row.qty)}</button> `;
 		}
 		area.html(html);
 		area.find("[data-correct]").on("click", (e) =>
@@ -413,7 +507,11 @@
 							label: __("采购入库单"),
 							reqd: 1,
 							get_query: () => ({
-								filters: { company: doc.company, docstatus: ["<", 2], is_return: 0 },
+								filters: {
+									company: doc.company,
+									docstatus: ["<", 2],
+									is_return: 0,
+								},
 							}),
 						},
 					],
@@ -423,7 +521,11 @@
 						const res = await message("_receiving.adopt", args);
 						if (res.reused) return frm.reload_doc();
 						const list = res.items
-							.map((r) => [r.order, r.item, r.qty, r.uom, r.warehouse].map(escape).join(" · "))
+							.map((r) =>
+								[r.order, r.item, r.qty, r.uom, r.warehouse]
+									.map(escape)
+									.join(" · ")
+							)
 							.join("<br>");
 						frappe.confirm(
 							escape(v.receipt) +
@@ -456,7 +558,9 @@
 			await frm.reload_doc();
 		};
 		function editor(batch, title) {
-			const button = $('<button class="btn btn-default btn-sm ml-2" type="button"></button>').text(__(title)).appendTo(area);
+			const button = $('<button class="btn btn-default btn-sm ml-2" type="button"></button>')
+				.text(__(title))
+				.appendTo(area);
 			const host = $('<div class="dlp-shipment-cost" hidden></div>').appendTo(area)[0];
 			button.attr("aria-expanded", "false");
 			frm.closeShipmentCost = () => {
@@ -525,16 +629,22 @@
 			const money = (x) =>
 				x == null
 					? "–"
-					: Number(x).toLocaleString(frappe.boot.lang?.startsWith("es") ? "es-MX" : "zh-CN", {
-							minimumFractionDigits: 2,
-							maximumFractionDigits: 6,
-					  });
+					: Number(x).toLocaleString(
+							frappe.boot.lang?.startsWith("es") ? "es-MX" : "zh-CN",
+							{
+								minimumFractionDigits: 2,
+								maximumFractionDigits: 6,
+							}
+					  );
 			const table = (head, rows) =>
 				'<div class="table-responsive"><table class="table table-bordered"><thead><tr>' +
 				head.map((k) => "<th>" + text(k) + "</th>").join("") +
 				"</tr></thead><tbody>" +
 				rows
-					.map((r) => "<tr>" + r.map((c) => "<td>" + escape(c) + "</td>").join("") + "</tr>")
+					.map(
+						(r) =>
+							"<tr>" + r.map((c) => "<td>" + escape(c) + "</td>").join("") + "</tr>"
+					)
 					.join("") +
 				"</tbody></table></div>";
 			wrap.html(
@@ -562,10 +672,15 @@
 			);
 			if (sampleRows.length)
 				wrap.append(
-					table(["费用", "费用归属", "名称", "实发毛重 (kg)", "样品运费 (CNY)"], sampleRows)
+					table(
+						["费用", "费用归属", "名称", "实发毛重 (kg)", "样品运费 (CNY)"],
+						sampleRows
+					)
 				);
 			wrap.append(
-				$("<strong>").text(__("综合成本 (CNY)") + " · " + money(result.summary.total_cost_rmb))
+				$("<strong>").text(
+					__("综合成本 (CNY)") + " · " + money(result.summary.total_cost_rmb)
+				)
 			);
 			if (result.fx?.is_estimated)
 				wrap.prepend(
@@ -602,7 +717,10 @@
 				locked = !!(doc.archive || doc.stage === "已作废");
 			const draft = (!doc.stage || doc.stage === "草稿") && !locked;
 			frm.add_custom_button(__("全部物流"), () => frappe.set_route("logistics"));
-			frm.toggle_enable(["mode", "gross_kg", "origin", "destination", "ddp_terms", "cargo"], draft);
+			frm.toggle_enable(
+				["mode", "gross_kg", "origin", "destination", "ddp_terms", "cargo"],
+				draft
+			);
 			frm.toggle_enable("company", frm.is_new());
 			if (locked) frm.disable_save();
 			frm.fields_dict.order_tools.$wrapper.empty();
@@ -629,13 +747,18 @@
 						await frm.reload_doc();
 					});
 				const x = status.nodes;
-				const state = { RUNNING: __("进行中"), COMPLETED: __("已完成") }[x.status] || x.status;
-				frm.dashboard.add_comment([
-					text("钉钉") + " · " + escape(state),
-					text("仓库确认") + " · " + escape(x.warehouse || "—"),
-					text("入库审核") + " · " + escape(x.review || "—"),
-					text("ERP 入库以已提交凭证为准"),
-				].join("　"), x.invalid ? "red" : "blue", true);
+				const state =
+					{ RUNNING: __("进行中"), COMPLETED: __("已完成") }[x.status] || x.status;
+				frm.dashboard.add_comment(
+					[
+						text("钉钉") + " · " + escape(state),
+						text("仓库确认") + " · " + escape(x.warehouse || "—"),
+						text("入库审核") + " · " + escape(x.review || "—"),
+						text("ERP 入库以已提交凭证为准"),
+					].join("　"),
+					x.invalid ? "red" : "blue",
+					true
+				);
 			}
 			if (status.incomplete?.length) {
 				const rows = doc.cargo.filter((r) => status.incomplete.includes(r.name));
@@ -644,7 +767,12 @@
 					"orange",
 					true
 				);
-				if (!draft && !locked && frm.perm[0].write && !["待审批", "待发货"].includes(doc.stage)) {
+				if (
+					!draft &&
+					!locked &&
+					frm.perm[0].write &&
+					!["待审批", "待发货"].includes(doc.stage)
+				) {
 					for (const r of rows) {
 						const fields = [];
 						if (!r.weight)
@@ -668,7 +796,9 @@
 									fieldname: "department",
 									options: "Department",
 									label: __("承担部门"),
-									get_query: () => ({ filters: { company: doc.company, is_group: 0 } }),
+									get_query: () => ({
+										filters: { company: doc.company, is_group: 0 },
+									}),
 								}
 							);
 						}
@@ -678,7 +808,8 @@
 								frappe.prompt(
 									fields,
 									async (v) => {
-										if (!saved(frm)) return frappe.msgprint(__("请先保存物流单"));
+										if (!saved(frm))
+											return frappe.msgprint(__("请先保存物流单"));
 										await message(".complete_cost_data", {
 											...ref(frm),
 											line: r.name,

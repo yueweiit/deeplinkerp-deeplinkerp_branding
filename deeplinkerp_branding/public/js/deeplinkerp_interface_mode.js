@@ -24,7 +24,9 @@
 	const boundDocuments = new WeakSet();
 
 	function normalizeMode(value) {
-		const mode = String(value || "").trim().toLowerCase();
+		const mode = String(value || "")
+			.trim()
+			.toLowerCase();
 		return VALID_MODES.has(mode) ? mode : null;
 	}
 
@@ -97,7 +99,9 @@
 		return [
 			{
 				value: "follow_company",
-				label: `${translate("Follow Company Default")} (${translate("Current")}: ${companyLabel})`,
+				label: `${translate("Follow Company Default")} (${translate(
+					"Current"
+				)}: ${companyLabel})`,
 				checked: state.userOverride === null,
 			},
 			{
@@ -115,14 +119,15 @@
 
 	async function saveNavigationMode({ frappe, mode, reload }) {
 		const result = await frappe.xcall(SAVE_METHOD, { mode });
-		const reloadPage =
-			reload || (() => globalThis.location && globalThis.location.reload());
+		const reloadPage = reload || (() => globalThis.location && globalThis.location.reload());
 		reloadPage();
 		return result;
 	}
 
 	function classNames(element) {
-		return String(element.className || "").split(/\s+/).filter(Boolean);
+		return String(element.className || "")
+			.split(/\s+/)
+			.filter(Boolean);
 	}
 
 	function addClass(element, name) {
@@ -191,12 +196,7 @@
 		});
 	}
 
-	function ensureUserMenu({
-		document,
-		frappe,
-		translate = (value) => value,
-		reload,
-	} = {}) {
+	function ensureUserMenu({ document, frappe, translate = (value) => value, reload } = {}) {
 		const userButton = document?.querySelector?.(".sidebar-user-button");
 		const container = userButton?.parentElement;
 		if (!userButton || !container) return null;

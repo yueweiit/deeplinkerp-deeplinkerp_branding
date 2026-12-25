@@ -1,15 +1,23 @@
 /* global frappe, $ */
 window.DLPShipmentSubmit = async function (action, body) {
-	const t = (zh, sp) => frappe.boot.lang?.startsWith("es") ? sp : zh;
-	const res = await fetch("/api/method/deeplinkerp_branding.services.logistics_arrival." + action, {
-		method: "POST",
-		headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
-		body,
-	});
+	const t = (zh, sp) => (frappe.boot.lang?.startsWith("es") ? sp : zh);
+	const res = await fetch(
+		"/api/method/deeplinkerp_branding.services.logistics_arrival." + action,
+		{
+			method: "POST",
+			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+			body,
+		}
+	);
 	const result = await res.json().catch(() => ({}));
 	if (res.ok && result.message) return result.message;
-	let message = res.status === 413 ? t("文件过大", "Archivo demasiado grande")
-		: t("未能保存，请刷新核对状态", "No se pudo guardar. Actualiza para verificar el estado.");
+	let message =
+		res.status === 413
+			? t("文件过大", "Archivo demasiado grande")
+			: t(
+					"未能保存，请刷新核对状态",
+					"No se pudo guardar. Actualiza para verificar el estado."
+			  );
 	if (result._server_messages) {
 		const last = JSON.parse(result._server_messages).at(-1);
 		message = (typeof last === "string" ? JSON.parse(last) : last)?.message || message;
@@ -29,7 +37,12 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 	page.main[0].append(root);
 	const panels = window.DeepLinkLogistics;
 	const navigation = panels.workspace(wrapper, root, (panel) =>
-		view.refresh({ panel, toList: panel === navigation.current() && ["ledger", "requests", "approvals"].includes(panel) })
+		view.refresh({
+			panel,
+			toList:
+				panel === navigation.current() &&
+				["ledger", "requests", "approvals"].includes(panel),
+		})
 	);
 	wrapper.logisticsPanels = navigation;
 	const editorAssets = [
@@ -39,7 +52,8 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 	let editorRequested = false;
 	// Let the browser cache the two static files after the list paints. Execute only on edit.
 	function prefetchEditor() {
-		if (editorRequested || hidden || root.hidden || window.navigator?.connection?.saveData) return;
+		if (editorRequested || hidden || root.hidden || window.navigator?.connection?.saveData)
+			return;
 		if (!root.querySelector('[data-act="editSheet"]')) return;
 		editorRequested = true;
 		for (const href of editorAssets) {
@@ -63,13 +77,29 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 		if (initial) {
 			const raw = initial;
 			initial = null;
-			if (method === "_desk.home" && type === "GET" && args.view === "combined" && args.year === "follow" &&
-				!args.start && !args.tab && !args.purchase_order && !args.query && !args.stage && !args.mode && !args.sort) {
+			if (
+				method === "_desk.home" &&
+				type === "GET" &&
+				args.view === "combined" &&
+				args.year === "follow" &&
+				!args.start &&
+				!args.tab &&
+				!args.purchase_order &&
+				!args.query &&
+				!args.stage &&
+				!args.mode &&
+				!args.sort
+			) {
 				let page;
 				if (fromBoot) {
-					try { page = JSON.parse(raw); } catch { /* Fall back to the same endpoint. */ }
+					try {
+						page = JSON.parse(raw);
+					} catch {
+						/* Fall back to the same endpoint. */
+					}
 				} else page = await raw;
-				if (page && page.user === frappe.session?.user && Array.isArray(page.rows)) return page;
+				if (page && page.user === frappe.session?.user && Array.isArray(page.rows))
+					return page;
 			}
 		}
 		const path = method.startsWith("overseas_costing.")
@@ -83,15 +113,27 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 		excelLink: new URL(location.href).searchParams.get("view") === "excel",
 		photos: images.viewImages,
 		submitShipment: window.DLPShipmentSubmit,
-		thumbnail: (ids, index) => images.thumbnails(ids).replace("data-photos=", 'data-act="photos" data-id="' + index + '" data-photos='),
+		thumbnail: (ids, index) =>
+			images
+				.thumbnails(ids)
+				.replace("data-photos=", 'data-act="photos" data-id="' + index + '" data-photos='),
 		async edit({ panel, record, native, rows, config, finish }) {
 			editorRequested = true;
 			await frappe.require(editorAssets);
 			panels.packing({
-				panel, record, rows, native, request, finish, ...images,
-				templateFields: config.template_fields, goodsFields: config.goods_fields,
+				panel,
+				record,
+				rows,
+				native,
+				request,
+				finish,
+				...images,
+				templateFields: config.template_fields,
+				goodsFields: config.goods_fields,
 				packing: {
-					enabled: config.packing, headers: config.work_fields, states: config.work_states,
+					enabled: config.packing,
+					headers: config.work_fields,
+					states: config.work_states,
 					dates: config.work_dates,
 				},
 			});
@@ -109,30 +151,53 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 					() => resolve(false)
 				)
 			),
-		closeDraft: () => new Promise(resolve => {
-			let choice = "cancel";
-			const dialog = new frappe.ui.Dialog({
-				title: t("关闭物流申请", "Cerrar solicitud de logística"),
-				fields: [{ fieldtype: "HTML", options: t("物流申请还有未保存的修改，要保存为草稿吗？",
-					"Hay cambios sin guardar en la solicitud. ¿Quieres guardarlos como borrador?") }],
-				primary_action_label: t("保存草稿并关闭", "Guardar borrador y cerrar"),
-				primary_action() { choice = "save"; dialog.hide(); },
-				secondary_action_label: t("取消", "Cancelar"),
-				secondary_action() { dialog.hide(); },
-				onhide() { resolve(choice); },
-			});
-			dialog.add_custom_action(t("不保存并关闭", "Cerrar sin guardar"), () => {
-				choice = "discard";
-				dialog.hide();
-			}, "text-danger");
-			dialog.show();
-		}),
+		closeDraft: () =>
+			new Promise((resolve) => {
+				let choice = "cancel";
+				const dialog = new frappe.ui.Dialog({
+					title: t("关闭物流申请", "Cerrar solicitud de logística"),
+					fields: [
+						{
+							fieldtype: "HTML",
+							options: t(
+								"物流申请还有未保存的修改，要保存为草稿吗？",
+								"Hay cambios sin guardar en la solicitud. ¿Quieres guardarlos como borrador?"
+							),
+						},
+					],
+					primary_action_label: t("保存草稿并关闭", "Guardar borrador y cerrar"),
+					primary_action() {
+						choice = "save";
+						dialog.hide();
+					},
+					secondary_action_label: t("取消", "Cancelar"),
+					secondary_action() {
+						dialog.hide();
+					},
+					onhide() {
+						resolve(choice);
+					},
+				});
+				dialog.add_custom_action(
+					t("不保存并关闭", "Cerrar sin guardar"),
+					() => {
+						choice = "discard";
+						dialog.hide();
+					},
+					"text-danger"
+				);
+				dialog.show();
+			}),
 		toast: (message) => frappe.show_alert({ message, indicator: "blue" }),
 		print: () => {
 			document.body.classList.add("it-printing");
-			window.addEventListener("afterprint", () => document.body.classList.remove("it-printing"), {
-				once: true,
-			});
+			window.addEventListener(
+				"afterprint",
+				() => document.body.classList.remove("it-printing"),
+				{
+					once: true,
+				}
+			);
 			window.print();
 		},
 		receipt: () =>
@@ -204,13 +269,27 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 			const express = k === "dhl";
 			const v = await ask(
 				[
-					...(express ? [
-						{ fieldtype: "Data", fieldname: "username", label: t("MyDHL 正式用户名", "Usuario de producción MyDHL"), reqd: 1 },
-						{ fieldtype: "Data", fieldname: "account", label: t("DHL 付款账号（9 位）", "Cuenta DHL (9 dígitos)"), reqd: 1 },
-					] : []),
+					...(express
+						? [
+								{
+									fieldtype: "Data",
+									fieldname: "username",
+									label: t("MyDHL 正式用户名", "Usuario de producción MyDHL"),
+									reqd: 1,
+								},
+								{
+									fieldtype: "Data",
+									fieldname: "account",
+									label: t("DHL 付款账号（9 位）", "Cuenta DHL (9 dígitos)"),
+									reqd: 1,
+								},
+						  ]
+						: []),
 					{
 						fieldtype: "Password",
-						label: express ? t("MyDHL 正式密码", "Contraseña de producción") : "Traqo API key",
+						label: express
+							? t("MyDHL 正式密码", "Contraseña de producción")
+							: "Traqo API key",
 						fieldname: "password",
 						reqd: 1,
 					},
@@ -250,31 +329,55 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 		},
 		cost: (host, batch) => {
 			host.dataset.batch = batch;
-			if (!panels.mount(host, "cost", batch)) host.textContent = t("无核算权限", "Sin acceso a costos");
+			if (!panels.mount(host, "cost", batch))
+				host.textContent = t("无核算权限", "Sin acceso a costos");
 		},
 		pause: panels.pauseCost,
 		ready(cost) {
 			navigation.render(cost);
 			if (!editorRequested) window.requestIdleCallback?.(prefetchEditor);
-			if ((fromBoot || started != null) && !window.performance?.getEntriesByName("dlp-logistics-visible").length) {
-				window.requestAnimationFrame?.(() => window.requestAnimationFrame(() => {
-					if (!root.isConnected || !root.querySelector("[data-register]")) return;
-					const perf = window.performance;
-					const entry = perf.getEntriesByType("navigation")[0];
-					perf.mark("dlp-logistics-visible");
-					if (!fromBoot) {
-						console.info("[Logistics] menu / grid (ms)", Math.round(perf.now() - started));
-						return;
-					}
-					// Browser time to the first painted register, without identifiers or business data.
-					const lastScript = Math.max(0, ...perf.getEntriesByType("resource")
-						.filter(r => r.responseEnd <= entry?.domInteractive && /^(script|link)$/.test(r.initiatorType))
-						.map(r => r.responseEnd));
-					console.info("[Logistics] HTML / grid (ms)", Math.round(entry?.responseEnd || 0), Math.round(perf.now()),
-						"request / first byte / interactive", Math.round(entry?.requestStart || 0),
-						Math.round(entry?.responseStart || 0), Math.round(entry?.domInteractive || 0),
-						"last resource", Math.round(lastScript));
-				}));
+			if (
+				(fromBoot || started != null) &&
+				!window.performance?.getEntriesByName("dlp-logistics-visible").length
+			) {
+				window.requestAnimationFrame?.(() =>
+					window.requestAnimationFrame(() => {
+						if (!root.isConnected || !root.querySelector("[data-register]")) return;
+						const perf = window.performance;
+						const entry = perf.getEntriesByType("navigation")[0];
+						perf.mark("dlp-logistics-visible");
+						if (!fromBoot) {
+							console.info(
+								"[Logistics] menu / grid (ms)",
+								Math.round(perf.now() - started)
+							);
+							return;
+						}
+						// Browser time to the first painted register, without identifiers or business data.
+						const lastScript = Math.max(
+							0,
+							...perf
+								.getEntriesByType("resource")
+								.filter(
+									(r) =>
+										r.responseEnd <= entry?.domInteractive &&
+										/^(script|link)$/.test(r.initiatorType)
+								)
+								.map((r) => r.responseEnd)
+						);
+						console.info(
+							"[Logistics] HTML / grid (ms)",
+							Math.round(entry?.responseEnd || 0),
+							Math.round(perf.now()),
+							"request / first byte / interactive",
+							Math.round(entry?.requestStart || 0),
+							Math.round(entry?.responseStart || 0),
+							Math.round(entry?.domInteractive || 0),
+							"last resource",
+							Math.round(lastScript)
+						);
+					})
+				);
 			}
 		},
 		pageTitle: wrapper.querySelector?.(".page-head .page-title"),

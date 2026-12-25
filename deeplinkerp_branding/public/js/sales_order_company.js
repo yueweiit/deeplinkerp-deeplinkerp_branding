@@ -6,31 +6,38 @@
 		frm._dlp_cost_center_sync_version = version;
 		const doc = frm.doc;
 		const company = doc.company;
-		const isCurrent = () => frm.doc === doc && doc.docstatus === 0 &&
-			doc.company === company && frm._dlp_cost_center_sync_version === version;
+		const isCurrent = () =>
+			frm.doc === doc &&
+			doc.docstatus === 0 &&
+			doc.company === company &&
+			frm._dlp_cost_center_sync_version === version;
 		if (!company || doc.docstatus !== 0) return;
 
-		const targets = [{ row: doc, table: null },
-			...(doc.items || []).map(row => ({ row, table: "items" })),
-			...(doc.taxes || []).map(row => ({ row, table: "taxes" }))]
-			.filter(target => target.row.cost_center)
-			.map(target => ({ ...target, value: target.row.cost_center }));
+		const targets = [
+			{ row: doc, table: null },
+			...(doc.items || []).map((row) => ({ row, table: "items" })),
+			...(doc.taxes || []).map((row) => ({ row, table: "taxes" })),
+		]
+			.filter((target) => target.row.cost_center)
+			.map((target) => ({ ...target, value: target.row.cost_center }));
 		if (!targets.length) return;
 
 		const response = await frappe.db.get_value("Company", company, "cost_center");
 		if (!isCurrent()) return;
 		const defaultName = response.message?.cost_center;
-		const names = [...new Set([...targets.map(target => target.value), defaultName].filter(Boolean))];
+		const names = [
+			...new Set([...targets.map((target) => target.value), defaultName].filter(Boolean)),
+		];
 		const centers = await frappe.db.get_list("Cost Center", {
 			filters: { name: ["in", names] },
 			fields: ["name", "company", "disabled", "is_group"],
 			limit_page_length: names.length,
 		});
 		if (!isCurrent()) return;
-		const byName = new Map(centers.map(center => [center.name, center]));
+		const byName = new Map(centers.map((center) => [center.name, center]));
 		const fallback = byName.get(defaultName);
-		const isUsable = center => center?.company === company && !Number(center.disabled) &&
-			!Number(center.is_group);
+		const isUsable = (center) =>
+			center?.company === company && !Number(center.disabled) && !Number(center.is_group);
 
 		for (const target of targets) {
 			if (!isCurrent()) return;
@@ -40,9 +47,18 @@
 			// Unknown or unreadable centers remain subject to native server validation.
 			if (!center?.company || center.company === company) continue;
 			const header = byName.get(doc.cost_center);
-			const replacement = isUsable(header) ? header.name : isUsable(fallback) ? defaultName : "";
+			const replacement = isUsable(header)
+				? header.name
+				: isUsable(fallback)
+				? defaultName
+				: "";
 			if (target.table) {
-				await frappe.model.set_value(target.row.doctype, target.row.name, "cost_center", replacement);
+				await frappe.model.set_value(
+					target.row.doctype,
+					target.row.name,
+					"cost_center",
+					replacement
+				);
 			} else {
 				await frm.set_value("cost_center", replacement);
 			}

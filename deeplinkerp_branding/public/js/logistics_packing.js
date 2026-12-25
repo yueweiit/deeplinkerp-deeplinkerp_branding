@@ -15,8 +15,8 @@ window.DeepLinkLogistics.packing = function ({
 	const cargo = !!record,
 		readOnly = cargo && !record.sheet_ref;
 	const preview = !packing.enabled;
-	const context = !cargo && rows.some(r => r.context);
-	const hasGuides = !cargo && rows.some(r => r.sheet_ref?.batch);
+	const context = !cargo && rows.some((r) => r.context);
+	const hasGuides = !cargo && rows.some((r) => r.sheet_ref?.batch);
 	const dates = cargo ? {} : packing.dates || {};
 	const es = frappe.boot.lang?.startsWith("es");
 	const warning = "临时编辑仅支持复制到 Excel，关闭后不保留";
@@ -60,12 +60,13 @@ window.DeepLinkLogistics.packing = function ({
 		title: __((cargo ? goodsFields : header)[k] || k),
 		width: widths[k] || 145,
 	}));
-	const dateKeys = keys.filter(k => Object.hasOwn(dates, k));
+	const dateKeys = keys.filter((k) => Object.hasOwn(dates, k));
 	// These are calendar days. UTC conversion would shift midnight in China or Mexico.
 	function dateValue(value) {
 		if (value instanceof Date) return value;
 		const s = String(value ?? "").trim();
-		if (/^\d{5}$/.test(s) && +s > 35000 && +s < 60000) return new Date(1899, 11, 30 + Number(s));
+		if (/^\d{5}$/.test(s) && +s > 35000 && +s < 60000)
+			return new Date(1899, 11, 30 + Number(s));
 		let parts;
 		if (/^20\d{6}$/.test(s)) parts = [s.slice(0, 4), s.slice(4, 6), s.slice(6)];
 		else if (/^20\d\d[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s)) parts = s.split(/[-/.]/);
@@ -76,11 +77,13 @@ window.DeepLinkLogistics.packing = function ({
 		else return null;
 		const [year, month, day] = parts.map(Number);
 		const d = new Date(year, month - 1, day);
-		return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : null;
+		return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day
+			? d
+			: null;
 	}
 	function dateText(value) {
 		if (!(value instanceof Date)) return String(value ?? "").trim();
-		const two = n => String(n).padStart(2, "0");
+		const two = (n) => String(n).padStart(2, "0");
 		return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
 	}
 	// Check the final row once, including when both actual dates are pasted together.
@@ -93,7 +96,8 @@ window.DeepLinkLogistics.packing = function ({
 		for (const k of dateKeys) {
 			if (!change[k]) continue;
 			const date = dateValue(change[k]);
-			if (!date) return fail(k, es ? "Fecha inválida (AAAA-MM-DD)" : "日期无效，请填写 YYYY-MM-DD");
+			if (!date)
+				return fail(k, es ? "Fecha inválida (AAAA-MM-DD)" : "日期无效，请填写 YYYY-MM-DD");
 			change[k] = dateText(date);
 			if (dates[k] && change[k] > dates[k])
 				return fail(k, es ? "La fecha real no puede ser futura" : "实际日期不能晚于今天");
@@ -101,19 +105,37 @@ window.DeepLinkLogistics.packing = function ({
 		if ("departed_on" in change || "delivered_on" in change) {
 			const { departed_on, delivered_on } = { ...idAt(row), ...change };
 			if (departed_on && delivered_on && departed_on > delivered_on)
-				return fail("delivered_on" in change ? "delivered_on" : "departed_on",
-					es ? "La llegada no puede ser anterior a la salida" : "实际到厂不能早于实际发货");
+				return fail(
+					"delivered_on" in change ? "delivered_on" : "departed_on",
+					es
+						? "La llegada no puede ser anterior a la salida"
+						: "实际到厂不能早于实际发货"
+				);
 		}
 		return true;
 	}
 	function addressLines(value) {
-		return String(value ?? "").replace(/^[\s"]+|[\s"]+$/g, "").split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+		return String(value ?? "")
+			.replace(/^[\s"]+|[\s"]+$/g, "")
+			.split(/[\r\n]+/)
+			.map((s) => s.trim())
+			.filter(Boolean);
 	}
 	function ledgerValue(key, value) {
-		if (key !== "destination") return typeof value === "string" ? value.replace(/[\r\n]+/g, " ") : value;
+		if (key !== "destination")
+			return typeof value === "string" ? value.replace(/[\r\n]+/g, " ") : value;
 		const lines = addressLines(value);
-		return lines.map(line => line.replace(/^(?:nombre de (?:la )?empresa|direcci[oó]n|墨西哥工厂地址\d*|收货地址)\s*[:：]\s*/i, ""))
-			.filter(Boolean).join(" · ") || lines.join(" ");
+		return (
+			lines
+				.map((line) =>
+					line.replace(
+						/^(?:nombre de (?:la )?empresa|direcci[oó]n|墨西哥工厂地址\d*|收货地址)\s*[:：]\s*/i,
+						""
+					)
+				)
+				.filter(Boolean)
+				.join(" · ") || lines.join(" ")
+		);
 	}
 	const allRows = cargo
 		? record.goods
@@ -160,35 +182,41 @@ window.DeepLinkLogistics.packing = function ({
 			  " " +
 			  esc(original.gross_kg || "–")
 			: hasGuides
-			? (frappe.boot.lang?.startsWith("es")
+			? frappe.boot.lang?.startsWith("es")
 				? "Doble clic para editar. Las celdas grises son de solo lectura. Los cambios se guardan en el ERP, no en DingTalk."
-				: "双击编辑，灰色格只读。修改保存在 ERP，不回写钉钉。")
+				: "双击编辑，灰色格只读。修改保存在 ERP，不回写钉钉。"
 			: tr("每行对应一票。只更新跟进信息，保留 Excel 原文。")
 	}</span><strong data-key="totals"></strong></div>
   <div class="ln-sheet-actions" data-key="actions"><div>
    ${
 		cargo && !readOnly
-			? `<span data-key="count"></span>${btn("pack", "装入同一箱")}${btn("unpack", "拆至新箱")}${btn(
-					"weigh",
-					"修改箱重"
-			  )}${native ? "" : btn("add", "添加行") + btn("delete", "删除选中行")}`
+			? `<span data-key="count"></span>${btn("pack", "装入同一箱")}${btn(
+					"unpack",
+					"拆至新箱"
+			  )}${btn("weigh", "修改箱重")}${
+					native ? "" : btn("add", "添加行") + btn("delete", "删除选中行")
+			  }`
 			: ""
    }
    ${readOnly ? "" : btn("undo", "撤销")}
   </div><div>
   ${
 		cargo
-			? `<label><input type="checkbox" checked data-key="merged">${tr("合并同箱单元格")}</label>
-  <select class="form-control input-sm" data-key="sort" aria-label="${tr("箱内排序")}"><option value="">${tr(
-					"原始顺序"
-			  )}</option><option value="qty">${tr("箱内数量从高到低")}</option><option value="code">${tr(
-					"箱内按编码排列"
-			  )}</option></select>`
+			? `<label><input type="checkbox" checked data-key="merged">${tr(
+					"合并同箱单元格"
+			  )}</label>
+  <select class="form-control input-sm" data-key="sort" aria-label="${tr(
+		"箱内排序"
+  )}"><option value="">${tr("原始顺序")}</option><option value="qty">${tr(
+					"箱内数量从高到低"
+			  )}</option><option value="code">${tr("箱内按编码排列")}</option></select>`
 			: ""
   }
-  <select class="form-control input-sm" data-key="size" aria-label="${tr("行高")}"><option value="42">${tr(
-		"标准"
-	)}</option><option value="34">${tr("紧凑")}</option><option value="54">${tr("宽松")}</option></select>
+  <select class="form-control input-sm" data-key="size" aria-label="${tr(
+		"行高"
+  )}"><option value="42">${tr("标准")}</option><option value="34">${tr(
+		"紧凑"
+	)}</option><option value="54">${tr("宽松")}</option></select>
   ${
 		!readOnly && !preview
 			? btn("add-photo", "添加图片") +
@@ -209,13 +237,15 @@ window.DeepLinkLogistics.packing = function ({
 			: "选中单元格粘贴表格或图片，双击编辑，Ctrl / ⌘ + S 保存。"
   )} ${
 		dateKeys.length
-			? es ? "Doble clic para el calendario. Ctrl / ⌘ + ; para hoy." : "双击日期选日历，Ctrl / ⌘ + ; 填今天。"
+			? es
+				? "Doble clic para el calendario. Ctrl / ⌘ + ; para hoy."
+				: "双击日期选日历，Ctrl / ⌘ + ; 填今天。"
 			: ""
-  } ${
+	} ${
 		es
 			? "Usa la rueda sobre el encabezado para desplazarte a los lados."
 			: "在表头滚动鼠标滚轮可左右移动。"
-  }</span>
+	}</span>
   <strong data-key="note" role="status"></strong></div>
  </div>`;
 	const note = (msg) => {
@@ -299,14 +329,19 @@ window.DeepLinkLogistics.packing = function ({
 		const body = new FormData();
 		body.append("changes", payload);
 		for (const id of pending) body.append(id, uploads.get(id).file);
-		const res = await fetch("/api/method/deeplinkerp_branding.services.logistics_packing.save", {
-			method: "POST",
-			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
-			body,
-		});
+		const res = await fetch(
+			"/api/method/deeplinkerp_branding.services.logistics_packing.save",
+			{
+				method: "POST",
+				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+				body,
+			}
+		);
 		const result = await res.json().catch(() => ({}));
 		if (!res.ok || result.message !== changes.length) {
-			let reason = __(res.status === 413 ? "图片过大，请分批保存" : "保存失败，请核对图片和表格后重试");
+			let reason = __(
+				res.status === 413 ? "图片过大，请分批保存" : "保存失败，请核对图片和表格后重试"
+			);
 			if (result._server_messages) {
 				const last = JSON.parse(result._server_messages).at(-1);
 				reason = (typeof last === "string" ? JSON.parse(last) : last)?.message || reason;
@@ -371,13 +406,16 @@ window.DeepLinkLogistics.packing = function ({
 		draw(true);
 	}
 	const textEditor = new VTable.editors.InputEditor();
-	const stateEditor = new VTable.editors.ListEditor({ values: packing.states.map((s) => __(s)) });
+	const stateEditor = new VTable.editors.ListEditor({
+		values: packing.states.map((s) => __(s)),
+	});
 	class AddressEditor extends VTable.editors.TextAreaEditor {
 		adjustPosition(rect) {
 			const width = Math.min(410, this.container.clientWidth - 4);
 			const height = Math.min(160, this.container.clientHeight - 4);
 			super.adjustPosition({
-				width, height,
+				width,
+				height,
 				left: Math.min(rect.left, this.container.clientWidth - width - 2),
 				top: Math.min(rect.top, this.container.clientHeight - height - 2),
 			});
@@ -400,25 +438,38 @@ window.DeepLinkLogistics.packing = function ({
 			const popup = document.createElement("div");
 			this.popup = popup;
 			popup.style.cssText = "position:fixed;z-index:1100";
-			popup.addEventListener("mousedown", e => e.preventDefault());
+			popup.addEventListener("mousedown", (e) => e.preventDefault());
 			document.body.append(popup);
-			const picker = $(popup).datepicker({
-				inline: true, language: es ? "es" : "zh", dateFormat: "yyyy-mm-dd",
-				startDate: initial || today, todayButton: today, clearButton: true,
-				minDate: new Date(2000, 0, 1), maxDate: dateValue(dates[field.field]) || new Date(2099, 11, 31),
-				keyboardNav: false, toggleSelected: false,
-			}).data("datepicker");
+			const picker = $(popup)
+				.datepicker({
+					inline: true,
+					language: es ? "es" : "zh",
+					dateFormat: "yyyy-mm-dd",
+					startDate: initial || today,
+					todayButton: today,
+					clearButton: true,
+					minDate: new Date(2000, 0, 1),
+					maxDate: dateValue(dates[field.field]) || new Date(2099, 11, 31),
+					keyboardNav: false,
+					toggleSelected: false,
+				})
+				.data("datepicker");
 			this.picker = picker;
 			if (initial) picker.selectDate(initial);
-			picker.opts.onSelect = value => {
+			picker.opts.onSelect = (value) => {
 				this.setValue(value);
-				queueMicrotask(() => { if (this.picker === picker) ctx.endEdit(); });
+				queueMicrotask(() => {
+					if (this.picker === picker) ctx.endEdit();
+				});
 			};
 			const rect = this.element.getBoundingClientRect();
-			const top = rect.bottom + popup.offsetHeight + 4 < window.innerHeight
-				? rect.bottom + 4 : rect.top - popup.offsetHeight - 4;
+			const top =
+				rect.bottom + popup.offsetHeight + 4 < window.innerHeight
+					? rect.bottom + 4
+					: rect.top - popup.offsetHeight - 4;
 			popup.style.top = Math.max(0, top) + "px";
-			popup.style.left = Math.max(0, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 6)) + "px";
+			popup.style.left =
+				Math.max(0, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 6)) + "px";
 			this.element.oninput = () => this.closePicker();
 		}
 		getValue() {
@@ -453,22 +504,33 @@ window.DeepLinkLogistics.packing = function ({
 	const rawStatus = (value) => packing.states.find((s) => __(s) === value) || value;
 	// VTable handles the body, Shift+wheel and trackpads. A plain wheel over the
 	// header or bottom rail should move columns without also moving the rows.
-	el("grid").addEventListener("wheel", (e) => {
-		if (e.target.tagName !== "CANVAS" || !e.deltaY || e.deltaX || e.shiftKey || e.ctrlKey || e.metaKey)
-			return;
-		const { width, height } = table.getDrawRange();
-		if (e.offsetY >= table.getFrozenRowsHeight() && e.offsetY < height) return;
-		if (table.getAllColsWidth() <= width) return;
-		e.preventDefault();
-		e.stopPropagation();
-		const step = e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? width : 1;
-		table.scrollLeft += e.deltaY * step;
-	}, { capture: true, passive: false });
+	el("grid").addEventListener(
+		"wheel",
+		(e) => {
+			if (
+				e.target.tagName !== "CANVAS" ||
+				!e.deltaY ||
+				e.deltaX ||
+				e.shiftKey ||
+				e.ctrlKey ||
+				e.metaKey
+			)
+				return;
+			const { width, height } = table.getDrawRange();
+			if (e.offsetY >= table.getFrozenRowsHeight() && e.offsetY < height) return;
+			if (table.getAllColsWidth() <= width) return;
+			e.preventDefault();
+			e.stopPropagation();
+			const step = e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? width : 1;
+			table.scrollLeft += e.deltaY * step;
+		},
+		{ capture: true, passive: false }
+	);
 
 	function gridRecords() {
 		return view.map((r, i) => ({
 			...r,
-			...Object.fromEntries(dateKeys.map(k => [k, dateValue(r[k]) || r[k] || ""])),
+			...Object.fromEntries(dateKeys.map((k) => [k, dateValue(r[k]) || r[k] || ""])),
 			idx: i + 1,
 			picture: r.images?.length ? photoURL(r.images[0], true) : "–",
 			pick: selected.has(r.id),
@@ -518,9 +580,17 @@ window.DeepLinkLogistics.packing = function ({
 				return !!a && !!b && !!boxOf(a) && boxOf(a) === boxOf(b);
 			});
 		const center = { textAlign: "center" };
-		const cols = [{ field: "idx", title: "#", width: 44, style: { ...center, color: "#64748b" } }];
+		const cols = [
+			{ field: "idx", title: "#", width: 44, style: { ...center, color: "#64748b" } },
+		];
 		if (cargo && !readOnly)
-			cols.unshift({ field: "pick", title: __("选"), width: 45, cellType: "checkbox", style: center });
+			cols.unshift({
+				field: "pick",
+				title: __("选"),
+				width: 45,
+				cellType: "checkbox",
+				style: center,
+			});
 		cols.push({
 			field: "picture",
 			title: __("图片"),
@@ -530,37 +600,56 @@ window.DeepLinkLogistics.packing = function ({
 			clickToPreview: false,
 			style: { ...center, padding: [3, 5], color: "#8494a7", bgColor: "#f8fafc" },
 		});
-		if (context) cols.push({
-			field: "context", width: Math.min(330, Math.max(248, Math.floor(el("grid").clientWidth * 0.28))),
-			title: frappe.boot.lang?.startsWith("es") ? "Folio / Mercancía · Ver detalle" : "审批号 / 货物 · 点击查看明细",
-			style: {
-				color: "#155aa6", bgColor: "#f5f8fc", cursor: "pointer",
-				fontSize: 13, lineHeight: size < 42 ? 16 : 18, autoWrapText: true, lineClamp: size > 42 ? 3 : 2,
-			},
-		});
+		if (context)
+			cols.push({
+				field: "context",
+				width: Math.min(330, Math.max(248, Math.floor(el("grid").clientWidth * 0.28))),
+				title: frappe.boot.lang?.startsWith("es")
+					? "Folio / Mercancía · Ver detalle"
+					: "审批号 / 货物 · 点击查看明细",
+				style: {
+					color: "#155aa6",
+					bgColor: "#f5f8fc",
+					cursor: "pointer",
+					fontSize: 13,
+					lineHeight: size < 42 ? 16 : 18,
+					autoWrapText: true,
+					lineClamp: size > 42 ? 3 : 2,
+				},
+			});
 		for (const f of fields) {
 			const k = f.field;
 			const isBox = ["box", "box_kg"].includes(k);
 			cols.push({
 				...f,
-				fieldFormat: Object.hasOwn(dates, k) ? r => dateText(r[k])
-					: context || k === "destination" ? r => ledgerValue(k, r[k]) : undefined,
+				fieldFormat: Object.hasOwn(dates, k)
+					? (r) => dateText(r[k])
+					: context || k === "destination"
+					? (r) => ledgerValue(k, r[k])
+					: undefined,
 				mergeCell: isBox && merge,
-				editor: ({ row }) => idAt(row) && editable(idAt(row), k) ? editors[k] || textEditor : undefined,
+				editor: ({ row }) =>
+					idAt(row) && editable(idAt(row), k) ? editors[k] || textEditor : undefined,
 				style: isBox
 					? { ...center, bgColor: "#eff5ff", color: "#184588", fontWeight: 600 }
 					: {
-							textAlign: Object.hasOwn(dates, k) || ["qty", "weight", "total"].includes(k) ? "right" : "left",
+							textAlign:
+								Object.hasOwn(dates, k) || ["qty", "weight", "total"].includes(k)
+									? "right"
+									: "left",
 							bgColor: ({ row }) => {
-								if (!cargo && idAt(row) && !editable(idAt(row), k)) return "#f5f6f8";
+								if (!cargo && idAt(row) && !editable(idAt(row), k))
+									return "#f5f6f8";
 								return k === "tracking" ? "#e5f2ff" : "#fff";
 							},
 					  },
 			});
 		}
 		const space =
-			window.innerHeight - Math.max(260, Math.min(446, el("grid").getBoundingClientRect().top + 76));
-		el("grid").style.height = Math.min(Math.max(190, space), Math.max(3, view.length) * size + 62) + "px";
+			window.innerHeight -
+			Math.max(260, Math.min(446, el("grid").getBoundingClientRect().top + 76));
+		el("grid").style.height =
+			Math.min(Math.max(190, space), Math.max(3, view.length) * size + 62) + "px";
 		table = new VTable.ListTable(el("grid"), {
 			records: gridRecords(),
 			columns: cols,
@@ -628,8 +717,12 @@ window.DeepLinkLogistics.packing = function ({
 			const k = fields[col - offset]?.field,
 				r = idAt(row);
 			if (!k || !r || !editable(r, k)) return;
-			const v = k === "status" ? rawStatus(changedValue)
-				: Object.hasOwn(dates, k) ? dateText(changedValue) : String(changedValue ?? "").trim();
+			const v =
+				k === "status"
+					? rawStatus(changedValue)
+					: Object.hasOwn(dates, k)
+					? dateText(changedValue)
+					: String(changedValue ?? "").trim();
 			const previous = String(r[k] ?? "");
 			if (k === "destination" && previous.replace(/\r\n?/g, "\n").trim() === v) return;
 			if (previous !== v) {
@@ -643,8 +736,12 @@ window.DeepLinkLogistics.packing = function ({
 			table.showTooltip(col, row, {
 				className: "ln-address-preview",
 				content: addressLines(idAt(row).destination).join("\n"),
-				referencePosition: { placement: "bottom", rect: table.getCellRangeRelativeRect({ col, row }) },
-				appearDelay: 240, style: { maxWidth: 410 },
+				referencePosition: {
+					placement: "bottom",
+					rect: table.getCellRangeRelativeRect({ col, row }),
+				},
+				appearDelay: 240,
+				style: { maxWidth: 410 },
 			});
 		});
 		table.on("click_cell", ({ col, row }) => {
@@ -673,7 +770,9 @@ window.DeepLinkLogistics.packing = function ({
 		form.hidden = false;
 		form.innerHTML = `<strong>${tr(title)}</strong><div data-key="fields"></div>
 			<div>${btn("cancel", apply ? "取消" : "关闭")}${
-			apply ? `<button class="btn btn-primary btn-sm" type="submit">${tr(submit)}</button>` : ""
+			apply
+				? `<button class="btn btn-primary btn-sm" type="submit">${tr(submit)}</button>`
+				: ""
 		}</div>`;
 		el("cancel").onclick = closeTools;
 		form.onsubmit = (e) => {
@@ -885,13 +984,15 @@ window.DeepLinkLogistics.packing = function ({
 			weights.set(box, kg);
 		}
 		const existing = new Map(lines.filter((r) => r.box_kg).map((r) => [boxOf(r), r.box_kg]));
-		const next = [...lines, ...patch.slice(Math.max(0, view.length - y)).map(([r]) => r)].map((r) => {
-			const change = edits.get(r);
-			const row = change ? { ...r, ...change } : { ...r };
-			const box = boxOf(row);
-			if (box) row.box_kg = weights.get(box) || existing.get(box) || "";
-			return row;
-		});
+		const next = [...lines, ...patch.slice(Math.max(0, view.length - y)).map(([r]) => r)].map(
+			(r) => {
+				const change = edits.get(r);
+				const row = change ? { ...r, ...change } : { ...r };
+				const box = boxOf(row);
+				if (box) row.box_kg = weights.get(box) || existing.get(box) || "";
+				return row;
+			}
+		);
 		if (table.editorManager?.editingEditor instanceof LedgerDateEditor) table.cancelEditCell();
 		remember();
 		lines = next;
@@ -899,7 +1000,9 @@ window.DeepLinkLogistics.packing = function ({
 		const startRow = view.findIndex((r) => r.id === patch[0][0].id) + 1;
 		table.selectCell((named ? headerIndex[0] : x) + offset, startRow);
 		note(
-			__(preview ? "已粘贴 {0} 行，请复制到 Excel 留存" : "已粘贴 {0} 行，请核对后保存", [patch.length])
+			__(preview ? "已粘贴 {0} 行，请复制到 Excel 留存" : "已粘贴 {0} 行，请核对后保存", [
+				patch.length,
+			])
 		);
 		return true;
 	}
@@ -930,7 +1033,9 @@ window.DeepLinkLogistics.packing = function ({
 		if (closed || !table || busy || !panel.getClientRects().length) return;
 		if (!panel.contains(e.target) && e.target !== document.body) return;
 		const inPaste =
-			e.type === "paste" && e.target.matches?.("textarea:not([readonly])") && !el("tools").hidden;
+			e.type === "paste" &&
+			e.target.matches?.("textarea:not([readonly])") &&
+			!el("tools").hidden;
 		if (!el("tools").hidden && !inPaste) return;
 		const modifier = e.ctrlKey || e.metaKey;
 		const key = e.key?.toLowerCase();
@@ -941,7 +1046,9 @@ window.DeepLinkLogistics.packing = function ({
 			return;
 		}
 		if (e.type === "paste" && !readOnly && !preview) {
-			const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+			const files = Array.from(e.clipboardData.files).filter((f) =>
+				f.type.startsWith("image/")
+			);
 			const tabular =
 				/[\r\n\t]/.test(e.clipboardData.getData("text/plain")) ||
 				/<table\b/i.test(e.clipboardData.getData("text/html"));
@@ -953,7 +1060,8 @@ window.DeepLinkLogistics.packing = function ({
 				return;
 			}
 		}
-		const todayKey = e.type === "keydown" && modifier && (key === ";" || key === "；") && dates.departed_on;
+		const todayKey =
+			e.type === "keydown" && modifier && (key === ";" || key === "；") && dates.departed_on;
 		const editor = table.editorManager?.editingEditor;
 		if (editor instanceof LedgerDateEditor) {
 			// Tab starts editing immediately. Keep a pasted rectangle out of the single-line input.
@@ -975,19 +1083,36 @@ window.DeepLinkLogistics.packing = function ({
 		)
 			return;
 		const area = range();
-		if (e.type === "keydown" && area?.endY >= 0 && area.endX >= 0 && !readOnly && dateKeys.length) {
+		if (
+			e.type === "keydown" &&
+			area?.endY >= 0 &&
+			area.endX >= 0 &&
+			!readOnly &&
+			dateKeys.length
+		) {
 			const clear = !modifier && (key === "backspace" || key === "delete");
 			const fill = modifier && key === "d" && area.endY > area.y;
 			const columns = fields.slice(area.x, area.endX + 1);
-			if ((todayKey || clear || fill) && columns.every(f => Object.hasOwn(dates, f.field))) {
+			if (
+				(todayKey || clear || fill) &&
+				columns.every((f) => Object.hasOwn(dates, f.field))
+			) {
 				e.preventDefault();
 				e.stopImmediatePropagation();
-				const values = columns.map(f => fill ? view[area.y][f.field] || "" : todayKey || "");
+				const values = columns.map((f) =>
+					fill ? view[area.y][f.field] || "" : todayKey || ""
+				);
 				applyCells(Array(area.endY - area.y + 1).fill(values), area);
 				return;
 			}
 		}
-		if (context && e.type === "keydown" && key === "enter" && area?.endX === -1 && area.endY >= 0) {
+		if (
+			context &&
+			e.type === "keydown" &&
+			key === "enter" &&
+			area?.endX === -1 &&
+			area.endY >= 0
+		) {
 			e.preventDefault();
 			e.stopImmediatePropagation();
 			rows[view[area.y]?.id]?.showContext?.();
@@ -1033,7 +1158,8 @@ window.DeepLinkLogistics.packing = function ({
 			changes.push({ ref: record.sheet_ref, goods, repack });
 		} else {
 			for (const r of lines) {
-				const previous = allRows[r.id], ref = rows[r.id].sheet_ref;
+				const previous = allRows[r.id],
+					ref = rows[r.id].sheet_ref;
 				if (!ref) continue;
 				const patch = Object.fromEntries(
 					keys
@@ -1058,7 +1184,10 @@ window.DeepLinkLogistics.packing = function ({
 				return;
 			}
 
-			frappe.show_alert({ message: __("已保存 {0} 票", [changes.length]), indicator: "green" });
+			frappe.show_alert({
+				message: __("已保存 {0} 票", [changes.length]),
+				indicator: "green",
+			});
 			await close(true);
 		} finally {
 			panel.inert = false;
@@ -1108,7 +1237,7 @@ window.DeepLinkLogistics.packing = function ({
 		for (const event of events) window.removeEventListener(event, handle, true);
 		window.removeEventListener("beforeunload", leave);
 		// VTable 1.26 schedules prepareEdit 10 ms after selection, even after a quick Tab → save.
-		await new Promise(resolve => setTimeout(resolve, 16));
+		await new Promise((resolve) => setTimeout(resolve, 16));
 		table.release();
 		for (const upload of uploads.values()) URL.revokeObjectURL(upload.url);
 		return finish(saved);
