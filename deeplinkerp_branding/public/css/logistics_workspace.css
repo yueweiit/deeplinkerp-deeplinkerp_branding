@@ -1,0 +1,441 @@
+.dlp-logistics-switch {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	padding: 4px;
+	margin: 10px 0 0;
+	width: fit-content;
+	max-width: 100%;
+	overflow: auto;
+	background: var(--control-bg, #f3f4f6);
+	border-radius: 10px;
+}
+.dlp-logistics-switch[hidden],
+.dlp-logistics-switch button[hidden],
+.dlp-logistics[hidden],
+.dlp-logistics-cost[hidden],
+.dlp-logistics-compare[hidden] {
+	display: none !important;
+}
+.dlp-logistics-switch button {
+	font-size: 14px;
+	font-weight: 500;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--text-color);
+	white-space: nowrap;
+	padding: 7px 16px;
+}
+.dlp-logistics-switch button:hover {
+	background: var(--fg-color);
+}
+.dlp-logistics-switch button[aria-pressed="true"] {
+	background: #1265d5;
+	color: #fff;
+}
+.dlp-logistics .ln-open-cost {
+	border: 0;
+	background: transparent;
+	color: var(--blue-600, #155db0);
+	padding: 0;
+	font-weight: 500;
+}
+.dlp-logistics .ln-open-cost:hover {
+	text-decoration: underline;
+}
+/* Cost shares the ledger's width, navigation, typography and document scrollbar. */
+#page-logistics:has(:is(.dlp-logistics-cost, .dlp-logistics-compare):not([hidden])) .page-head .primary-action,
+.dlp-shipment-cost [data-action="return-workbench"],
+.dlp-logistics-cost :is(.ocw-nav-toggle, .ocw-detail-eyebrow, .ocw-redesign-title p),
+.dlp-logistics-cost .ocw-mf-page-head > div:first-child > :is(span, h2),
+.dlp-logistics-cost .ocw-detail-state:not(.is-error) > small {
+	display: none;
+}
+.dlp-logistics-status {
+	padding: 32px 0;
+	color: var(--text-muted);
+	text-align: center;
+}
+.dlp-logistics-cost .ocw-page.ocw-redesign {
+	--ocw-accent: #1265d5;
+	--ocw-accent-dark: #1265d5;
+	--ocw-border: var(--border-color, #e6e9ed);
+	--ocw-muted: var(--text-muted, #667085);
+	--ocw-text: var(--text-color, #1f2937);
+	--ocw-surface: var(--fg-color);
+	min-height: 0;
+	padding: 0;
+	background: transparent;
+	font-size: 14px;
+}
+.dlp-logistics-cost :is(.ocw-detail-page, .ocw-redesign-header, .ocw-detail-header) {
+	min-height: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+.dlp-logistics-cost :is(.ocw-redesign-header, .ocw-detail-header) {
+	position: static;
+	padding: 14px 4px 6px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.dlp-logistics-cost :is(.ocw-detail-heading, .ocw-redesign-title) h1 {
+	font-size: 17px;
+	font-weight: 600;
+}
+.dlp-logistics-cost .ocw-back-btn {
+	border: 0;
+	background: var(--control-bg);
+	color: var(--text-color);
+	font-size: 13px;
+}
+.dlp-logistics-cost .ocw-detail-tabs {
+	padding: 0;
+	gap: 18px;
+	overflow-x: auto;
+	white-space: nowrap;
+}
+.dlp-logistics-cost .ocw-detail-tabs button {
+	padding: 10px 2px;
+	font-weight: 500;
+	font-size: 13px;
+}
+.dlp-logistics-cost .ocw-detail-tabs button.is-active::after {
+	inset: auto 0 0;
+	height: 2px;
+}
+.dlp-logistics-cost .ocw-detail-content {
+	padding: 10px 1px 24px;
+	min-height: 0;
+}
+.dlp-logistics-cost .ocw-mf-workspace {
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.dlp-logistics-cost .ocw-mf-page-head,
+.dlp-logistics-cost .ocw-mf-page-head p,
+.dlp-logistics-cost .ocw-mf-cache-status {
+	margin: 0;
+}
+.dlp-logistics-cost .ocw-mf-page-head > div:first-child {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.dlp-logistics-cost .ocw-mf-metric {
+	padding: 9px 12px;
+}
+/* The comparison uses the same document scroll and table treatment as the ledger. */
+.dlp-logistics-compare .air-sea-cost-comparison {
+	--blue: #1265d5;
+	--blue-dark: #1055b4;
+	--line: var(--border-color, #e6e9ed);
+	--ink: var(--text-color, #1f2937);
+	--muted: var(--text-muted, #667085);
+	--page: transparent;
+	--surface: var(--fg-color, #fff);
+	font-family: inherit;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .shell {
+	padding: 14px 1px 24px;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .section {
+	margin-bottom: 16px;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	border-radius: 0;
+	overflow: visible;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .section-body {
+	padding: 0;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .section-head {
+	padding: 10px 0;
+	border: none;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .packing-toolbar {
+	align-items: center;
+	gap: 10px;
+}
+.dlp-logistics-compare .air-sea-cost-comparison :is(.packing-toolbar h3, .section-head h2) {
+	font-size: 16px;
+	font-weight: 600;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .btn {
+	min-height: 30px;
+	padding: 5px 10px;
+	font-size: 13px;
+	font-weight: 500;
+	transform: none;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .packing-table th {
+	background: var(--control-bg, #f3f4f6);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 500;
+	padding: 8px;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .record-name-row > label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	white-space: nowrap;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .record-name-row input {
+	margin: 0;
+	height: 32px;
+	min-width: 0;
+}
+.dlp-logistics-compare .air-sea-cost-comparison .summary-value {
+	font-size: 16px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+	.dlp-logistics-switch button {
+		padding: 7px 9px;
+		font-size: 13px;
+	}
+	.dlp-logistics-compare .air-sea-cost-comparison .summary-value-row {
+		flex-wrap: wrap;
+	}
+}
+.body-sidebar-container .sidebar-items .standard-sidebar-item[data-logistics-selected="false"] {
+	background: transparent !important;
+	box-shadow: none !important;
+}
+.body-sidebar-container:not(:has(.dlp-mes-navigation))
+	.standard-sidebar-item[data-logistics-selected="true"] {
+	background: #1265d5 !important;
+	font-weight: 600;
+}
+.body-sidebar-container
+	.standard-sidebar-item[data-logistics-selected="true"]
+	:is(.item-anchor, .sidebar-item-label, .sidebar-item-icon) {
+	color: #fff !important;
+}
+.body-sidebar-container .standard-sidebar-item[data-logistics-selected="true"] .sidebar-item-icon svg {
+	filter: brightness(0) invert(1);
+}
+body.dlp-mes-navigation-enabled
+	.body-sidebar-container
+	.standard-sidebar-item[data-logistics-selected="true"] {
+	background: #164779 !important;
+}
+
+.dlp-freight-payables {
+	padding-inline: var(--padding-md, 16px);
+	min-width: 0;
+	color: var(--text-color);
+	font-size: var(--text-base, 14px);
+}
+.dlp-freight-payables.is-dialog { padding-inline: 0; }
+.dlp-freight-payables :is(.freight-toolbar, .freight-info, [data-summary], [data-tabs]) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.dlp-freight-payables .freight-toolbar {
+	flex-wrap: wrap;
+	border-bottom: 1px solid var(--border-color);
+}
+.dlp-freight-payables [data-tabs] {
+	margin-inline-end: auto;
+	gap: 22px;
+	max-width: 100%;
+	overflow-x: auto;
+}
+.dlp-freight-payables [data-tabs] button {
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	white-space: nowrap;
+	padding: 10px 0 12px;
+	font-weight: 500;
+}
+.dlp-freight-payables [data-tabs] span {
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+	margin-inline-start: 4px;
+}
+.dlp-freight-payables [data-tabs] button:hover { color: var(--text-color); }
+.dlp-freight-payables [data-tabs] button[aria-pressed="true"] {
+	color: var(--text-color);
+	border-color: currentColor;
+	font-weight: 600;
+}
+.dlp-freight-payables [data-tabs] button:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: -2px;
+}
+.dlp-freight-payables [data-payment-state] {
+	width: min(220px, 100%);
+	margin: 0 0 8px;
+}
+.dlp-freight-payables .freight-toolbar > button { margin-bottom: 8px; }
+.dlp-freight-payables .freight-toolbar input {
+	width: min(340px, 100%);
+	min-width: 0;
+	margin-bottom: 8px;
+}
+.dlp-freight-payables .freight-info {
+	justify-content: space-between;
+	font-size: var(--text-sm);
+	padding-block: 12px;
+}
+.dlp-freight-payables [data-count] { white-space: nowrap; }
+.dlp-freight-payables [data-list] {
+	overflow: auto;
+	max-height: max(180px, calc(100dvh - 214px));
+	min-height: 120px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md, 8px);
+}
+.dlp-freight-payables:has([data-summary]:not(:empty)) [data-list] {
+	max-height: max(160px, calc(100dvh - 270px));
+}
+.dlp-freight-payables.is-dialog [data-list] { max-height: 52vh; }
+.dlp-freight-payables table {
+	width: 100%;
+	min-width: 940px;
+	table-layout: fixed;
+	border-spacing: 0;
+	border-collapse: separate;
+	font-variant-numeric: tabular-nums;
+}
+.dlp-freight-payables :is(th, td) {
+	padding: 8px 14px;
+	overflow-wrap: anywhere;
+	vertical-align: middle;
+	text-align: start;
+}
+.dlp-freight-payables th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	font-weight: 600;
+	background: var(--control-bg);
+}
+.dlp-freight-payables tbody tr:hover { background: var(--subtle-fg, var(--control-bg)); }
+.dlp-freight-payables tbody + tbody tr:first-child td { border-top: 1px solid var(--border-color); }
+.dlp-freight-payables tbody tr + tr td { border-top: 1px dashed var(--border-color); }
+.dlp-freight-payables :is(th, td):last-child { text-align: end; }
+.dlp-freight-payables td .btn { white-space: normal; text-align: inherit; overflow-wrap: anywhere; }
+.dlp-freight-payables .freight-history { min-width: 1180px; }
+.dlp-freight-payables .freight-history th:first-child { width: 124px; }
+.dlp-freight-payables .freight-history th:nth-child(2) { width: 15%; }
+.dlp-freight-payables .freight-history th:nth-child(4) { width: 32%; }
+.dlp-freight-payables .freight-history th:nth-child(5) { width: 112px; }
+.dlp-freight-payables .freight-history th:nth-child(6) { width: 16%; }
+.dlp-freight-payables .freight-history th:last-child { width: 124px; }
+.dlp-freight-payables td + td { border-inline-start: 1px solid var(--border-color); }
+.dlp-freight-payables .btn-link,
+.dlp-freight-detail [data-files] a { color: var(--blue-600, #1769c2); }
+.dlp-freight-payables .btn-link { font-size: inherit; }
+.dlp-freight-payables .freight-charge,
+.dlp-freight-detail .freight-charge {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(90px, 28%);
+	gap: 8px;
+	align-items: center;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.5;
+	padding-block: 4px;
+}
+.freight-charge + .freight-charge { border-top: 1px solid var(--border-color); }
+.freight-charge strong { white-space: nowrap; font-weight: 500; }
+.freight-charge small, .freight-state { color: var(--text-muted); font-size: var(--text-sm); }
+.freight-charge input { vertical-align: middle; margin-inline-end: 2px; }
+.freight-state { text-align: end; }
+.freight-state.candidate { color: var(--orange-700, #9e500d); }
+.freight-state.paid { color: var(--green-700, #187446); }
+.dlp-freight-detail { overflow-wrap: anywhere; padding-bottom: 16px; }
+.dlp-freight-detail h4 { margin-bottom: 16px; }
+@media (max-width: 500px) {
+	.dlp-freight-detail .freight-charge { grid-template-columns: 1fr auto; }
+	.dlp-freight-detail .freight-state { grid-column: 1/-1; }
+}
+.dlp-freight-detail dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(200px,100%),1fr));
+	gap: 14px 20px;
+}
+.dlp-freight-detail dt { font-size: var(--text-sm); color: var(--text-muted); font-weight: 400; }
+.dlp-freight-detail dd { margin: 4px 0 0; }
+.dlp-freight-detail h5 {
+	border-top: 1px solid var(--border-color);
+	margin: 20px 0 12px;
+	padding-top: 16px;
+}
+.dlp-freight-detail [data-files] { display: grid; gap: 10px; }
+.dlp-freight-detail p { margin: 10px 0; }
+.dlp-freight-detail .freight-source {
+	border-top: 1px solid var(--line);
+	padding-block: 10px;
+	line-height: 1.65;
+	font-variant-numeric: tabular-nums;
+}
+.freight-source summary { cursor: pointer; color: var(--blue-600, #1769c2); font-weight: 500; }
+.freight-source summary { display: flow-root list-item; }
+.freight-source summary strong { float: inline-end; color: var(--ink); font-weight: 600; }
+.freight-source summary small { color: var(--muted); font-weight: 400; }
+.freight-source-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 10px 4px; }
+.freight-source-head a { margin-inline-start: auto; color: var(--blue-600, #1769c2); }
+.freight-memo {
+	max-height: 108px;
+	overflow: auto;
+	scrollbar-width: thin;
+	white-space: pre-line;
+	background: var(--soft);
+	font-size: var(--text-sm);
+	margin-top: 8px;
+	padding: 6px 10px;
+	border-radius: 6px;
+}
+.freight-review { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.freight-review select { margin-top: 8px; }
+.freight-review label { display: flex; align-items: baseline; gap: 8px; margin-block: 10px; font-weight: 400; }
+.freight-review input { flex: none; }
+.itd .freight-review button:disabled { background: var(--soft); color: var(--muted); cursor: default; }
+.freight-review [role=status] { margin-inline-start: 8px; font-size: var(--text-sm); }
+.dlp-freight-payables .freight-pending th:first-child { width: 21%; }
+.dlp-freight-payables .freight-pending th:nth-child(2) { width: 20%; }
+.dlp-freight-payables .freight-pending th:nth-child(3) { width: 19%; }
+.dlp-freight-payables .freight-pending th:last-child { width: 12%; }
+.dlp-freight-payables .freight-pending td[rowspan] .btn-link { font-weight: 600; }
+.dlp-freight-payables .freight-pending td[rowspan] .btn-default { margin-top: 4px; }
+.dlp-freight-payables .freight-pending .fee-choice { border-inline-start: 1px solid var(--border-color); }
+.dlp-freight-payables .fee-choice label {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	font-size: inherit;
+	font-weight: 500;
+}
+.dlp-freight-payables .fee-choice input { flex: none; margin: 0; }
+.dlp-freight-payables .fee-choice label:has(input) { cursor: pointer; }
+.dlp-freight-payables .fee-choice small { margin-inline-start: 8px; color: var(--text-muted); }
+.dlp-freight-payables .freight-pending tr:has(:checked) { background: var(--blue-50, var(--control-bg)); }
+.dlp-freight-payables .freight-pending :is(th:nth-child(4), .fee-amount),
+.dlp-freight-payables .freight-bills :is(th, td):nth-child(3) { text-align: end; }
+.dlp-freight-payables [data-summary]:not(:empty) {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	padding-top: 12px;
+}
+@media (max-width: 940px) {
+	.dlp-freight-payables { padding-inline: 12px; }
+	.dlp-freight-payables .freight-toolbar input { width: 100%; }
+	.dlp-freight-payables [data-tabs] { gap: 16px; }
+	.dlp-freight-payables [data-list] { max-height: max(160px, calc(100dvh - 278px)); }
+}

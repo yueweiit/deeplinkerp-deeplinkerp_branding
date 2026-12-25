@@ -170,6 +170,14 @@ def protect_checkpoint(doc, method=None):
 	fields = ["attached_to_doctype", "attached_to_name", "attached_to_field", "file_url"]
 	old = frappe.db.get_value("File", doc.name, fields, as_dict=True) if doc.name else None
 	references = [doc, old] if old else [doc]
+	if any(row.get("attached_to_field") == "dlp_freight_proof" for row in references) or (
+		old and old.file_url and doc.has_value_changed("is_private")
+		and frappe.db.exists("File", {"file_url": old.file_url, "attached_to_field": "dlp_freight_proof"})
+	):
+		frappe.throw(_i18n("物流付款凭证须留存，请从财务退回的付款申请更换"), frappe.PermissionError)
+	if any(row.get("attached_to_doctype") == "DLP Maquila Request" for row in references):
+		from .maquila_requests import validate_proof
+		validate_proof(doc, old and old.attached_to_doctype)
 	# The native adapter always creates a new immutable checkpoint file. Its
 	# own old/new associations may safely deduplicate identical bytes or drop
 	# its own alias; native File preserves other rows' shared physical data.
@@ -212,11 +220,18 @@ def protect_checkpoint(doc, method=None):
 class CheckpointFileBoundary:
 	"""Guard before native File moves/deletes bytes, not its post-native hook."""
 
+	def _protect_contract(self):
+		if frappe.conf.get("procurement_settlement_start") and not self.is_new():
+			from .procurement_contracts import protect_file
+			protect_file(self)
+
 	def validate(self):
+		self._protect_contract()
 		protect_checkpoint(self, "validate")
 		return super().validate()
 
 	def on_trash(self):
+		self._protect_contract()
 		protect_checkpoint(self, "on_trash")
 		return super().on_trash()
 

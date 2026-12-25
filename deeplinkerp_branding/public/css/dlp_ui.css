@@ -1,0 +1,45 @@
+/* DeepLinkERP shared tokens and primitives. Loaded first; feature stylesheets only add what is specific to them. */
+:root {
+	--dlp-radius: var(--border-radius, 8px);
+	--dlp-control-height: var(--btn-height, 28px);
+	--dlp-font-ui: var(--text-sm, 13px);
+	--dlp-tone-info-fg: #1d4f91; --dlp-tone-info-bg: #e8f1fc; --dlp-tone-info-bd: #b9d2f0;
+	--dlp-tone-warning-fg: #805400; --dlp-tone-warning-bg: #fff4d2; --dlp-tone-warning-bd: #e8ca83;
+	--dlp-tone-success-fg: #176534; --dlp-tone-success-bg: #e3f4e8; --dlp-tone-success-bd: #a8d8b4;
+	--dlp-tone-danger-fg: #a12828; --dlp-tone-danger-bg: #fde6e4; --dlp-tone-danger-bd: #e9b3af;
+	--dlp-tone-muted-fg: #566273; --dlp-tone-muted-bg: #f1f3f5; --dlp-tone-muted-bd: #d7dde5;
+}
+[data-theme=dark] {
+	--dlp-tone-info-fg: #9cc4f5; --dlp-tone-info-bg: #1b3150; --dlp-tone-info-bd: #3d5f8c;
+	--dlp-tone-warning-fg: #f6ca73; --dlp-tone-warning-bg: #3d2e16; --dlp-tone-warning-bd: #7b6030;
+	--dlp-tone-success-fg: #93dfaa; --dlp-tone-success-bg: #183b2b; --dlp-tone-success-bd: #3c7550;
+	--dlp-tone-danger-fg: #ffaea8; --dlp-tone-danger-bg: #442324; --dlp-tone-danger-bd: #91514e;
+	--dlp-tone-muted-fg: #cbd3dd; --dlp-tone-muted-bg: #293443; --dlp-tone-muted-bd: #576477;
+}
+
+/* Status pills: .dlp-sales-state with one tone (or a financial status alias). */
+.dlp-sales-state { display: inline-block; font-size: 12px; padding: 3px 6px; background: var(--subtle-fg); border-radius: 4px; white-space: normal; }
+.dlp-sales-state:is(.dlp-sales-tone-info, .dlp-sales-tone-warning, .dlp-sales-tone-success, .dlp-sales-tone-danger, .dlp-sales-tone-muted, .dlp-sales-financial-pending, .dlp-sales-financial-approved, .dlp-sales-financial-rejected, .dlp-sales-financial-unknown) { font-weight: 600; border: 1px solid var(--dlp-tone-bd); color: var(--dlp-tone-fg); background: var(--dlp-tone-bg); }
+.dlp-sales-state:is(.dlp-sales-tone-info, .dlp-sales-tone-warning, .dlp-sales-tone-success, .dlp-sales-tone-danger, .dlp-sales-tone-muted) { white-space: nowrap; }
+:is(.dlp-sales-tone-info, .dlp-tone-info) { --dlp-tone-fg: var(--dlp-tone-info-fg); --dlp-tone-bg: var(--dlp-tone-info-bg); --dlp-tone-bd: var(--dlp-tone-info-bd); }
+:is(.dlp-sales-tone-warning, .dlp-tone-warning, .dlp-sales-financial-pending) { --dlp-tone-fg: var(--dlp-tone-warning-fg); --dlp-tone-bg: var(--dlp-tone-warning-bg); --dlp-tone-bd: var(--dlp-tone-warning-bd); }
+:is(.dlp-sales-tone-success, .dlp-tone-success, .dlp-sales-financial-approved) { --dlp-tone-fg: var(--dlp-tone-success-fg); --dlp-tone-bg: var(--dlp-tone-success-bg); --dlp-tone-bd: var(--dlp-tone-success-bd); }
+:is(.dlp-sales-tone-danger, .dlp-tone-danger, .dlp-sales-financial-rejected) { --dlp-tone-fg: var(--dlp-tone-danger-fg); --dlp-tone-bg: var(--dlp-tone-danger-bg); --dlp-tone-bd: var(--dlp-tone-danger-bd); }
+:is(.dlp-sales-tone-muted, .dlp-tone-muted, .dlp-sales-financial-unknown) { --dlp-tone-fg: var(--dlp-tone-muted-fg); --dlp-tone-bg: var(--dlp-tone-muted-bg); --dlp-tone-bd: var(--dlp-tone-muted-bd); }
+
+/* Compact status chip for any surface: .dlp-chip with one .dlp-tone-*. */
+.dlp-chip { display: inline-flex; align-items: center; flex: 0 0 auto; height: 20px; padding: 0 6px; border: 1px solid var(--dlp-tone-bd, var(--border-color)); border-radius: 4px; background: var(--dlp-tone-bg, var(--subtle-fg)); color: var(--dlp-tone-fg, var(--text-muted)); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Navigation tabs switch between documents or business scopes; they match the native form tabs. */
+:is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 20px; margin: 4px 0 10px; padding: 0; border-bottom: 1px solid var(--border-color); }
+:is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) > :is(a, button) { display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: 10px 0 9px; border: 0; border-radius: 0; background: transparent; box-shadow: inset 0 -2px 0 transparent; font: inherit; font-size: var(--text-base, 14px); font-weight: 500; color: var(--text-light, #7c7c7c); text-decoration: none; white-space: nowrap; }
+:is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) > :is(a, button):is(:hover, :focus-visible) { color: var(--text-color); background: transparent; text-decoration: none; }
+:is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) > :is(.active, [aria-selected=true], [aria-current=page]) { color: var(--heading-color, var(--text-color)); font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
+:is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) > :is(a, button):disabled, .dlp-finance-disabled { opacity: .5; cursor: not-allowed; }
+
+/* Filter chips narrow the current list; one segmented control look everywhere. */
+:is(.dlp-sales-tabs, .dlp-mr-views, .dlp-mv-tabs, .dlp-operating-list-tabs) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; width: auto; max-width: 100%; margin: 0; padding: 2px; border: 0; border-radius: var(--dlp-radius); background: var(--control-bg); }
+:is(.dlp-sales-tabs, .dlp-mr-views, .dlp-mv-tabs, .dlp-operating-list-tabs) > :is(.btn, button) { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; height: 24px; min-height: 24px; min-width: 0; margin: 0; padding: 0 12px; border: 0; border-radius: calc(var(--dlp-radius) - 2px); background: transparent; box-shadow: none; font-size: var(--dlp-font-ui); font-weight: 500; line-height: 1; color: var(--text-muted); white-space: nowrap; }
+:is(.dlp-sales-tabs, .dlp-mr-views, .dlp-mv-tabs, .dlp-operating-list-tabs) > :is(.btn, button):is(:hover, :focus-visible) { background: var(--fg-color); color: var(--text-color); }
+:is(.dlp-sales-tabs, .dlp-mr-views, .dlp-mv-tabs, .dlp-operating-list-tabs) > :is(.btn, button):is([aria-pressed=true], .active, .btn-primary) { background: var(--fg-color); color: var(--heading-color, var(--text-color)); font-weight: 600; box-shadow: 0 1px 2px #0000001f, 0 0 0 1px #0000000a; }
+:is(.dlp-sales-tabs, .dlp-mr-views, .dlp-mv-tabs, .dlp-operating-list-tabs) > :is(.btn, button):disabled { opacity: .5; }

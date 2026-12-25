@@ -1,0 +1,23 @@
+{
+ "doctype":"DocType","name":"MES BOM Registration","module":"Deeplinkerp Branding","engine":"InnoDB","autoname":"field:scope_key","allow_rename":0,"track_changes":1,
+ "field_order":["scope_key","company","product","source_bom","mes_version","route_code","article","target_item","erp_bom","mapping","approved_recipe","review_refs"],
+ "fields":[
+  {"fieldname":"scope_key","label":"Source key","fieldtype":"Data","reqd":1,"read_only":1,"unique":1},
+  {"fieldname":"company","label":"Company","fieldtype":"Link","options":"Company","reqd":1,"read_only":1},
+  {"fieldname":"product","label":"MES product","fieldtype":"Data","reqd":1,"read_only":1},
+  {"fieldname":"source_bom","label":"MES BOM","fieldtype":"Data","reqd":1,"read_only":1},
+  {"fieldname":"mes_version","label":"Version","fieldtype":"Data","read_only":1},
+  {"fieldname":"route_code","label":"MES route","fieldtype":"Data","read_only":1},
+  {"fieldname":"article","label":"MES SKU","fieldtype":"Data","reqd":1,"read_only":1},
+  {"fieldname":"target_item","label":"ERP item","fieldtype":"Link","options":"Item","read_only":1},
+  {"fieldname":"erp_bom","label":"ERP BOM","fieldtype":"Link","options":"BOM","unique":1,"read_only":1},
+  {"fieldname":"mapping","label":"Confirmed items","fieldtype":"Long Text","read_only":1},
+  {"fieldname":"approved_recipe","label":"Confirmed recipe","fieldtype":"Long Text","hidden":1,"read_only":1},
+  {"fieldname":"review_refs","label":"References for review","fieldtype":"Long Text","permlevel":1,"read_only":1}
+ ],
+ "permissions":[
+  {"role":"System Manager","read":1,"create":1,"write":1},
+  {"role":"Manufacturing Manager","read":1,"create":1,"write":1},
+  {"role":"Manufacturing User","read":1,"create":1,"write":1}
+ ]
+}

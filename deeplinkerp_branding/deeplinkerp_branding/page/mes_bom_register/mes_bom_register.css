@@ -1,0 +1,21 @@
+.product-bom-desk {padding: var(--padding-lg, 16px); color: var(--text-color);}
+.product-bom-desk h3, .product-bom-desk h4 {margin: 0;}
+.product-bom-desk h3 {font-size: 1.2rem;}
+.product-bom-desk h4 {font-size: 1rem;}
+.product-bom-desk .pb-bar {display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0;}
+.product-bom-desk .pb-bom {padding: 10px 12px; border-radius: var(--border-radius-md); background: var(--subtle-fg);}
+.product-bom-desk .pb-field {display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 0;}
+.product-bom-desk select {width: auto; max-width: 100%; min-width: 0;}
+.product-bom-desk .pb-search {width: min(330px, 100%);}
+.product-bom-desk .pb-action {margin-left: auto;}
+.product-bom-desk [aria-pressed=true] {background: var(--text-color); color: var(--card-bg);}
+.product-bom-desk .pb-link {background: none; border: none; padding: 0; color: var(--text-color); font-weight: 600; text-align: left;}
+.product-bom-desk .pb-link:hover, .product-bom-desk .pb-link:focus-visible {text-decoration: underline;}
+.product-bom-desk .pb-back {color: var(--text-muted); font-weight: normal;}
+.product-bom-desk .pb-open {cursor: pointer;}
+.product-bom-desk .pb-table {overflow-x: auto;}
+.product-bom-desk .table {margin-bottom: 8px;}
+.product-bom-desk .table th {background: var(--subtle-fg); color: var(--text-muted); white-space: nowrap; border: 0;}
+.product-bom-desk .table td {vertical-align: middle; border-color: var(--border-color);}
+.product-bom-desk .text-right {font-variant-numeric: tabular-nums; white-space: nowrap;}
+.product-bom-desk .pb-empty {padding: 22px 10px;}

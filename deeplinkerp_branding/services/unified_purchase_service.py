@@ -27,6 +27,10 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any
 
+from .purchase_source_contract import (
+	PENDING_SUPPLIERS, PURCHASING_SUBJECT_FIELD, approval_stage, dingtalk_approval_url, intake_stage,
+)
+
 try:
 	import frappe
 	import frappe.permissions
@@ -43,6 +47,8 @@ PURCHASE_ORDER_ITEM = "Purchase Order Item"
 OA_REQUEST = "OA Purchase Request"
 DEFAULT_PAGE_LENGTH = 100
 MAX_PAGE_LENGTH = 2500
+WORKLIST_SCOPES = {"desk", "oa_pending", "oa_running"}
+ORDER_REVIEWS = {"approval", "supplier", "company", "amount", "recorded", "partial", "excess", "fulfilment", "receipt"}
 PO_FIELDS = (
 	"name", "transaction_date", "supplier", "supplier_name", "status", "company", "currency",
 	"grand_total", "advance_paid", "party_account_currency", "advance_payment_status",
@@ -80,7 +86,8 @@ EXPORT_LABELS = {
 	"oa_warning": "OA 提示", "oa_references": "OA 来源明细", "row_type": "类型",
 	"requested_amount": "来源申请金额", "cashier_paid_amount": "出纳实付（未代表 ERP 入账）", "cashier_currency": "出纳实付币种",
 	"cashier_evidence_status": "出纳证据状态", "source_eligible": "来源可办理", "source_version": "来源版本",
-	"warehouse": "仓库", "item_code": "物料编码", "item_name": "物料名称", "qty": "数量", "uom": "单位",
+	"purchase_type_label": "采购类型", "order_buyer": "采购经办人",
+	"warehouse": "仓库", "item_code": "物料编码", "item_name": "物料名称", "order_items": "采购内容", "qty": "数量", "uom": "单位",
 	"rate": "单价", "amount": "明细金额", "received_qty": "已入库数量",
 }
 ITEM_EXPORT_FIELDS = frozenset({"warehouse", "item_code", "item_name", "qty", "uom", "rate", "amount", "received_qty"})
@@ -192,7 +199,11 @@ def _filters(value: Any) -> dict[str, Any]:
 	parsed = dict(value or {})
 	parsed["scope"] = _text(parsed.get("scope")) or "all"
 	parsed["source"] = _text(parsed.get("source")).lower()
-	if parsed["scope"] not in {"all", "orders", "oa"}:
+	if parsed["scope"] not in {"all", "orders", "oa", *WORKLIST_SCOPES}:
+		raise ValueError(_i18n("不支持的采购查看范围。"))
+	parsed["ledger"] = _text(parsed.get("ledger"))
+	parsed["order_review"] = _text(parsed.get("order_review"))
+	if parsed["ledger"] not in {"", "all", "work", "history"} or parsed["order_review"] not in ORDER_REVIEWS | {""}:
 		raise ValueError(_i18n("不支持的采购查看范围。"))
 	if parsed["source"] not in {"", "oa", "non_oa"}:
 		raise ValueError(_i18n("不支持的采购来源。"))
@@ -327,7 +338,7 @@ def _oa_metadata(request: dict, currency_codes: set[str]) -> dict:
 		warnings.append("OA 币种未知，未计入合计")
 	request["_metadata"] = {
 		"oa_name": request["name"],
-		"oa_number": managed.get("business_id") or request.get("oa_code") or request.get("order_no") or request["name"],
+		"oa_number": _oa_display_number(request),
 		"approval_status": request.get("approval_status"),
 		"oa_amount": amount, "oa_currency": currency, "oa_amount_basis": basis,
 		"oa_warning": "；".join(warnings) or None,
@@ -347,6 +358,10 @@ def _prepare_request(record):
 			value = request.get(field)
 			request[key] = json.loads(value or "{}") if isinstance(value, str) else dict(value or {})
 	return request
+
+
+def _oa_display_number(request):
+	return (request.get("_source") or {}).get("business_id") or request.get("oa_code") or request.get("order_no") or request["name"]
 
 
 def _request_role(request, order=None):
@@ -383,6 +398,7 @@ def _oa_reference(request: dict, currency_codes: set[str], *, order=None, associ
 			company_warning = "OA 公司与订单公司不一致"
 	return {
 		"name": metadata["oa_name"], "number": metadata["oa_number"],
+		"approval_url": _approval_url(request, order) if "target_company" in request and not association_warning and not company_warning else None,
 		"approval_status": metadata["approval_status"], "amount": metadata["oa_amount"],
 		"currency": metadata["oa_currency"], "amount_basis": metadata["oa_amount_basis"],
 		"company": request.get("target_company") or None if confirmed else None,
@@ -392,6 +408,79 @@ def _oa_reference(request: dict, currency_codes: set[str], *, order=None, associ
 			"cashier_paid_amount": metadata["cashier_paid_amount"], "cashier_currency": metadata["cashier_currency"],
 			"cashier_evidence_status": metadata["cashier_evidence_status"], "requested_amount": metadata["requested_amount"]} if managed else {}),
 	}
+
+
+def _approval_url(request, order=None):
+	if order and request.get("purchase_order") and request["purchase_order"] != order.get("name"):
+		return None
+	return dingtalk_approval_url(request.get("process_instance_id"), identity=(request.get("_source") or {}).get("oa_identity"))
+
+
+def _private_oa_fields(authorized_names, requested):
+	if not authorized_names:
+		return {}
+	meta = frappe.get_meta(OA_REQUEST)
+	fields = ["name", *(field for field in requested if meta.has_field(field))]
+	if len(fields) == 1:
+		return {}
+	return {row["name"]: row for row in frappe.db.get_values(OA_REQUEST,
+		{"name": ["in", list(authorized_names)]}, fields, as_dict=True)}
+
+
+def visible_order_approvals(order):
+	"""Resolve forward and reverse OA links without opening the approval data."""
+	if not frappe.db.exists("DocType", OA_REQUEST) or not frappe.has_permission(OA_REQUEST, "read"):
+		return []
+	fields = _permitted_fields(OA_REQUEST, ignore_virtual=True)
+	if not {"name", "purchase_order", "oa_code", "target_company"} <= fields:
+		return []
+	can_read_pointer = "custom_oa_purchase_expense" in _permitted_fields(PURCHASE_ORDER, ignore_virtual=True)
+	direct = order.get("custom_oa_purchase_expense") if can_read_pointer else None
+	filters = [["purchase_order", "=", order.name]]
+	if direct:
+		filters.append(["name", "=", direct])
+	approval_fields = {"name", "oa_code", "order_no", "purchase_order", "process_instance_id", "target_company"}
+	requests = frappe.get_list(OA_REQUEST, or_filters=filters,
+		fields=sorted(fields & approval_fields),
+		limit_page_length=25)
+	visible = _readable_oa_documents(request.name for request in requests)
+	private = _private_oa_fields(visible, ("custom_purchase_source_json",))
+	result = []
+	for request in requests:
+		if request.name not in visible:
+			continue
+		# The shared list exposes this identity only with OA Code and document read access.
+		source = _prepare_request(private.get(request.name, {}))["_source"]
+		request["_source"] = {"business_id": source.get("business_id"), "oa_identity": source.get("oa_identity")}
+		unique = len(requests) == 1
+		if unique and can_read_pointer:
+			unique = not frappe.get_list(PURCHASE_ORDER, filters={
+				"custom_oa_purchase_expense": request.name, "name": ["!=", order.name],
+			}, pluck="name", limit_page_length=1)
+		result.append({"number": _oa_display_number(request),
+			"approval_url": _approval_url(request, order) if unique and (not request.target_company
+				or request.target_company == order.company) else None})
+	return result
+
+
+def _readable_oa_documents(names, *, write=False):
+	from . import purchase_payment_service as service
+	names = set(names)
+	if not names:
+		return set()
+	reader = service._record_reader.get() or service._RecordReader()
+	reader.preload(OA_REQUEST, names)
+	visible = set()
+	for name in names:
+		with service._quiet_link_errors():
+			try:
+				doc = reader.doc(OA_REQUEST, name)
+				reader.check(doc)
+				if not write or doc.has_permission("write"):
+					visible.add(name)
+			except (frappe.PermissionError, frappe.DoesNotExistError):
+				pass
+	return visible
 
 
 def _base_row(record: dict, doctype: str, native_fields=()) -> dict:
@@ -404,13 +493,16 @@ def _base_row(record: dict, doctype: str, native_fields=()) -> dict:
 		"source": None, "oa_name": None, "oa_number": None, "approval_status": None,
 		"oa_amount": None, "oa_currency": None, "oa_amount_basis": None, "oa_warning": None,
 		"oa_references": [],
+		"supplier_pending": doctype == PURCHASE_ORDER and (
+			record.get("supplier") in PENDING_SUPPLIERS or record.get("supplier_name") in PENDING_SUPPLIERS),
+		"_item_search_match": record.get("_item_search_match", False),
 		"order_progress": record.get("order_progress") if doctype == PURCHASE_ORDER else None,
 		"role_context": dict(record.get("_role_context") or {"purchasing_company": record.get("company") if doctype == PURCHASE_ORDER else None,
 			"company_confirmed": bool(record.get("company")) if doctype == PURCHASE_ORDER else False, "beneficiary_companies": [], "role_warnings": []}),
 	}
 
 
-def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_reverse_link_readable: bool, native_fields=()) -> list[dict]:
+def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_reverse_link_readable: bool, native_fields=(), *, worklist=False) -> list[dict]:
 	orders = {_text(row.get("name")): dict(row) for row in purchase_orders if _text(row.get("name"))}
 	requests = {_text(row.get("name")): _prepare_request(row) for row in oa_requests if _text(row.get("name"))}
 	associations, targets = defaultdict(set), defaultdict(set)
@@ -430,6 +522,9 @@ def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_r
 	rows, suppressed = [], set()
 	for name, order in orders.items():
 		row = _base_row(order, PURCHASE_ORDER, native_fields)
+		if order.get("group_beneficiary"):
+			row["role_context"]["beneficiary_companies"] = [order["group_beneficiary"]]
+			row["group_approval_state"] = order["group_approval_state"]
 		row["_company_readable"] = "company" in order
 		linked_names = sorted(associations[name])
 		row["_search_values"] = []
@@ -442,6 +537,9 @@ def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_r
 			conflict = any(len(targets[key]) > 1 for key in linked_names)
 			if len(linked_names) == 1 and not conflict:
 				row.update(_oa_metadata(requests[linked_names[0]], currency_codes))
+				row["_stage"] = approval_stage(requests[linked_names[0]]["_source"])
+				if row["supplier_pending"]:
+					row["approval_supplier_name"] = requests[linked_names[0]].get("_approval_supplier_name")
 			else:
 				row["oa_number"] = "、".join(_text(_oa_metadata(requests[key],currency_codes)["oa_number"]) for key in linked_names)
 				row["oa_warning"] = "OA 关联冲突，金额待核实" if conflict else "关联多个 OA，金额待核实"
@@ -452,6 +550,8 @@ def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_r
 			]
 			row["oa_warning"] = _combine_warnings(*(reference["warning"] for reference in row["oa_references"]))
 			roles = [_request_role(requests[key], order) for key in linked_names]
+			if order.get("company") and any(role.get("approval_company") and role["approval_company"] != order["company"] for role in roles):
+				row["oa_warning"] = _combine_warnings("原审批的服务主体与采购公司不一致，请先核对", row["oa_warning"])
 			row["role_context"] = {**roles[0], "beneficiary_companies": list(dict.fromkeys(
 				value for role in roles for value in role.get("beneficiary_companies", []))),
 				"role_warnings": list(dict.fromkeys(value for role in roles for value in role.get("role_warnings", [])))}
@@ -462,6 +562,11 @@ def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_r
 				row["oa_warning"] = "OA 关联记录不可见或不存在"
 			elif oa_reverse_link_readable:
 				row["source"] = "未关联 OA"
+		if worklist and not linked_names and order.get("_memo_number"):
+			row["memo_number"] = order["_memo_number"]
+			row["_search_values"].append(order["_memo_number"])
+		if order.get("_receipt_drafts"):
+			row["receipt_drafts"] = order["_receipt_drafts"]
 		rows.append(row)
 	for name, request in requests.items():
 		if name in suppressed:
@@ -469,27 +574,96 @@ def _canonical_rows(purchase_orders, oa_requests, currency_codes: set[str], oa_r
 		row = _base_row(request, OA_REQUEST, native_fields)
 		row.update(_oa_metadata(request, currency_codes))
 		role = _request_role(request)
+		source = request["_source"]
+		approval_company = role.get("approval_company") if worklist else None
+		items = request.get("_source_item_preview") or []
+		oa_stage = None
+		if worklist and "purchase_order" in request and not targets[name]:
+			oa_stage = request.get("_intake_stage", intake_stage(source))
 		status = "已生成订单（无权查看）" if request.get("purchase_order") else "未生成订单"
 		if "purchase_order" not in request:
 			status = "订单关联不可见"
 			row["oa_warning"] = _combine_warnings(row["oa_warning"], status)
 		row.update({
 			"source": "OA", "transaction_date": _date(request["_source"].get("apply_date") if request["_source"] else request.get("apply_date")) or None,
-			"company": role.get("purchasing_company"), "owner": request.get("owner"), "role_context": role,
+			"company": role.get("purchasing_company") or approval_company, "owner": request.get("owner"), "role_context": role,
+			"oa_company_from_approval": bool(approval_company and not role.get("purchasing_company")),
+			"oa_items": items, "intake_stage": oa_stage,
+			"supplier_name": request.get("_working_supplier"), "schedule_date": request.get("_working_date"),
 			"_company_readable": "target_company" in request,
 			"status": status,
 			"oa_references": [_oa_reference(request, currency_codes, association_warning="订单关联不可见" if "purchase_order" not in request else None)],
 			"_approval_statuses": [request.get("approval_status")],
-			"_search_values": [request.get("oa_code"), request.get("order_no"), role.get("project"), role.get("project_candidate"), role.get("source_project_hint")],
+			"_search_values": [request.get("oa_code"), request.get("order_no"), approval_company, role.get("project"),
+				role.get("project_candidate"), role.get("source_project_hint"), *request.get("_source_item_search", ())],
 		})
+		if approval_company and row["oa_warning"]:
+			row["oa_warning"] = _combine_warnings(*(
+				reason for reason in row["oa_warning"].split("；") if not reason.startswith("采购公司待确认")))
 		rows.append(row)
 	return rows
 
 
+def _draft_review(row):
+	"""Only compare evidence projected for this reader. A cashier match is not an ERP posting."""
+	stage = row.get("_stage")
+	row["approval_stage"] = "approved" if stage == "pending" else stage
+	total = _number(row.get("grand_total"))
+	paid = _number(row.get("cashier_paid_amount"))
+	requested = _number(row.get("requested_amount"))
+	currency = row.get("currency")
+	if row.get("receipt_drafts"):
+		return "receipt"
+	if row.get("cashier_evidence_status") == "recorded" and paid is not None and paid > 0:
+		if not currency or currency != row.get("cashier_currency") or not total or total < 0:
+			return "amount"
+		if paid != total:
+			return "partial" if paid < total else "excess"
+	if stage != "pending" or row.get("approval_status") != "COMPLETED":
+		return "approval" if row.get("memo_number") or row.get("source") == "OA" else None
+	subject = row["role_context"].get("approval_company")
+	if subject and row.get("company") and subject != row["company"]:
+		return "company"
+	if requested is not None and total is not None and (requested != total or currency != row.get("oa_currency")):
+		return "amount"
+	if (row.get("cashier_evidence_status") == "recorded" and total and total > 0 and
+		paid == total == requested and currency and currency == row.get("oa_currency") == row.get("cashier_currency")):
+		return "recorded"
+	return "supplier" if row["supplier_pending"] else "fulfilment"
+
+
+def historical_order(row):
+	# A new, backdated PO must not age into the pre-transition import.
+	return (row.get("docstatus") == 0 and
+		"2026-07-01" <= _date(row.get("transaction_date")) < "2026-12-01" and
+		"2026-07-01" <= _date(row.get("creation")) < "2026-12-22")
+
+
+def _ledger_matches(row, filters):
+	view = filters["ledger"]
+	if row["row_type"] != "purchase_order" or (row.get("order_progress") or {}).get("state") == "restricted":
+		return view in ("", "all") and not filters["order_review"]
+	draft = row.get("docstatus") == 0
+	historical = row.get("source") == "OA" and historical_order(row)
+	if view == "history" and not historical:
+		return False
+	if view == "work" and (historical or row.get("docstatus") == 2 or row.get("status") in ("Closed", "Completed", "Cancelled")):
+		return False
+	if draft:
+		if row.get("supplier") == "拉丁购采购支出（待确认供应商）":
+			row["supplier_pending"] = True
+		row["order_review"] = _draft_review(row)
+	return not filters["order_review"] or row.get("order_review") == filters["order_review"]
+
+
 def _matches(row: dict, filters: dict) -> bool:
-	if filters["scope"] == "orders" and row["row_type"] != "purchase_order":
+	if (filters["ledger"] or filters["order_review"]) and not _ledger_matches(row, filters):
+		return False
+	if filters["scope"] in {"desk", "orders"} and row["row_type"] != "purchase_order":
 		return False
 	if filters["scope"] == "oa" and row["row_type"] != "oa_request":
+		return False
+	if filters["scope"] in {"oa_pending", "oa_running"} and row.get("intake_stage") != filters["scope"][3:]:
 		return False
 	source = {"oa": "OA", "non_oa": "未关联 OA"}.get(filters["source"])
 	if source and row["source"] != source:
@@ -513,7 +687,7 @@ def _matches(row: dict, filters: dict) -> bool:
 		return False
 	search = filters["search"]
 	values = [row.get(field) for field in ("name", "supplier", "supplier_name", "oa_name", "oa_number", "project", "owner")]
-	return not search or any(search in _text(value).casefold() for value in values + row.get("_search_values", []))
+	return not search or row.get("_item_search_match", False) or any(search in _text(value).casefold() for value in values + row.get("_search_values", []))
 
 
 def _load_order_progress(names, include_items=False):
@@ -580,7 +754,17 @@ def _redact_restricted_row(row, native_fields=()):
 		if field not in {"name", "creation", "modified", "status", "docstatus", "transaction_date", "owner"}:
 			row[field] = None
 	row["_company_readable"] = False
+	row.pop("purchase_type_label", None)
+	row.pop("order_buyer", None)
+	for key in ("memo_number", "order_review", "receipt_drafts", "approval_stage"):
+		row.pop(key, None)
 	row["_search_values"] = []
+	row["_item_search_match"] = False
+	row["supplier_pending"] = False
+	row.pop("group_approval_state", None)
+	row.pop("approval_supplier_name", None)
+	row.pop("oa_items", None)
+	row.pop("oa_company_from_approval", None)
 	row["role_context"] = {"purchasing_company": None, "company_confirmed": False, "beneficiary_companies": [],
 		"role_warnings": [warning]}
 	row["order_progress"] = _restricted_order_progress(row["name"]) if row["row_type"] == "purchase_order" else None
@@ -588,7 +772,7 @@ def _redact_restricted_row(row, native_fields=()):
 	row["oa_warning"] = warning if row["oa_references"] else None
 	row["cashier_reconciliation_warning"] = warning if row["oa_references"] else None
 	row["oa_references"] = [{**reference, **{key: None for key in ("amount", "currency", "amount_basis", "company", "requested_amount",
-		"cashier_paid_amount", "cashier_currency", "cashier_evidence_status", "cashier_reconciliation_verified")},
+		"cashier_paid_amount", "cashier_currency", "cashier_evidence_status", "cashier_reconciliation_verified", "approval_url")},
 		"warning": warning, "cashier_reconciliation_warning": warning}
 		for reference in row["oa_references"]]
 
@@ -622,7 +806,8 @@ def _attach_progress(rows, loader=None, *, include_items=False):
 					if entry.get("beneficiary_company") and entry.get("state") not in ("restricted", "setup_required"))]))
 		row["review_required"] = bool(role.get("role_warnings") or row.get("oa_warning") or
 			(value.get("review_required") if value else True))
-		row["action_notice"] = "打开订单办理；操作时按原生权限重新核对" if row["row_type"] == "purchase_order" else "来源待完善，请核对后关联原生采购订单"
+		row["action_notice"] = "打开订单办理；操作时按原生权限重新核对" if row["row_type"] == "purchase_order" else (
+			"编辑采购资料" if row.get("intake_stage") else "来源待完善，请核对后关联原生采购订单")
 
 
 def _computed_matches(row, filters):
@@ -642,9 +827,17 @@ def _pipeline(purchase_orders, oa_requests, *, filters=None, order_by="transacti
 	parsed = _filters(filters)
 	native_fields = native_fields or {}
 	field, descending = _sort_spec(order_by, native_fields)
-	rows = _canonical_rows(purchase_orders, oa_requests, set(currency_codes), oa_reverse_link_readable, native_fields)
+	rows = _canonical_rows(purchase_orders, oa_requests, set(currency_codes), oa_reverse_link_readable, native_fields,
+		worklist=parsed["scope"] in WORKLIST_SCOPES)
+	if parsed["scope"] == "desk":
+		for row in rows:
+			if row.get("intake_stage"):
+				row["status"] = "审批中" if row["intake_stage"] == "running" else "待补资料"
 	_authorize_native_rows(rows, company_loader, order_fields_loader, native_fields)
 	rows = [row for row in rows if _matches(row, parsed)]
+	if any(parsed.get(k) for k in ("order_view", "purchase_type", "purchase_types", "excluded_purchase_types")):
+		from .purchase_order_scope import filter_orders
+		rows = filter_orders(rows, parsed)
 	if full_progress or _needs_full_progress(parsed):
 		_attach_progress(rows, progress_loader)
 	rows = [row for row in rows if _computed_matches(row, parsed)]
@@ -722,7 +915,13 @@ def _export_value(field: str, row: dict) -> Any:
 		return "已付清" if unpaid <= 0 else "部分付款" if settled > 0 else "未付款"
 	if field == "receipt_progress":
 		received = _number(row.get("per_received"))
-		return "收货进度不可见" if received is None else "已收齐" if received >= 100 else "部分收货" if received > 0 else "未收货"
+		return "—" if row.get("docstatus") != 1 else "收货进度不可见" if received is None else "已收齐" if received >= 100 else "部分收货" if received > 0 else "未收货"
+	if field == "order_items":
+		if row.get("row_type") == "oa_request":
+			return " · ".join(row.get("oa_items") or []) or "—"
+		progress = row.get("order_progress") or {}
+		items = progress.get("items") or [] if progress.get("state") != "restricted" else []
+		return " · ".join(dict.fromkeys(_text(item.get("item_name") or item.get("item_code")) for item in items)) or "—"
 	if field in ITEM_EXPORT_FIELDS:
 		progress = row.get("order_progress") or {}
 		permitted = set(progress.get("item_fields") or [])
@@ -730,13 +929,16 @@ def _export_value(field: str, row: dict) -> Any:
 		return "\n".join((_display_number(item.get(field), quantity=field in {"qty", "received_qty"})
 			if field in {"qty", "received_qty", "rate", "amount"} else _text(item.get(field)) or "—")
 			if field in permitted else "—" for item in items) or "—"
+	if field == "name" and row.get("intake_stage"):
+		return row.get("oa_number") or row["name"]
 	if field == "name" and row.get("row_type") == "oa_request":
 		return f"待完善 · {row.get('oa_number') or row['name']}"
 	if field == "source":
 		return {"OA": "钉钉", "oa": "钉钉", "non_oa": "其他来源", "未关联 OA": "其他来源"}.get(
 			row.get(field), row.get(field) or "来源待确认")
 	if field == "oa_references":
-		return json.dumps(row.get(field) or [], ensure_ascii=False, default=str)
+		return json.dumps([{key: value for key, value in ref.items() if key != "approval_url"}
+			for ref in row.get(field, [])], ensure_ascii=False, default=str)
 	if len(row.get("oa_references", [])) > 1 and field in SOURCE_PAYMENT_LEAVES:
 		if "_export_projection" not in row:
 			row["_export_projection"] = _progress_export_projection(row)
@@ -833,7 +1035,7 @@ def _export_data(rows: list[dict], columns: Any) -> list[list]:
 	fields = _columns(columns)
 	export_rows = [dict(row) for row in rows]
 	return [
-		[EXPORT_LABELS[field] for field in fields],
+		[_i18n(EXPORT_LABELS[field]) if field in {"order_buyer", "purchase_type_label"} else EXPORT_LABELS[field] for field in fields],
 		*[[_export_value(field, row) for field in fields] for row in export_rows],
 	]
 
@@ -863,7 +1065,7 @@ def _require_export_permission(doctype: str, records) -> None:
 			frappe.throw(_i18n("没有权限导出{0}。").format(doctype), frappe.PermissionError)
 
 
-def _read_records(native_filters=None, native_or_filters=None, order_by="transaction_date desc") -> tuple[list, list, dict, list, set, bool, dict]:
+def _read_records(native_filters=None, native_or_filters=None, order_by="transaction_date desc", *, oa_worklist=False, include_linked=False) -> tuple[list, list, dict, list, set, bool, dict]:
 	if frappe is None:
 		raise RuntimeError("统一采购查询需要 Frappe 站点。")
 	native_filters = json.loads(native_filters or "[]") if isinstance(native_filters, str) else native_filters
@@ -907,15 +1109,50 @@ def _read_records(native_filters=None, native_or_filters=None, order_by="transac
 		linked={o.get("custom_oa_purchase_expense") for o in records[PURCHASE_ORDER]}
 		records[OA_REQUEST]=[r for r in records[OA_REQUEST] if r.get("purchase_order") in names or r["name"] in linked]
 	requests = records[OA_REQUEST]
+	if include_linked:
+		orders = records[PURCHASE_ORDER]
+		visible = {row["name"] for row in orders}
+		links = {row.get("custom_oa_purchase_expense") for row in orders}
+		requests = records[OA_REQUEST] = [r for r in requests if r.get("purchase_order") in visible or r["name"] in links]
+	if requests and oa_worklist:
+		# A native shared record is not enough: the source drawer requires a
+		# confirmed company or a System Manager for unassigned managed sources.
+		from .operating_expenses import _companies
+		permitted = permissions[OA_REQUEST]
+		can_review_unassigned = frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+		companies = set(_companies(frappe.session.user)) if frappe.session.user != "Administrator" else None
+		orders = records[PURCHASE_ORDER]
+		visible_orders = {order["name"] for order in orders}
+		forward = {order.get("custom_oa_purchase_expense") for order in orders}
+		# A PO outside this user's scope may have the only link. Suppress a second intake
+		# row without reading or returning that order's identity or commercial data.
+		unbound = [row["name"] for row in requests if not row.get("purchase_order") and row["name"] not in forward]
+		visible_forward = forward.copy()
+		if unbound and frappe.get_meta(PURCHASE_ORDER).has_field("custom_oa_purchase_expense"):
+			forward.update(frappe.get_all(PURCHASE_ORDER, filters={"custom_oa_purchase_expense": ["in", unbound]},
+				pluck="custom_oa_purchase_expense", limit_page_length=0))
+		requests = records[OA_REQUEST] = [row for row in requests if (
+			include_linked and (row.get("purchase_order") in visible_orders or row["name"] in visible_forward)) or (
+			{"purchase_order", "target_company"} <= permitted and not row.get("purchase_order") and row["name"] not in forward
+			and (((companies is None or row.get("target_company") in companies) and bool(row.get("target_company")))
+				if row.get("custom_purchase_company_confirmed") in (True, 1, "1") else can_review_unassigned))]
 	if requests:
 		permitted = permissions[OA_REQUEST]
-		meta = frappe.get_meta(OA_REQUEST)
-		private_fields = ["name", *[field for field in ("custom_purchase_source_json", "custom_cashier_payment_evidence", "custom_purchase_payment_reconciliation", "custom_purchase_adaptation_json") if meta.has_field(field)]]
 		# Authorized OA names, not a denied source-ID field, define this private
 		# read scope. This also preserves unmanaged legacy rows and older schemas.
-		private = {row["name"]: row for row in frappe.db.get_values(OA_REQUEST,
-			{"name": ["in", [row["name"] for row in requests]]}, private_fields, as_dict=True)} if len(private_fields) > 1 else {}
+		private = _private_oa_fields([row["name"] for row in requests], ("custom_purchase_source_json",
+			"custom_cashier_payment_evidence", "custom_purchase_payment_reconciliation", "custom_purchase_adaptation_json"))
 		readable = cashier_evidence_readable()
+		item_fields = ("item_code", "item_name", "qty", "uom")
+		po_fields = permissions.get(PURCHASE_ORDER, set())
+		show_items = show_working_items = False
+		if oa_worklist:
+			from .purchase_payment_service import can_read_fields
+			show_items = can_read_fields(OA_REQUEST, {"items", "items_json"}) and set(item_fields) <= _permitted_fields(
+				"OA Purchase Request Item", parenttype=OA_REQUEST)
+			show_working_items = show_items and can_read_fields(PURCHASE_ORDER, {"items"}) and can_read_fields(
+				PURCHASE_ORDER_ITEM, {"item_code", "qty", "uom"}, parenttype=PURCHASE_ORDER)
+		working_record_acl = {}
 		sources = {}
 		for row in requests:
 			data = private.get(row["name"], {})
@@ -937,6 +1174,56 @@ def _read_records(native_filters=None, native_or_filters=None, order_by="transac
 					projected[key] = source.get(key)
 					if key in ("beneficiary_company", "project"):
 						projected[key + "_status"] = source.get(key + "_status")
+			if source and "process_instance_id" in permitted:
+				projected["oa_identity"] = source.get("oa_identity")
+			if source and "approval_status" in permitted:
+				projected.update(status=source.get("status"), result=source.get("result"), deleted_at=source.get("deleted_at"))
+				if "apply_date" in permitted:
+					row["_intake_stage"] = intake_stage(source)
+			if source and {"target_company", "custom_purchase_beneficiary_company"} <= permitted:
+				projected[PURCHASING_SUBJECT_FIELD] = source.get(PURCHASING_SUBJECT_FIELD)
+				projected["purchasing_company_status"] = source.get("purchasing_company_status")
+			if source and show_items and "supplier" in po_fields and "items_json" in permitted:
+				vendor = source.get("approval_supplier") or {}
+				if vendor.get("status") == "unique":
+					row["_approval_supplier_name"] = vendor.get("value")
+			if source and show_items and not row.get("purchase_order"):
+				items = [item for item in source.get("items") or [] if item.get("item_code") or item.get("item_name")]
+				row["_source_item_preview"] = [
+					" ".join(_text(item.get(key)) for key in item_fields if item.get(key) not in (None, "")) for item in items[:3]
+				]
+				if len(items) > 3:
+					row["_source_item_preview"].append("…")
+				row["_source_item_search"] = [_text(item.get(key)) for item in items for key in item_fields[:2]]
+				if not items and source.get("description") and "description" in permitted:
+					row["_source_item_preview"] = [_text(source["description"])[:240]]
+					row["_source_item_search"].append(_text(source["description"]))
+				if not source.get("approval_supplier") and source.get("supplier_status") == "unique" and "supplier" in po_fields and "items_json" in permitted:
+					row["_working_supplier"] = source.get("supplier")
+				if row.get("_approval_supplier_name"):
+					row["_working_supplier"] = row["_approval_supplier_name"]
+			if oa_worklist and not row.get("purchase_order") and isinstance(adoption, dict):
+				from .purchase_source_service import working_visible
+				state = adoption.get("working") or {}
+				row["_can_access_working"] = working_visible(state, working_record_acl)
+				working = (state.get("data") or {}) if row["_can_access_working"] else {}
+				header = working.get("header") or {}
+				if "supplier" in header and "supplier" in po_fields:
+					row["_working_supplier"] = header.get("supplier")
+				if "schedule_date" in po_fields:
+					row["_working_date"] = header.get("schedule_date")
+				if show_working_items and ("items" in working or working.get("item_edits")):
+					fields = ["item_code", "qty", "uom"]
+					if can_read_fields(PURCHASE_ORDER_ITEM, {"description"}, parenttype=PURCHASE_ORDER):
+						fields.insert(1, "description")
+					manual = [" ".join(_text(item[key]) for key in fields if item.get(key)) for item in
+						working.get("items", (working.get("item_edits") or {}).values()) if item.get("item_code") or item.get("description")]
+					if "items" in working:
+						row["_source_item_preview"] = manual[:3] + (["…"] if len(manual) > 3 else [])
+					elif manual:
+						current = list(dict.fromkeys([*manual, *(row.get("_source_item_preview") or [])]))
+						row["_source_item_preview"] = current[:3] + (["…"] if len(current) > 3 else [])
+					row.setdefault("_source_item_search", []).extend(manual)
 			row["_source"] = projected
 			row["_proof"] = {key: proof.get(key) for key in ("paid_amount", "currency", "payment_evidence_status")} if readable else {}
 			if source and readable:
@@ -954,14 +1241,70 @@ def _read_records(native_filters=None, native_or_filters=None, order_by="transac
 		frappe.throw(_i18n("没有权限查看采购订单或 OA 采购申请。"), frappe.PermissionError)
 	codes = {_text(row.get("currency")).upper() for row in records[OA_REQUEST] if _text(row.get("currency"))}
 	currency_codes = {code for code in codes if code not in RECOGNIZED_CURRENCIES and frappe.db.exists("Currency", code)}
+	from .procurement_group_dispatch import attach_order_subjects
+	attach_order_subjects(records[PURCHASE_ORDER])
 	return records[PURCHASE_ORDER], records[OA_REQUEST], capabilities, warnings, currency_codes, oa_reverse_link_readable, native_fields
+
+
+def contains_pattern(value):
+	return "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def _draft_context(orders, parsed):
+	if parsed["scope"] != "desk" or not (parsed["ledger"] or parsed["order_review"]):
+		return
+	drafts = {o["name"]: o for o in orders if o.get("docstatus") == 0}
+	if not drafts:
+		return
+	from .purchase_payment_service import can_read_fields
+	manual = [name for name, o in drafts.items() if not o.get("custom_oa_purchase_expense")]
+	if manual and can_read_fields(PURCHASE_ORDER, {"terms"}):
+		for name, terms in frappe.get_list(PURCHASE_ORDER, fields=["name", "terms"],
+			filters={"name": ["in", manual]}, as_list=True, limit_page_length=0):
+			# Terms are a search hint, never a binding or a source of money.
+			numbers = set(re.findall(r"(?<![0-9A-Za-z_-])20\d{19}(?![0-9A-Za-z_-])", terms or ""))
+			if len(numbers) == 1:
+				drafts[name]["_memo_number"] = numbers.pop()
+	if not (frappe.has_permission("Purchase Receipt", "read") and
+		can_read_fields("Purchase Receipt", {"items", "docstatus"}) and
+		can_read_fields("Purchase Receipt Item", {"purchase_order"}, "Purchase Receipt")):
+		return
+	visible = frappe.get_list("Purchase Receipt", filters={"docstatus": 0}, pluck="name", limit_page_length=0)
+	if visible:
+		for order, receipt in frappe.get_list("Purchase Receipt Item", parent_doctype="Purchase Receipt",
+			fields=["purchase_order", "parent"], filters={"parent": ["in", visible], "purchase_order": ["in", list(drafts)]},
+			as_list=True, distinct=True, limit_page_length=0):
+			drafts[order].setdefault("_receipt_drafts", []).append(receipt)
+
+
+def _match_order_items(orders, keyword):
+	from .purchase_payment_service import can_read_fields
+	if not orders or not keyword or not can_read_fields(PURCHASE_ORDER, {"items"}):
+		return
+	fields = {"item_code", "item_name"} & _permitted_fields(PURCHASE_ORDER_ITEM, parenttype=PURCHASE_ORDER)
+	if not fields:
+		return
+	matched = set(frappe.get_list(PURCHASE_ORDER,
+		filters={"name": ["in", [order["name"] for order in orders]]},
+		or_filters=[[PURCHASE_ORDER_ITEM, field, "like", contains_pattern(keyword)] for field in sorted(fields)],
+		pluck="name", distinct=True, limit_page_length=0))
+	if re.fullmatch(r"[a-z]{2,5}\d{2,6}", keyword, re.I):
+		from .maquila_catalog import matching_history_orders
+
+		matched.update(matching_history_orders({order["name"] for order in orders} - matched, keyword))
+	for order in orders:
+		order["_item_search_match"] = order["name"] in matched
 
 
 @_whitelist
 @_read_request
 def get_unified_purchase_list(filters=None, start=0, page_length=DEFAULT_PAGE_LENGTH,
 	order_by="transaction_date desc", native_filters=None, native_or_filters=None) -> dict:
-	orders, requests, capabilities, warnings, currencies, reverse_readable, native_fields = _read_records(native_filters, native_or_filters, order_by)
+	parsed = _filters(filters)
+	options = {"oa_worklist": True, "include_linked": parsed["scope"] == "desk"} if parsed["scope"] in WORKLIST_SCOPES else {}
+	orders, requests, capabilities, warnings, currencies, reverse_readable, native_fields = _read_records(native_filters, native_or_filters, order_by, **options)
+	_draft_context(orders, parsed)
+	_match_order_items(orders, parsed["search"])
 	payload = build_unified_purchase_payload(orders, requests, filters=filters, start=start, page_length=page_length,
 		order_by=order_by, currency_codes=currencies, capabilities=capabilities, warnings=warnings,
 		oa_reverse_link_readable=reverse_readable, native_fields=native_fields, progress_loader=_load_order_progress,
@@ -969,14 +1312,37 @@ def get_unified_purchase_list(filters=None, start=0, page_length=DEFAULT_PAGE_LE
 	POINTER = "custom_purchase_reversal_operation"
 	names = [row["name"] for row in payload["rows"] if row["row_type"] == "purchase_order"]
 	pending = {name for name, in frappe.db.get_values(PURCHASE_ORDER, {"name": ["in", names], POINTER: ["is", "set"]}, "name")} if names else set()
-	from .purchase_payment_service import receipt_eligibility
+	from .purchase_payment_service import _order_categories, receipt_eligibility
+	categories = _order_categories(names)
 	can_receive = bool(frappe.has_permission("Purchase Receipt", "create"))
 	for row in payload["rows"]:
 		if row["row_type"] == "purchase_order":
-			row["receipt_eligibility"] = receipt_eligibility(row, can_create=can_receive, reversal_pending=row["name"] in pending)
+			row["receipt_eligibility"] = receipt_eligibility(row, can_create=can_receive,
+				reversal_pending=row["name"] in pending, service=categories.get(row["name"]) == "Service",
+				subcontract=categories.get(row["name"]) == "Subcontract", project_order=categories.get(row["name"]) == "Projects")
 			if row["name"] in pending or row.get("docstatus") == 2:
 				from .purchase_reversal_progress import projection
 			row["reversal"] = projection(frappe.get_doc(PURCHASE_ORDER, row["name"], for_update=True)) if row["name"] in pending or row.get("docstatus") == 2 else None
+	refs = [reference for row in payload["rows"] for reference in row["oa_references"] if reference.get("approval_url")]
+	visible = _readable_oa_documents(reference["name"] for reference in refs)
+	for reference in refs:
+		if reference["name"] not in visible:
+			reference["approval_url"] = None
+	if any(row.get("intake_stage") for row in payload["rows"]):
+		from .purchase_source_service import list_item_access
+		show_items = any(list_item_access())
+		for row in payload["rows"]:
+			if row.get("intake_stage"):
+				row["can_view_source_items"] = show_items
+	if parsed["scope"] in {"desk", "oa_pending"} and frappe.has_permission(OA_REQUEST, "write"):
+		from .purchase_source_service import _working_permission
+		can_stage = _working_permission()
+		working_allowed = {r["name"] for r in requests if r.get("_can_access_working", True)}
+		writable = _readable_oa_documents(
+			(row["name"] for row in payload["rows"] if row.get("intake_stage") and row["company_visibility"] != "hidden"), write=True)
+		for row in payload["rows"]:
+			if row.get("intake_stage"):
+				row["can_edit_source"] = row["name"] in writable and row["name"] in working_allowed and (row["intake_stage"] == "pending" or can_stage)
 	return payload
 
 
@@ -984,11 +1350,15 @@ def get_unified_purchase_list(filters=None, start=0, page_length=DEFAULT_PAGE_LE
 @_read_request
 def export_unified_purchase_list(filters=None, columns=None, order_by="transaction_date desc", native_filters=None, native_or_filters=None) -> None:
 	fields = _columns(columns)
-	orders, requests, capabilities, _, currencies, reverse_readable, native_fields = _read_records(native_filters, native_or_filters, order_by)
+	parsed = _filters(filters)
+	options = {"oa_worklist": True, "include_linked": parsed["scope"] == "desk"} if parsed["scope"] in WORKLIST_SCOPES else {}
+	orders, requests, capabilities, _, currencies, reverse_readable, native_fields = _read_records(native_filters, native_or_filters, order_by, **options)
+	_draft_context(orders, parsed)
+	_match_order_items(orders, parsed["search"])
 	rows, _ = _pipeline(orders, requests, filters=filters, order_by=order_by,
 		currency_codes=currencies, oa_reverse_link_readable=reverse_readable, native_fields=native_fields,
 		progress_loader=_load_order_progress, full_progress=True, company_loader=_load_company_scope, order_fields_loader=_load_order_fields_scope)
-	if ITEM_EXPORT_FIELDS.intersection(fields):
+	if (ITEM_EXPORT_FIELDS | {"order_items"}).intersection(fields):
 		_attach_progress(rows, _load_order_progress, include_items=True)
 	records = {PURCHASE_ORDER: {row["name"]: row for row in orders}, OA_REQUEST: {row["name"]: row for row in requests}}
 	used = defaultdict(set)

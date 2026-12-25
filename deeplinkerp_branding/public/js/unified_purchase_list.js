@@ -8,26 +8,43 @@
  const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 
 	const SERVICE = "deeplinkerp_branding.services.unified_purchase_service.";
+	const local = (zh, es) => /^es/i.test(globalThis.frappe?.boot?.lang || globalThis.frappe?.lang || "") ? es : zh;
+	const reviews = {
+		approval: ["待核审批", "Verificar aprobación"], supplier: ["待核供应商", "Verificar proveedor"],
+		company: ["待核公司", "Verificar empresa"], amount: ["待核金额", "Revisar importe"],
+		recorded: ["出纳金额相符", "Importe coincidente"], partial: ["出纳记录不足额", "Registro parcial"],
+		excess: ["出纳记录超额", "Registro superior"], receipt: ["已有入库草稿", "Recepción en borrador"],
+		fulfilment: ["待核履约", "Verificar entrega"],
+	};
 	const groups = [
 		["name", "订单/审批", 166], ["supplier_name", "供应商/采购付款公司", 190],
 		["project_context", "项目/最终归属", 200], ["external_payment", "供应商付款", 190],
 		["internal_settlement", "集团内部结算", 200], ["receipt_logistics", "收货物流", 200], ["receipt_action", "操作", 155],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
-	const virtualFields = ["row_type", "source", "oa_number", "approval_status", "oa_amount", "requested_amount", "cashier_paid_amount", ...groups.slice(2).map(c => c.fieldname), "order_settled", "order_unpaid", "payment_progress", "receipt_progress"];
+	const virtualFields = ["purchase_type_label", "order_buyer", "row_type", "source", "oa_number", "oa_warning", "order_items", "approval_status", "oa_amount", "requested_amount", "cashier_paid_amount", ...groups.slice(2).map(c => c.fieldname), "order_settled", "order_unpaid", "payment_progress", "receipt_progress"];
 	const groupFields = new Set(groups.slice(2).map(c => c.fieldname));
 	const additions = [
+		["purchase_type_label", "采购类型", 125], ["order_buyer", "采购经办人", 176],
 		["row_type", "单据类型", 104], ["source", "来源", 108], ["oa_number", "OA 来源单", 180],
 		["approval_status", "审批状态", 120], ["oa_amount", "来源明细金额", 180],
 		["requested_amount", "来源申请金额", 180], ["cashier_paid_amount", "出纳实付（证据）", 180],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
 	const itemColumns = [["warehouse", "仓库", 112], ["item_code", "物料编码", 100], ["item_name", "物料名称", 150], ["qty", "数量", 72], ["uom", "单位", 54], ["rate", "单价", 100], ["amount", "金额", 112], ["received_qty", "已入库数量", 86]].map(([fieldname, label, width]) => ({ fieldname, label, width }));
 	function filters(controller) {
-		const quick = controller.quick || {}, result = { scope: controller.providerScope };
-		for (const key of ["search", "from_date", "to_date", "company", "beneficiary_company", "progress_phase", "source", "approval_status", "status", "advance_payment_status"]) {
+		const quick = controller.quick || {}, result = { scope: controller.providerScope === "orders" ? "desk" : controller.providerScope };
+		for (const key of ["search", "from_date", "to_date", "company", "purchase_type", "beneficiary_company", "progress_phase", "source", "approval_status", "status", "advance_payment_status"]) {
 			if (quick[key] !== undefined && quick[key] !== null && quick[key] !== "") result[key] = quick[key];
 		}
 		if (quick.pending_company) result.company = "__unconfirmed__";
 		if (quick.review_only) result.review_only = true;
+		if (result.scope === "desk" && controller.orderScope) {
+			const { view, include, exclude } = controller.orderScope;
+			result.order_view = view;
+			if (controller.orderScope.ledger) result.ledger = controller.orderScope.ledger;
+			if (controller.orderScope.review) result.order_review = controller.orderScope.review;
+			if (include.length) result.purchase_types = include;
+			if (exclude.length) result.excluded_purchase_types = exclude;
+		}
 		return result;
 	}
 	function nativeSort(orderBy) {
@@ -142,19 +159,20 @@
 		}
 	}
 	function renderValue(field, doc, formatters = {}, escape = String) {
+		if (field === "purchase_type_label" || field === "order_buyer") return escape(doc[field] || "—");
 		if(field==='payment_progress') {
 			const value=doc.order_progress?.external || {}, labels={restricted:'付款进度不可见',not_applicable:'外部付款不适用'};
 			if(labels[value.state])return escape(labels[value.state]);
 			if(value.state!=='exact' || value.settled==null || value.order_unpaid==null)return escape('付款口径待核对');
 			return escape(Number(value.order_unpaid)<=0?'已付清':Number(value.settled)>0?'部分付款':'未付款');
 		}
-		if(field==='receipt_progress')return escape(doc.per_received==null?'收货进度不可见':Number(doc.per_received)>=100?'已收齐':Number(doc.per_received)>0?'部分收货':'未收货');
+		if(field==='receipt_progress')return escape(translateText(doc.docstatus!==1?'—':doc.per_received==null?'收货进度不可见':Number(doc.per_received)>=100?'已收齐':Number(doc.per_received)>0?'部分收货':'待收货'));
 		const grouped = renderGroup(field, doc, escape);
 		if (grouped !== undefined) return grouped;
 		if (["order_settled", "order_unpaid"].includes(field)) return escape(monetary(doc.order_progress?.[field === "order_settled" ? "settled" : "order_unpaid"], doc.order_progress?.currency || doc.currency));
-		if (field === "name" && doc.row_type === "oa_request") return escape(translateText("待完善 · {0}", [doc.oa_number || doc.name]));
+		if (field === "name" && doc.row_type === "oa_request") return escape(doc.oa_number || doc.name);
 		if (field === "receipt_action" && doc.row_type === "oa_request") return `<button type="button" class="btn btn-xs btn-default" data-purchase-source="${escape(doc.oa_name || doc.name)}">${translateText("完善/关联")}</button>`;
-		if (field === "row_type") return escape(doc.row_type === "oa_request" ? "待完善来源" : "采购订单");
+		if (field === "row_type") return escape(translateText(doc.row_type === "oa_request" ? "采购草稿" : "采购订单"));
 		if (field === "source") return escape(["OA", "oa"].includes(doc.source) ? "钉钉" : ["non_oa", "未关联 OA"].includes(doc.source) ? "其他来源" : doc.source || "来源待确认");
 		if (field === "company" && !doc.company) return doc.company_visibility === "hidden" ? "公司不可见" : "公司待确认";
 		if (field === "oa_number") {
@@ -174,6 +192,7 @@
 			const currency = field === "cashier_paid_amount" ? doc.cashier_currency : doc.oa_currency;
 			return `<span title="${escape(translateText(title))}">${escape(number)} ${escape(currency || "币种待确认")}${field !== "cashier_paid_amount" && doc.oa_warning ? " ⚠" : ""}</span>`;
 		}
+		if (field === "approval_status" && doc.group_approval_state) return escape(translateText(({Queued:"Pending dispatch to DingTalk",Sending:"Sending to DingTalk",Pending:"In DingTalk approval",Configuration:"DingTalk configuration required",Approved:"Financial approval granted",Returned:"Returned by DingTalk",Cancelled:"Cancelled"})[doc.group_approval_state] || "Verifying DingTalk instance"));
 		if (field === "approval_status") return escape(doc.approval_status || [...new Set((doc.oa_references || []).map((ref) => ref.approval_status).filter(Boolean))].join("；") || "—");
 	}
 	function renderLink(controller, doc, value, escape = String) {
@@ -192,7 +211,9 @@
 	async function exportCurrent(controller) {
 		const { root } = controller;
 		if (controller.providerScope === "orders" && root.frappe.model?.can_export?.("Purchase Order") === false) throw new Error(translateText("当前用户没有导出权限。"));
-		const args = { ...getArgs(controller), columns: JSON.stringify(exportColumns(controller.preferences.columns)) };
+		const visible = controller.preferences.columns;
+		const columns = visible.includes("name") ? visible : ["name", ...visible];
+		const args = { ...getArgs(controller), columns: JSON.stringify(exportColumns(columns)) };
 		delete args.start; delete args.page_length;
 		if (!root.DeepLinkERPPurchaseOrderExport?.downloadWorkbook) await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_order_export.js");
 		const exporter = root.DeepLinkERPPurchaseOrderExport;
@@ -200,7 +221,114 @@
 		const bytes = await exporter.fetchNativeWorkbook(root, args, `${SERVICE}export_unified_purchase_list`);
 		exporter.downloadWorkbook(root, bytes, "统一采购列表");
 	}
+	const orderTypes = {
+		Production: "生产性采购", Trade: "贸易商品", Daily: "非生产性采购", Projects: "设备与工程",
+		Subcontract: "委外加工", Service: "服务采购", Mixed: "混合采购", Other: "其他采购",
+	};
+
+	function orderScope(root) {
+		const { session, user_roles } = root.frappe;
+		const view = session.user === "Administrator" || user_roles?.includes("System Manager") ? "all" : "mine";
+		const key = "dlp:purchase-order:types:v1:" + session.user;
+		const valid = values => Object.keys(orderTypes).filter(k => Array.isArray(values) && values.includes(k));
+		let saved;
+		try { saved = JSON.parse(root.localStorage.getItem(key)); } catch { /* private browsing */ }
+		const exclude = valid(saved?.exclude);
+		return { key, view, exclude, include: valid(saved?.include).filter(k => !exclude.includes(k)) };
+	}
+
+	function mountOrderScope(controller) {
+		const { root, $filters, $toolbar } = controller;
+		if (!$filters?.[0]?.querySelector || !$toolbar?.[0] || !root.frappe.session?.user) return;
+		const state = controller.orderScope = orderScope(root);
+		const $ = root.$;
+		state.ledger = "all";
+		const views = $("<nav class='dlp-order-ledger'>").attr("aria-label", local("订单范围", "Vista de pedidos")).insertBefore($filters);
+		const review = $("<select class='form-control input-xs dlp-order-review'>").attr("aria-label", local("核对状态", "Estado de revisión"));
+		$("<option>").val("").text(local("全部核对状态", "Todas las revisiones")).appendTo(review);
+		for (const [key, label] of Object.entries(reviews)) $("<option>").val(key).text(local(...label)).appendTo(review);
+		review.on("change", () => { state.review = review.val(); refresh(); });
+		// Keep a cached older form script from showing the old single-choice control twice.
+		$filters.find('[data-fieldname="purchase_type"]').hide();
+		const types = $("<button type='button' class='btn btn-default btn-sm dlp-order-types' aria-haspopup='dialog'>");
+		const anchor = $filters.children('[data-fieldname="company"], [data-fieldname="search"]').last();
+		if (anchor.length) types.insertAfter(anchor);
+		else types.prependTo($filters);
+		review.insertAfter(types);
+		function paint() {
+			views.find("button").each((_, el) => el.setAttribute("aria-pressed", String(el.dataset.view === state.ledger)));
+			const count = state.include.length + state.exclude.length;
+			const caption = [state.include, state.exclude].map((keys, i) => keys.length
+				? translateText(i ? "排除" : "只看") + ": " + keys.map(k => translateText(orderTypes[k])).join(" / ") : ""
+			).filter(Boolean).join(" · ");
+			types.text(translateText("采购类型") + (count ? " (" + count + ")" : "") + " ▾")
+				.attr("title", caption || translateText("全部采购类型")).toggleClass("active", !!count);
+		}
+		function refresh() {
+			paint();
+			controller.setPage(0);
+			controller.refresh();
+		}
+		function save(include, exclude) {
+			Object.assign(state, { include, exclude });
+			try { root.localStorage.setItem(state.key, JSON.stringify({ include, exclude })); } catch { /* session only */ }
+			paint();
+		}
+		for (const [view, label] of [["all", local("全部订单", "Todos los pedidos")], ["work", local("日常跟进", "Seguimiento diario")], ["history", local("历史待核", "Histórico por revisar")]]) {
+			$("<button type='button'>").attr("data-view", view).text(label)
+				.appendTo(views).on("click", () => {
+					if (view === state.ledger) return;
+					state.ledger = view;
+					state.review = "";
+					review.val("");
+					refresh();
+				});
+		}
+		const mine = $("<label>").text(local("我负责的", "A mi cargo")).appendTo(views);
+		$("<input type='checkbox'>").prop("checked", state.view === "mine").prependTo(mine)
+			.on("change", event => { state.view = event.target.checked ? "mine" : "all"; refresh(); });
+		const reset = controller.resetAdvancedFilters;
+		controller.resetAdvancedFilters = () => {
+			reset?.call(controller);
+			state.review = "";
+			review.val("");
+			save([], []);
+		};
+		types.on("click", () => {
+			const dialog = new root.frappe.ui.Dialog({
+				title: translateText("采购类型"),
+				fields: [{ fieldtype: "HTML", fieldname: "types" }],
+				primary_action_label: translateText("应用筛选"),
+				primary_action() {
+					const values = mode => grid.find('input[value="' + mode + '"]:checked').map((_, el) => el.dataset.kind).get();
+					save(values("include"), values("exclude"));
+					dialog.hide();
+					refresh();
+				},
+				secondary_action_label: translateText("清空"),
+				secondary_action() { grid.find('input[value="any"]').prop("checked", true); },
+			});
+			const grid = $("<div class='dlp-order-type-grid'>").appendTo(dialog.fields_dict.types.$wrapper);
+			const choices = { any: "不限", include: "只看", exclude: "排除" };
+			for (const title of ["采购类型", ...Object.values(choices)]) $("<strong>").text(translateText(title)).appendTo(grid);
+			for (const [kind, text] of Object.entries(orderTypes)) {
+				const title = translateText(text);
+				$("<span>").text(title).appendTo(grid);
+				const selected = state.include.includes(kind) ? "include" : state.exclude.includes(kind) ? "exclude" : "any";
+				for (const [mode, label] of Object.entries(choices)) {
+					const target = $("<label>").appendTo(grid);
+					$("<input type='radio'>").attr({ name: "dlp-kind-" + kind, value: mode, "data-kind": kind,
+						"aria-label": title + " · " + translateText(label) }).prop("checked", mode === selected).appendTo(target);
+				}
+			}
+			$("<p class='text-muted small'>").text(translateText("可多选；排除任一类型会隐藏含该类型的整张订单。")).insertAfter(grid);
+			dialog.show();
+		});
+		paint();
+	}
+
 	function mountControls(controller) {
+		mountOrderScope(controller);
 		const { root, list } = controller, $ = root.$;
 		const sorter = list.sort_selector;
 		if (sorter) {
@@ -215,7 +343,7 @@
 		if (root.frappe.session?.user === "Administrator" || root.frappe.user_roles?.includes("System Manager")) $(`<button type='button' class='btn btn-default btn-sm dlp-source-sync'>${translateText("同步钉钉")}</button>`).appendTo(controller.$providerControls).on("click.dlpUnified", async event => {
 			const button = $(event.currentTarget).prop("disabled", true);
 			try {
-				if (!root.deeplinkerp?.purchaseSource?.sync) await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_source.js?v=0.0.4");
+				if (!root.deeplinkerp?.purchaseSource?.sync) await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_source.js?v=0.0.7");
 				await root.deeplinkerp.purchaseSource.sync(); await controller.refresh();
 			} catch (error) { root.frappe.msgprint({ message: error.message || translateText("采购来源同步失败，请核对系统提示。"), indicator: "red" }); }
 			finally { button.prop("disabled", false); }
@@ -223,7 +351,7 @@
 		if (root.frappe.session?.user === "Administrator" || root.frappe.user_roles?.includes("System Manager")) $(`<button type='button' class='btn btn-default btn-sm dlp-source-settings'>${translateText("采购出纳接口设置")}</button>`).appendTo(controller.$providerControls).on("click.dlpUnified", async event => {
 			const button = $(event.currentTarget).prop("disabled", true);
 			try {
-				if (!root.deeplinkerp?.purchaseSource?.settings) await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_source.js?v=0.0.4");
+				if (!root.deeplinkerp?.purchaseSource?.settings) await root.frappe.require("/assets/deeplinkerp_branding/js/purchase_source.js?v=0.0.6");
 				await root.deeplinkerp.purchaseSource.settings();
 			} catch (error) { root.frappe.msgprint({ message: error.message || translateText("采购来源同步失败，请核对系统提示。"), indicator: "red" }); }
 			finally { button.prop("disabled", false); }
@@ -301,9 +429,24 @@
 		const seen = new Set(columns.map(c => c.fieldname));
 		// Material columns stay in expansion/export, never a no-op main-table choice.
 		for (const col of [...groups, ...additions, ...(approved?[]:itemColumns)]) if (!seen.has(col.fieldname)) { columns.push(col); seen.add(col.fieldname); }
-		const defaultColumns = approved ? ["name", "supplier_name", "transaction_date", "status", "company", "grand_total", "payment_progress", "receipt_progress", "receipt_action"] : nativeColumns.map(col=>col.fieldname);
-		const migratePreferences = value => approved && value?.version!==4 ? {...value,columns:defaultColumns}:value;
-		return { columns, defaultColumns, migratePreferences, preferenceVersion: 4, inheritPreferences: true, alwaysActive: true, freezeUntil: "supplier_name", virtualFields: [...virtualFields, ...itemColumns.map(c => c.fieldname)], useNativeIndicator: doc => doc.row_type === "purchase_order", getArgs, request, formLink, renderLink, renderValue, summary, exportCurrent, mountControls, onActivate, onPayload, sortFields: ["transaction_date", "name", "supplier_name", "company", "status", "grand_total", "oa_amount", "approval_status"] };
+		const previousDefault = ["name", "supplier_name", "transaction_date", "status", "company", "grand_total", "payment_progress", "receipt_progress", "receipt_action"];
+		const orderColumns = ["supplier_name", "order_items", "transaction_date", "status", "company", "grand_total", "receipt_progress", "per_billed"];
+		const previousOrders = [...orderColumns, "receipt_action", "oa_number"];
+		const v8 = [...orderColumns.slice(0, 2), "purchase_type_label", "order_buyer", ...previousOrders.slice(2)];
+		const defaultColumns = approved ? ["order_items", "company", "transaction_date", "grand_total", "status", "receipt_action"] : nativeColumns.map(col=>col.fieldname);
+		const preferenceVersion = 9;
+		const migratePreferences = value => {
+			if (!approved || value?.version >= preferenceVersion) return value;
+			const fields = value?.columns;
+			if (!fields?.length || (value.version ?? 0) < 4 || (value.version === 4 && fields.join() === previousDefault.join())) {
+				return { ...value, columns: defaultColumns };
+			}
+			if (fields.join() === v8.join() || fields.join() === previousOrders.join() || (value.version < 7 && fields.join() === ["oa_number", ...orderColumns, "receipt_action"].join())) return { ...value, columns: defaultColumns };
+			if (value.version >= 6) return value;
+			const remaining = fields.filter(field => field !== "name");
+			return { ...value, columns: remaining.length ? remaining : defaultColumns };
+		};
+		return { columns, defaultColumns, orderScopes: true, migratePreferences, preferenceVersion, inheritPreferences: true, alwaysActive: true, freezeUntil: "supplier_name", virtualFields: [...virtualFields, ...itemColumns.map(c => c.fieldname)], useNativeIndicator: doc => doc.row_type === "purchase_order", getArgs, request, formLink, renderLink, renderValue, summary, exportCurrent, mountControls, onActivate, onPayload, sortFields: ["transaction_date", "name", "supplier_name", "company", "status", "grand_total", "oa_amount", "approval_status"] };
 	}
-	return { configure, getArgs, request, formLink, renderValue, summary, exportColumns, exportCurrent, shouldHideOANavigation, installNavigation };
+	return { configure, local, reviews, orderScope, getArgs, request, formLink, renderValue, summary, exportColumns, exportCurrent, shouldHideOANavigation, installNavigation };
 });

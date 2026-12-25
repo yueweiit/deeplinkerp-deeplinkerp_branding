@@ -40,6 +40,20 @@ DESKTOP_ICON_MODULE_BY_NAME = {
 	"Accounting": "Accounts",
 }
 PURCHASE_PAGE_CODE_SOURCES = {
+	"logistics": (
+		"deeplinkerp_branding/page/logistics/logistics.js", "deeplinkerp_branding/page/logistics/logistics.css",
+		"public/js/transport_desk.js", "public/js/transport_adapter.js", "public/css/transport_desk.css",
+	),
+	"procurement-subcontract": tuple(
+		f"deeplinkerp_branding/page/procurement_subcontract/{source}"
+		for source in ("procurement_subcontract.js", "tracking.js", "maquila.js", "history.js",
+			"application.js", "procurement_subcontract.css")
+	),
+	**dict.fromkeys(("procurement-sourcing", "procurement-nonproduction"), tuple(
+		f"deeplinkerp_branding/page/procurement_sourcing/{source}"
+		for source in ("procurement_sourcing.js", "sourcing_group.js", "sourcing_agency.js",
+			"sourcing_ledger.js", "procurement_sourcing.css")
+	)),
 	"purchase-payables": ("deeplinkerp_branding/page/purchase_payables/purchase_payables.js",),
 	"purchase-payment-records": (
 		"deeplinkerp_branding/page/purchase_payment_records/purchase_payment_records.js",
@@ -48,7 +62,7 @@ PURCHASE_PAGE_CODE_SOURCES = {
 }
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(PURCHASE_PAGE_CODE_SOURCES))
 def _purchase_page_code_version(name):
 	"""Read fixed release sources once per worker; no database/cache writes."""
 	base = Path(__file__).resolve().parents[1]
@@ -375,8 +389,15 @@ def is_workspace_sidebar_icon_visible(icon, workspace_sidebar_item, blocked_modu
 def apply_boot_branding(bootinfo):
 	"""Brand app labels in bootinfo before the desk sidebar is rendered."""
 	_apply_purchase_page_code_versions(bootinfo)
-	app_data = bootinfo.get("app_data", [])
-	workspace_sidebar_item = bootinfo.get("workspace_sidebar_item", {})
+	# Retire the chat UI, not the model client shared with Finance. Keep cached metadata intact.
+	app_data = [app for app in bootinfo.get("app_data", []) if app.get("app_name") != "ai_assistant"]
+	bootinfo["app_data"] = app_data
+	if "ai-chat" in (bootinfo.get("page_info") or {}):
+		bootinfo["page_info"] = dict(bootinfo["page_info"])
+		del bootinfo["page_info"]["ai-chat"]
+	workspace_sidebar_item = dict(bootinfo.get("workspace_sidebar_item", {}))
+	workspace_sidebar_item.pop("ai assistant", None)
+	bootinfo["workspace_sidebar_item"] = workspace_sidebar_item
 	module_app = bootinfo.get("module_app", {})
 	show_admin_only_icons = can_access_admin_only_icons()
 	blocked_modules = get_blocked_modules_for_current_user()
@@ -406,9 +427,20 @@ def apply_boot_branding(bootinfo):
 			sidebar["app"] = PRODUCT_MODULE_APP_KEYS[key]
 
 	filter_workspace_sidebar_items(workspace_sidebar_item, blocked_modules)
+	subcontract = workspace_sidebar_item.get("subcontracting")
+	if subcontract and "procurement-subcontract" in (bootinfo.get("page_info") or {}):
+		if frappe.session.user == "Administrator" or {"Purchase User", "Purchase Manager"}.intersection(frappe.get_roles()):
+			# Keep the user's actual sidebar and the Buying workspace untouched.
+			workspace_sidebar_item["subcontracting"] = dict(subcontract, items=[
+				dict(row, link_type="Page", link_to="procurement-subcontract", route_options='{"view":"history"}')
+				if row.get("link_type") == "DocType" and row.get("link_to") == "Purchase Order" else row
+				for row in subcontract.get("items", [])
+			])
 
 	filtered_icons = []
 	for icon in bootinfo.get("desktop_icons", []):
+		if icon.get("name") == "AI Assistant" or icon.get("app") == "ai_assistant":
+			continue
 		if icon.get("parent_icon") in {ERP_NEXT_NAME, DEEPLINKERP_ICON_NAME}:
 			icon["parent_icon"] = ""
 		elif icon.get("parent_icon") in {FRAPPE_FRAMEWORK_NAME, FRAMEWORK_ICON_NAME}:
@@ -453,7 +485,44 @@ def apply_boot_branding(bootinfo):
 		):
 			continue
 
+		if icon.get("name") in {"Logistics", "Finance Center"}:
+			key = "logistics" if icon["name"] == "Logistics" else "finance"
+			icon["logo_url"] = f"/assets/deeplinkerp_branding/images/{key}.svg?v=20261214"
 		filtered_icons.append(icon)
+
+	# Keep the original cost route available to bookmarks and cost-only roles.
+	logistics = workspace_sidebar_item.get("logistics")
+	costs = workspace_sidebar_item.get("海外成本核算")
+	if (logistics and any(i.get("name") == "Logistics" and not i.get("hidden") for i in filtered_icons)
+		and any(r.get("link_to") == "logistics" for r in logistics.get("items", []))):
+		panels = {"overseas-cost-workbench": "cost", "air-sea-cost-comparison": "compare"}
+		links = {row["link_to"]: row for row in (costs or {}).get("items", [])
+			if row.get("link_type") == "Page" and row.get("link_to") in panels}
+		# Use only pages already granted by Desk. Never mutate the source sidebar or user layouts.
+		base = [r for r in logistics.get("items", []) if r.get("link_to") not in panels
+			and r.get("link_to") != "DLP Shipment" and not r.get("logistics_panel")]
+		ledger = next(i for i, row in enumerate(base) if row.get("link_to") == "logistics")
+		base[ledger] = dict(base[ledger], label="物流跟踪")
+		base[ledger:ledger] = [
+			dict(type="Link", label=label, link_type="URL", icon=icon, logistics_panel=panel,
+				url="/desk/logistics?panel=" + panel)
+			for panel, label, icon in (
+				("requests", "物流申请", "clipboard-list"),
+				("approvals", "物流审批", "file-check"),
+			)
+		]
+		for name, panel in panels.items():
+			if name not in links:
+				continue
+			label = "综合成本核算" if panel == "cost" else "空运海运成本对比"
+			base.append(dict(links[name], label=label, link_type="URL", link_to=None, logistics_panel=panel,
+				url="/desk/logistics?panel=" + panel))
+		if frappe.session.user == "Administrator":
+			base.append(dict(type="Link", label="物流设置", link_type="URL", icon="settings",
+				logistics_panel="settings", url="/desk/logistics?panel=settings"))
+		logistics["items"] = base
+		if links and all(r.get("type") == "Section Break" or r.get("link_to") in links for r in costs["items"]):
+			filtered_icons = [i for i in filtered_icons if i.get("label") != "海外成本核算"]
 
 	visible_parent_labels = {
 		icon.get("label")
@@ -466,6 +535,14 @@ def apply_boot_branding(bootinfo):
 		if not icon.get("parent_icon") or icon.get("parent_icon") in visible_parent_labels
 	]
 	apply_interface_mode_bootinfo(bootinfo)
+	if not bootinfo.get("page_info"):
+		return
+	try:
+		from deeplinkerp_branding.operations_navigation import boot as operations_boot
+		operations_boot(bootinfo)
+	except Exception:
+		import logging
+		logging.getLogger("operations").exception("Operations navigation unavailable")
 
 
 def append_unique(values, value):

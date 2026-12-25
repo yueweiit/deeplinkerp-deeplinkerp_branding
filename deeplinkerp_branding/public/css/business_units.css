@@ -1,0 +1,94 @@
+.dlp-bu {
+	--row: 9px;
+	--pad: 16px;
+}
+.dlp-bu .bu-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit,minmax(min(235px,100%),1fr));
+	gap: 14px;
+}
+.dlp-bu .bu-tag {
+	display: inline-block;
+	font-size: 12px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	color: var(--link);
+	background: var(--cool);
+}
+.dlp-bu .bu-tag.good {color:var(--good);background:var(--mint)}
+.dlp-bu .bu-tag.warn {color:var(--warn);background:var(--warm)}
+.dlp-bu .bu-empty {text-align:center;color:var(--fade);padding:44px 10px}
+.dlp-bu .bu-detail, .dlp-bu .bu-preview {
+	background:var(--sub);
+	padding:16px;
+	white-space:normal;
+	overflow-wrap:anywhere;
+}
+.dlp-bu .bu-settle {border-top:1px solid var(--line);padding-top:12px}
+.dlp-bu .bu-settle form, .dlp-bu form>.line {align-items:flex-end}
+.dlp-bu .bu-end {text-align:right}
+.dlp-bu .bu-word {white-space:normal;min-width:120px;max-width:360px;overflow-wrap:anywhere}
+.dlp-bu .bu-files {display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.dlp-bu .bu-files .link {white-space:normal;overflow-wrap:anywhere;text-align:left}
+.dlp-bu .bu-split td:nth-child(2) {min-width:210px;white-space:normal}
+.dlp-bu .bu-split td:nth-child(4) {min-width:350px}
+.dlp-bu .bu-split input[type=number] {min-width:120px;text-align:right}
+.dlp-bu .bu-check {display:inline-flex;flex-direction:row;align-items:center;margin:5px 0}
+.dlp-bu .pair select {width:auto;max-width:260px}
+.dlp-bu .pair select[name=unit] {max-width:min(480px,100%)}
+.dlp-bu .bu-fields:has(select[name=a]) {grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr))}
+.dlp-bu .bu-split .line {max-width:185px}
+.dlp-bu .bu-split .line label {margin-top:4px}
+.dlp-bu .bu-money {
+	background:transparent;
+	color:var(--link);
+	font:inherit;
+	font-variant-numeric:tabular-nums;
+	padding:0;
+	min-height:21px;
+}
+.dlp-bu .bu-zero {color:var(--fade)}
+.dlp-bu .bu-money:is(:hover,:focus-visible,[aria-pressed=true]) {
+	color:var(--link);
+	text-decoration:underline;
+	text-underline-offset:3px;
+}
+.dlp-bu .bu-focus {background:var(--cool)}
+.dlp-bu :is(.bu-trace,.bu-view) {scroll-margin-block:96px 16px;outline:none}
+.dlp-bu .bu-trace {border-top:1px solid var(--line);padding-top:15px}
+.dlp-bu .bu-trace>.grid {max-height:320px}
+.dlp-bu .bu-trace>.grid th {position:sticky;top:0;z-index:1}
+.dlp-bu .bu-view,.dlp-bu .bu-origin {white-space:normal;overflow-wrap:anywhere}
+.dlp-bu .bu-origin .line:empty {display:none}
+.dlp-bu .bu-proof {
+	background:var(--paper);
+	color:var(--ink);
+	border:1px solid var(--line);
+	border-radius:10px;
+	width:min(960px,94vw);
+	max-height:90vh;
+	padding:16px;
+}
+.dlp-bu .bu-proof::backdrop {background:rgb(0 0 0 / 45%)}
+.dlp-bu .bu-proof h2 {overflow-wrap:anywhere;flex:1}
+.dlp-bu .bu-proof :is(img,iframe) {border:none;width:100%;height:72vh;object-fit:contain;margin-top:14px}
+.bu-stock.bu-compact {--row:4px}
+.bu-stock .bu-density {position:sticky; bottom:12px; margin-inline-start:auto}
+.dlp-operations.bu-stock :is(input[name=qty],input[name=price],input[name=count]) {text-align:right;width:108px}
+.dlp-operations.bu-stock [data-count] .line {align-items:end}
+.dlp-operations.bu-stock [data-count] .grow {flex:1 1 220px}
+.dlp-operations.bu-stock [data-count] input[name=reason] {width:100%}
+.bu-stock td:first-child .bu-word {max-width:148px}
+.bu-stock [data-entry] .tiny {max-width:600px}
+.dlp-operations.bu-stock input[name=filter] {width:min(265px,55vw)}
+.dlp-operations.bu-stock input[name=lookup] {flex:1 1 200px;width:auto}
+.bu-stock .actions {max-width:100%}
+.bu-stock .pair .line {max-width:100%}
+.bu-stock [data-hits] button {justify-content:flex-start;text-align:left;white-space:normal}
+.bu-stock [data-hits]:hidden {display:none}
+.bu-stock [data-results] {display:grid;gap:12px;min-width:0}
+.bu-stock .bu-stock-controls {display:flex;gap:3px;flex-wrap:wrap;justify-content:end;min-width:86px}
+.bu-stock td:nth-child(5) .bu-word {max-width:138px}
+.dlp-bu .grid button.bu-ref {white-space:normal;overflow-wrap:anywhere;max-width:164px;min-width:112px;height:auto;text-align:left}
+.bu-stock td:nth-child(3)>div {white-space:normal;min-width:175px;max-width:400px}
+.dlp-bu :is(.bu-proof,.bu-origin) a {color:var(--link);text-decoration:underline}

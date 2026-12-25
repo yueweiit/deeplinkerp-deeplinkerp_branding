@@ -1,4 +1,123 @@
 Deeplinkerp,Deeplinkerp
+Expected text.,Escriba un texto.
+我负责的,A mi cargo
+采购经办人,Comprador responsable
+贸易商品,Mercancía para reventa
+未指定,Sin asignar
+已指定,Asignado
+{0}（规则推荐）,{0} (sugerido)
+不限,Todos
+排除,Excluir
+只看,Solo
+应用筛选,Aplicar filtros
+可多选；排除任一类型会隐藏含该类型的整张订单。,Elige uno o varios tipos. Si excluyes un tipo se ocultarán los pedidos completos que lo incluyan.
+Approve the purchase demand before recording or selecting a quotation.,Autoriza la requisición antes de registrar o elegir una cotización.
+Choose approve or return for this purchase demand.,Elige autorizar o devolver la requisición.
+The demand has changed. Open its current revision before approving.,La requisición cambió. Abre la revisión actual antes de autorizarla.
+Revise the original application before changing its purchase demand.,Revisa y corrige la solicitud de origen primero.
+Revise a demand or resubmit one that was returned.,Modifica la requisición o vuelve a enviar una que fue devuelta.
+This DingTalk request is archived or already has a purchase order.,La solicitud de DingTalk está archivada o ya tiene una orden de compra.
+The original purchase application must be approved before payment.,La solicitud de compra original debe estar autorizada antes de pagar.
+Use the goods requisition for physical goods only. Separate services before quoting.,Esta requisición es solo para bienes. Separa la maquila y los servicios antes de cotizar.
+The original purchase demand changed. Open it again before continuing.,La solicitud de origen cambió. Ábrela de nuevo antes de continuar.
+Confirm the original service company before continuing this requisition.,Confirma la empresa beneficiaria de la solicitud de origen.
+The original purchase demand changed. Check the DingTalk approval before proceeding.,La solicitud de origen cambió. Revisa la aprobación en DingTalk antes de continuar.
+Continue this DingTalk requisition through its ERP purchasing request.,Continúa desde la requisición vinculada en el ERP.
+Select an already submitted supplier quotation.,Selecciona una cotización de proveedor ya enviada.
+This purchase demand already has a review or a supplier quotation.,La requisición ya está en revisión o tiene una cotización de proveedor.
+"Complete the purchase purpose, materials, quantities and units.","Completa el uso, los artículos, las cantidades y las unidades."
+The quotation specification does not match the purchase demand.,La especificación de la cotización no coincide con la requisición.
+The demand has changed. Open its current revision before quoting.,La requisición cambió. Abre la revisión actual antes de cotizar.
+出纳付款证据待核对，快捷付款已禁用；请先核对历史付款,Verifica los pagos anteriores antes de realizar un pago rápido.
+存在出纳历史付款，请先核对并关联 ERP 付款记录，避免重复付款,Vincula el pago previo en el ERP antes de pagar de nuevo.
+A supplier quotation changed after submission. Reopen and submit the selection again.,La cotización cambió después del envío. Reabra la selección y envíela a aprobación.
+Conflicting supplemental line keys.,Hay identificadores de partidas adicionales en conflicto.
+The lead time differs from the native supplier quotation.,El plazo de entrega no coincide con la cotización del proveedor.
+The native transaction restarted. Retry the complete sourcing action.,Se reinició la transacción. Repita la operación de compra.
+The sourcing request is no longer eligible.,Esta solicitud de compra ya no está vigente.
+This operation ID was already used with different request data.,La operación ya se envió con otros datos. Actualice y verifique la solicitud.
+This quotation line already belongs to another demand line.,Esta partida de cotización ya está vinculada a otra partida de compra.
+This supplemental line key was already used with different demand data.,Ya se guardó esta partida adicional con otros datos. Actualice y verifíquela.
+Missing or invalid sourcing text.,Falta texto en la solicitud o su formato no es válido.
+Invalid number: {0},Número no válido: {0}
+Use a valid ISO date.,Use una fecha válida con formato AAAA-MM-DD.
+Invalid sourcing rows.,Las partidas de la solicitud no son válidas.
+Duplicate source line key.,Hay una partida de origen duplicada.
+Enter an item or item description.,Indique el artículo o su descripción.
+Select an enabled purchasable item and unit.,Seleccione un artículo de compra y una unidad vigentes.
+Lead days must be a whole number.,El plazo de entrega debe ser un número entero de días.
+The selected offer is expired or superseded.,La cotización elegida venció o fue reemplazada.
+"Select an active, confirmed supplier.",Seleccione un proveedor confirmado y activo.
+Select an enabled currency.,Seleccione una moneda activa.
+Unknown sourcing line or offer.,No se encuentra esta partida o cotización.
+Resolve the company and demand lines before submitting.,Complete la empresa y las partidas antes de enviar.
+Select an offer for every line.,Elija una cotización para cada partida.
+This quotation line already belongs to a purchase order.,Esta partida de cotización ya tiene una orden de compra.
+This quotation line already belongs to a sourcing offer.,Esta partida ya está vinculada a otra oferta.
+The native supplier quotation does not match the selected terms.,La cotización del proveedor no coincide con las condiciones elegidas.
+The quoted item does not belong to this supplier quotation.,La partida no pertenece a esta cotización del proveedor.
+Cannot submit unselected lines on a supplier quotation.,No se puede enviar una cotización que incluye partidas no seleccionadas.
+Submitting this quotation would write master prices. Select an already submitted supplier quotation.,Enviar esta cotización modificaría la lista de precios. Seleccione una ya enviada.
+An ERP buying exchange rate is required.,Registre el tipo de cambio de compra en el ERP.
+Invalid material request warehouse.,El almacén de la solicitud de materiales no es válido.
+The item or unit differs from the approved offer.,El artículo o la unidad no coincide con la cotización aprobada.
+The native quantity or price differs from the approved offer.,La cantidad o el precio del documento no coincide con la cotización aprobada.
+The native amount or discount differs from the approved offer.,El importe o el descuento del documento no coincide con la cotización aprobada.
+Unapproved discounts or charges on a sourcing document.,El documento contiene descuentos o cargos no aprobados.
+Provide both the native quotation and its item row.,Indique la cotización del proveedor y su partida.
+This offer belongs to another line.,Esta oferta pertenece a otra partida.
+Choose Approve or Reject.,Elija aprobar o devolver.
+The submitted selection changed. Submit a new selection.,La selección cambió. Vuelva a enviarla a aprobación.
+There is no frozen selection to reopen.,No hay una selección bloqueada que se pueda reabrir.
+This selection is frozen. Reopen it to start a new approval.,La selección está bloqueada. Reábrala para iniciar otra aprobación.
+Invalid sourcing queue filters.,Los filtros de solicitudes de compra no son válidos.
+Invalid source eligibility.,El estado de la solicitud de origen no es válido.
+No confirmed outstanding purchase demand or verified stock shortage.,No hay cantidades pendientes de compra ni faltantes confirmados.
+Material demand changed. Confirm the shortage again before proceeding.,La solicitud de materiales cambió. Confirme el faltante nuevamente.
+"Confirm an open, submitted Material Request.",Seleccione una solicitud de materiales enviada y abierta.
+This Material Request does not represent a confirmed shortage.,Esta solicitud de materiales no corresponde a un faltante confirmado.
+A frozen selection or native material request cannot be corrected.,No se puede corregir una selección bloqueada ni la solicitud original de materiales.
+A confirmed source company cannot be reassigned.,No se puede cambiar la empresa de origen confirmada.
+Supplemental lines require an OA source with no structured lines.,Solo se pueden agregar partidas si la aprobación de origen no contiene un desglose.
+Invalid sourcing correction.,Los cambios a la solicitud no son válidos.
+The original source quantity cannot be replaced.,No se puede reemplazar la cantidad del documento de origen.
+Choose a known item and a unique supplemental line.,Seleccione un artículo existente y una partida adicional que no esté repetida.
+Inconsistent sourcing order links.,Los vínculos entre la solicitud y sus órdenes no coinciden.
+Only an independently approved selection can create purchase order drafts.,Otro responsable de compras debe aprobar la selección antes de generar órdenes en borrador.
+The selection changed after approval.,La selección cambió después de la aprobación.
+The selected supplier quotation must be submitted.,Debe enviar la cotización de proveedor seleccionada.
+The native order differs from the approved group.,La orden no coincide con las partidas aprobadas.
+The native order lost its approved quotation link.,Falta el vínculo entre la orden y la cotización aprobada.
+Sourcing order links are not installed.,El vínculo entre solicitudes y órdenes no está instalado.
+A sourcing request cannot be attached from the purchase order.,No se puede vincular una solicitud directamente desde la orden.
+Do not amend a sourced order without a new authorized sourcing request.,Para modificar esta orden se necesita una nueva selección aprobada.
+Create this order through its approved sourcing request.,Genere la orden desde la solicitud de compra aprobada.
+A sourced purchase order must retain its original identity.,No se puede cambiar ni eliminar la identidad de una orden vinculada a una solicitud.
+Purchase order terms differ from the approved sourcing record.,Las condiciones de la orden no coinciden con la selección aprobada.
+This sourcing request is frozen.,Esta solicitud de compra está bloqueada.
+The original application already has a purchase order.,La solicitud de origen ya tiene una orden de compra.
+采购需求,Solicitudes de compra
+请在采购需求选定供应商并由采购经理审批，再生成采购订单草稿。,Seleccione al proveedor en la solicitud de compra. Otro responsable de compras debe aprobar la selección antes de crear la orden en borrador.
+原采购申请已失效或已关联订单，请刷新采购需求。,La solicitud de origen ya no es válida o ya tiene una orden. Actualice la solicitud de compra.
+原采购明细已更新，请同步后重新选商审批。,Las partidas de origen cambiaron. Sincronice la solicitud y vuelva a enviar la selección a aprobación.
+撤销暂存,Descartar cambios guardados
+撤销本单已暂存的修改，恢复审批资料？,¿Descartar los cambios guardados y recuperar los datos de la solicitud?
+名称 / 规格说明,Nombre / especificación
+编辑采购资料,Editar datos de compra
+采购草稿,Borrador de compra
+待补资料,Datos incompletos
+保存资料,Guardar avance
+采购资料已保存,Se guardaron los datos de compra
+可以先保存已有资料，稍后继续填写。,Guarda los datos que tengas y continúa después.
+审批中，可先保存资料；通过后才能生成采购订单。,En aprobación. Puedes guardar el avance y generar la orden cuando se apruebe.
+采购草稿已更新，请重新打开后再保存,El borrador cambió. Vuelve a abrirlo antes de guardar.
+当前记录不可暂存，请刷新采购订单,Ya no puedes editar este borrador. Actualiza la lista de órdenes.
+原审批已更新，请重新打开后再保存,La solicitud cambió. Vuelve a abrirla antes de guardar.
+保存结果未确认，请重新打开采购订单,No se pudo confirmar el guardado. Vuelve a abrir la orden.
+采购草稿格式无效,El formato del borrador de compra no es válido
+采购草稿最多可保存 500 行,El borrador de compra admite hasta 500 partidas
+已保存采购草稿,Borrador de compra guardado
+编辑,Editar
 Deeplinkerp Settings,Configuración de DLP
 DLP Framework,Framework de DLP
 Finance,Finanzas
@@ -71,6 +190,7 @@ ERP 客户编码,Código del cliente en ERP
 数量,Cantidad
 列设置,Columnas
 已交付,Entregado
+部分交付,Entrega parcial
 待尾款确认,Pendiente de liquidar saldo
 品目编码,Código del artículo
 品项名,Artículo
@@ -80,6 +200,9 @@ ERP 客户编码,Código del cliente en ERP
 来源与进度,Origen y avance
 当前用户没有导出权限。,No tienes permiso para exportar.
 部分发货,Enviado parcialmente
+已发货,Enviado
+已退货,Devuelto
+已发货 · 有退货,Enviado con devolución
 多单位明细,Varias unidades; ver partidas
 补充信息读取失败；可打开原生订单核对。,No se cargaron todos los datos. Puedes revisar el pedido en ERP.
 现有 OR 筛选已保留；清除后可使用订单 / 客户搜索。,Se conservaron los filtros OR. Quítalos para buscar por pedido o cliente.
@@ -125,6 +248,11 @@ CRM / ERP 订单号,Pedido CRM / ERP
 待财务审核,Pendiente de aprobación
 Pending financial approval,Por aprobar
 已放行生产,Producción autorizada
+财务已放行,Autorizado por finanzas
+正在核对冲销状态，请稍候。,Verificando el estado de la reversión. Espera un momento.
+已出库,Despacho completo
+部分出库,Despacho parcial
+找不到这张单据。,No se encontró este documento.
 财务审核状态,Aprobación financiera
 全部审核状态,Todos los estados
 交付状态,Estado de entrega
@@ -556,6 +684,14 @@ Excel 共享文本索引不符合预期。,El índice de texto compartido de Exc
 物料库存明细,Existencias de materiales
 半成品库存明细,Existencias de semielaborados
 成品库存明细,Existencias de productos
+库存分类,Tipo de inventario
+注塑件 · 黑 TPU / 白 PC,TPU negro / PC blanco
+喷油 PC,PC pintado
+ABS 及配件,ABS y accesorios
+组装成品,Producto terminado
+待核编码,Códigos por verificar
+无法核实 MES 工序，请稍后重试。,No se pudieron verificar las etapas del MES. Inténtalo de nuevo más tarde.
+请选择有效的库存分类。,Selecciona un tipo de inventario válido.
 模具库存明细,Existencias de moldes
 库存库位明细,Detalle de ubicaciones
 分类库存明细,Existencias por categoría
@@ -601,12 +737,17 @@ BOM 用料状态读取失败，请刷新页面后重试。,No se pudo cargar el 
 下级物料组,Subgrupo de artículos
 物料编码/名称,Código / nombre del artículo
 只看有库存,Solo con existencias
+只看常用物料,Solo materiales de uso frecuente
 每页行数,Filas por página
 每页行数必须是 {0} 到 {1} 的整数。,Las filas por página deben ser un entero entre {0} y {1}.
 每页行数必须是 1 到 2500 的整数。,Las filas por página deben ser un entero entre 1 y 2500.
 筛选,Filtrar
 清除筛选,Limpiar filtros
 切换公司将清空已选物料，是否继续？,Cambiar de empresa borrará los artículos seleccionados. ¿Continuar?
+业务单元,Unidad de negocio
+请选择业务单元。,Selecciona una unidad de negocio.
+本分类暂无可用仓库。,No hay almacenes disponibles para esta categoría.
+切换业务单元或仓库将清空已选物料，是否继续？,Cambiar de unidad o almacén borrará los artículos seleccionados. ¿Continuar?
 已选物料 ({0}),Artículos seleccionados ({0})
 新建物料,Crear artículo
 MES 物料简称,Nombre corto del artículo MES
@@ -922,7 +1063,7 @@ updated at,actualizado en
 {0} · 订单 {1} · {2} · 待入货品金额 {3}（不含税）,{0} · Pedido {1} · {2} · Cantidad de mercancías a recibir {3} (sin IVA)
 {0}{1},{0}{1}
 {0}无效,{0} no es válido
-{0}：{1}（不是采购核销合计）,{0}: {1} (no la compra total de Conciliación)
+{0}：{1}（不是采购核销合计）,{0}: {1} (no es el total aplicado a compras)
 {0}；{1},{0}；{1}
 上次响应不确定，内容已改变。请先核对记录并刷新，不要重复建单。,La última respuesta fue indeterminada y el contenido ha cambiado. Primero verifique el registro y actualícelo. No vuelvas a crear pedidos.
 上次响应未确认，请核对记录后重试同一批次内容。,"La última respuesta no fue confirmada, verifique el registro y vuelva a intentarlo con el mismo lote de contenido."
@@ -957,8 +1098,8 @@ updated at,actualizado en
 付款公司和供应商必须与来源一致,La empresa de pago y Proveedor deben ser coherentes con la fuente.
 付款凭证事件写后缺失或变化，请人工复核,El evento de pago Comprobante Contable falta o cambió después de escribirlo; revíselo manualmente.
 付款凭证关联缺失且无弃用审计，请人工复核,Falta la asociación de pago Comprobante Contable y no hay ninguna auditoría de desaprobación. Por favor revise manualmente.
-付款单号,Número de orden de pago
-付款单号 / 供应商,Número de orden de pago / Proveedor
+付款单号,Folio de pago
+付款单号 / 供应商,Folio de pago / Proveedor
 付款单字段元数据读取失败，请核对安装状态和权限。,No se pudieron leer los metadatos del campo de la orden de pago. Verifique el estado de instalación y los permisos.
 付款单已改变，请刷新,"La orden de pago ha cambiado, actualice"
 付款单必须为本公司、本供应商、同币种的已提交付款,"La orden de pago debe ser el pago enviado por nuestra empresa, Proveedor, y la misma moneda."
@@ -971,7 +1112,7 @@ updated at,actualizado en
 付款已提交，页面刷新失败。请查看付款记录，勿重复提交。,"Se envió el pago, falló la actualización de la página. Por favor verifique sus registros de pago y no los envíe nuevamente."
 付款已提交，页面刷新失败。请查看本次付款，勿重复提交。,"Se envió el pago, falló la actualización de la página. Revise este pago y no lo envíe dos veces."
 付款已撤销，请刷新；不能更改原撤销原因,"El pago ha sido cancelado, actualice; el motivo original de la cancelación no se puede cambiar."
-付款开始日期,fecha de inicio de pago
+付款开始日期,Pago desde
 付款接管公司或申请关联不符，请管理员核查,"La empresa de aceptación de pagos o la asociación de aplicaciones no coincide, consulte con el administrador."
 付款接管或余额写后校验失败，请刷新并核查,Error en la toma de control del pago o en la verificación posterior a la escritura del saldo; actualice y verifique
 付款未确认：请核对系统提示；相同内容可重试，响应不确定时先查看本次付款。,"El pago no está confirmado: verifique las indicaciones del sistema; Puedes volver a intentarlo con el mismo contenido. Si la respuesta es incierta, verifique este pago primero."
@@ -979,7 +1120,7 @@ updated at,actualizado en
 付款状态,Estado de pago
 付款状态无效,El estado del pago no es válido
 付款状态筛选无效,El filtro de estado de pago no es válido
-付款结束日期,Fecha de finalización del pago
+付款结束日期,Pago hasta
 付款草稿尚未核销，不能设置原生已核销引用,"El giro de pago aún no ha sido Conciliación, no se puede establecer una referencia nativa a Conciliación"
 付款草稿弃用后原生凭证仍存在，请人工复核,"Después de que el giro de pago quede obsoleto, el Comprobante Contable original aún existe; revíselo manualmente."
 付款草稿弃用审计不完整，请人工复核,La auditoría de abandono de giro de pago está incompleta; revísela manualmente.
@@ -1100,7 +1241,7 @@ updated at,actualizado en
 凭证事件与原生凭证关联不一致，请人工复核,El evento Comprobante Contable no es coherente con la asociación Comprobante Contable original. Por favor revise manualmente.
 凭证公司、状态或运营费用关联不符,"Comprobante ContableLa empresa, el estado o la asociación de gastos operativos no coinciden"
 凭证公司或状态写后校验不一致，请人工复核,"Comprobante Contable la verificación de estado o empresa es inconsistente después de escribir, revísela manualmente"
-凭证待同步,Comprobante Contable para sincronizar
+凭证待同步,Comprobante pendiente de sincronización
 凭证本位币借贷不平，请明确汇率和汇兑差额,"Comprobante Contable El préstamo en moneda estándar no es igual, aclare el tipo de cambio y la diferencia de cambio."
 凭证状态,Estado Comprobante Contable
 凭证记账日期与财务确认不符,Comprobante ContableContabilización la fecha no coincide con la confirmación financiera
@@ -1254,7 +1395,7 @@ updated at,actualizado en
 同期财务操作发生冲突，请刷新后重试,"Hay un conflicto en las operaciones financieras durante el mismo período, actualice e inténtelo nuevamente."
 同步密钥未配置,Clave de sincronización no configurada
 同步密钥格式无效,Formato de clave de sincronización no válido
-同步提示,Consejos de sincronización
+同步提示,Aviso de sincronización
 同步未启用,La sincronización no está habilitada
 同步未启用，不能确认财务数据,La sincronización no está habilitada y los datos financieros no se pueden confirmar
 同步设置已变化，请刷新后复核,"La configuración de sincronización ha cambiado, actualice y revise"
@@ -1519,12 +1660,23 @@ updated at,actualizado en
 数值超出当前计算精度，请核对数量或金额,"El valor excede la precisión del cálculo actual, verifique la cantidad o cantidad"
 数量单位（填写数量时必选）,Unidad de cantidad (requerida al completar la cantidad)
 数量及原生换算系数必须为有限正数,La cantidad y el factor de conversión nativo deben ser números positivos finitos.
-数量和单价须明确填写；缺失值保持空白。,La cantidad y el precio unitario deben indicarse claramente; los valores faltantes permanecen en blanco.
+未填单价按 0.00 计。,"Sin precio unitario, se usa 0.00."
+审批评论中的供应商,Proveedor indicado en los comentarios
+原值非零,El valor original no es cero
+审批收款单位（仅供核对）,Beneficiario de la aprobación (solo como referencia)
+审批未填单价，采购草稿按 0.00 计。,La aprobación no indica precio unitario. El borrador usa 0.00.
+更改审批供应商请填写核对说明,Indica por qué el proveedor es distinto al de la aprobación.
+请明确填写更换物料后的单价,Indica el precio unitario del artículo de reemplazo.
+审批中的供应商,Proveedor indicado en la solicitud
 数量必须为有效数字,La cantidad debe ser una cifra válida.
 数量必须大于零，单价必须明确且不小于零,La cantidad debe ser mayor que cero y el precio unitario debe ser claro y no menor que cero.
 数量超过最新剩余数量或不是正数，请刷新,"La cantidad excede la última cantidad restante o no es un número positivo, actualice"
-整单金额,Monto total del pedido
-整张付款单银行币种金额,Importe en moneda bancaria de la nota de pago completa
+整单金额,Importe total
+整张付款单银行币种金额,Importe total en moneda bancaria
+整张付款单银行币种金额（按付款类型、单据状态、币种分组）,"Importe total en moneda bancaria por tipo, estado y moneda"
+关联缺失或无权读取的单据不会作为可用链接；请在原生单据核对。仅显示有权查看的订单预付款或关联采购应付付款；草稿、取消不计已付。金额为整张付款单银行币种金额，核销见引用。关联订单预付款尚未核销时不计本入库已付。,"Solo se muestran anticipos y pagos de compras con permiso de consulta. Comprueba los enlaces no disponibles en el documento original. Los borradores y pagos cancelados no cuentan como pagados. El importe corresponde al pago completo en la moneda del banco. Consulta las referencias para ver los importes aplicados. Los anticipos sin aplicar no cuentan como pagos de esta recepción."
+关联缺失或无权读取，请在原生单据核对；快捷付款/确认应付已禁用,"Falta un vínculo o permiso de lectura. Revisa el documento original. El pago rápido y la confirmación de la cuenta por pagar están deshabilitados."
+银行或现金账户不可用或无权读取，请在原生单据核对,"La cuenta bancaria o de caja no está disponible o no tienes permiso para verla. Revisa el documento original."
 新单据不能继承库存保护指针,Los documentos nuevos no pueden heredar el puntero de protección de inventario
 新增收款,Agregar nuevo pago
 新建关联响应不确定，请刷新订单并核对现有关联。本次新建已锁定，请确认结果后再办理，勿重复建立关联。,La respuesta a la nueva asociación es incierta; actualice el pedido y verifique la asociación existente. Esta nueva creación ha sido bloqueada. Confirme el resultado antes de procesarlo. No volver a establecer la asociación.
@@ -1719,7 +1871,7 @@ updated at,actualizado en
 没有权限查看采购来源,No hay permiso para ver la fuente de compras
 没有权限查看采购订单或 OA 采购申请。,No tiene permiso para ver la solicitud de compra Pedido de Compra o OA.
 没有物料明细读取权限。,No hay permiso para leer detalles del material.
-没有符合条件的采购付款记录,No hay registros de pago de compras elegibles
+没有符合条件的采购付款记录,No hay pagos de compras que coincidan con los filtros.
 没有符合条件的采购记录,No hay registros de compra coincidentes
 没有编辑所选字段的权限,No hay permiso para editar el campo seleccionado
 法律公司映射保存结果不一致，已取消本次操作,Los resultados de guardado del mapeo legal de la empresa son inconsistentes y esta operación se canceló.
@@ -1870,7 +2022,7 @@ updated at,actualizado en
 记录手工节点,Grabar nodos manuales
 记账,Contabilización
 记账时间,hora Contabilización
-记账账户,Cuenta Contabilización
+记账账户,Cuenta contable
 该凭证已被关联，不能重复确认,El Comprobante Contable ha sido asociado y no se puede volver a confirmar.
 该已提交订单不允许更新采购关联，请先核对元数据策略,Este pedido enviado no permite actualizar la asociación de compra. Primero verifique la política de metadatos.
 请先保存关联并重新打开，再确认实际原生价格。,Guarde la asociación y vuelva a abrirla antes de confirmar el precio nativo real.
@@ -1927,7 +2079,7 @@ updated at,actualizado en
 请选择要关联的已有采购订单。,Seleccione el Pedido de Compra existente para asociarlo.
 读取审批缓存…,Leyendo caché de aprobación...
 财务,Finanzas
-财务凭证 / 状态,FinanzasComprobante Contable/Estado
+财务凭证 / 状态,Comprobante contable / Estado
 财务凭证（只读）,Finanzas Comprobante Contable (solo lectura)
 财务往来方类型无效,Tipo de corresponsal financiero no válido
 财务映射公司不一致,Empresa de mapeo financiero inconsistente
@@ -2001,7 +2153,7 @@ updated at,actualizado en
 采购公司确认人,Confirmador de la empresa de compras
 采购公司确认信息仅允许办理入口设置,La información de confirmación de la empresa compradora solo puede manejar la configuración de entrada.
 采购公司确认时间,Hora de confirmación de la empresa compradora
-采购关联 / 分配币种,Relevancia de compra/moneda de asignación
+采购关联 / 分配币种,Compras vinculadas / Moneda aplicada
 采购关联与付款,Enlaces de compra y pagos
 采购关联公司与原生订单已变化,Las filiales de adquisiciones y los pedidos originales han cambiado.
 采购关联字段未安装，请联系管理员,"El campo relacionado con compras no está instalado, comuníquese con el administrador"
@@ -2125,7 +2277,7 @@ updated at,actualizado en
 预付款科目未明确配置，不会猜测费用或科目,"Las cuentas de prepago no están configuradas explícitamente, no hay conjeturas sobre tarifas o cuentas"
 预付款科目须为同申请币种的资产／往来科目，不能使用费用或付款银行科目,La cuenta de prepago debe ser una cuenta de activo/corriente en la misma moneda de aplicación. No se pueden utilizar cuentas bancarias de gastos o pagos.
 预览,Vista previa
-预览 / 提交,Vista previa/Enviar
+预览 / 提交,Vista previa / Enviar
 预览事实已变化，请重新预览,El dato de la vista previa ha cambiado. Vuelva a obtener la vista previa.
 预览自动接入规则,Vista previa de reglas de acceso automático
 预览预付款凭证,Vista previa del pago por adelantado Comprobante Contable
@@ -3268,6 +3420,1511 @@ Configuration help,Ayuda de configuración,Permission assignment
 库存重算的总账子任务未完整创建，请核查后重试,No se crearon todas las tareas de recálculo del libro mayor. Revise el problema antes de volver a intentarlo.
 
 AI Model Settings,Configuración de modelos de IA
-MES 已驳回,Rechazado por MES
-查看拦截原因,Ver motivos del bloqueo
-其中 {0} 单金额为零,{0} de estos pedidos tienen un importe total de cero
+
+Issue Order Number,Número de pedido
+Material Issue Printout,Salida de materiales
+Stock Issue,Salida
+本次入库数量,Cantidad a recibir
+登记实收 0 件,Registrar recepción con cantidad 0
+系统打印设置由管理员维护，请返回单据进行打印。,La configuración general de impresión está a cargo del administrador. Vuelva al documento para imprimir.
+型号待维护,Modelo pendiente
+库位待核,Ubicación por confirmar
+库位待核 {0},Saldo sin ubicación confirmada: {0}
+查看 {0} 的库位,Ver ubicaciones de {0}
+{0} 个产品型号 · 当前 {1} 组,{0} modelos · {1} en esta página
+按产品查用料,Materiales por producto
+手机型号 / SKU,Modelo de teléfono / SKU
+产品 SKU,SKU del producto
+物料清单版本,Versión de la lista de materiales
+用料层级,Nivel de materiales
+底层物料,Materiales base
+直接用料,Componentes directos
+查找 SKU,Buscar SKU
+请选择产品 SKU。,Selecciona el SKU del producto.
+没有匹配的产品 SKU。,No se encontraron SKU.
+请选择产品系列，或输入手机型号或 SKU。,Selecciona una serie o busca por modelo o SKU.
+请选择产品 SKU，或输入更具体的型号。,Selecciona un SKU o busca un modelo más específico.
+墨西哥 BOM 待维护,Lista de materiales de México pendiente
+请选择物料清单版本。,Selecciona la versión de la lista de materiales.
+子 BOM 待核对，当前显示直接用料。,Lista de subensamble pendiente de revisión. Se muestran los componentes directos.
+BOM 产出量待维护。,Verifica la cantidad de producción de la lista de materiales.
+没有可见的用料记录。,No hay componentes visibles.
+每单位用量,Consumo por unidad
+无可见库位,Sin ubicaciones visibles
+{0} 个库位,{0} ubicaciones
+单位待核对,Unidad por confirmar
+没有权限查看产品用料库存。,Sin permiso para consultar existencias por lista de materiales.
+没有权限查看所选产品。,Sin permiso para consultar el producto seleccionado.
+没有权限查看所选物料清单。,Sin permiso para consultar la lista seleccionada.
+不支持的物料清单视图。,Vista de lista de materiales no disponible.
+是否打印,¿Lleva impresión?
+打印,Con impresión
+不打印,Sin impresión
+请选择是否打印。,Selecciona con o sin impresión.
+所选打印条件没有已确认的 BOM。,No hay una lista confirmada para la opción de impresión.
+工艺路线,Ruta de fabricación
+请选择是否打印或工艺路线。,Selecciona si lleva impresión o elige la ruta de fabricación.
+MES 路线用料,Materiales de la ruta MES
+暂时无法读取 MES 用料，请稍后重试。,No se pudieron consultar los materiales del MES. Intenta de nuevo en unos minutos.
+ERP 无物料档案,Sin ficha de artículo en el ERP
+MES 配方待核对。,Hay recetas del MES pendientes de revisión.
+幻甲 · PC 打印,ALTERNA · Impresión PC
+幻甲 · 打印 PCx2,ALTERNA · Impresión PC ×2
+幻甲星环 · PC 打印,ALTERNA Star · Impresión PC
+幻甲 star · 打印 PC×2,ALTERNA Star · Impresión PC ×2
+圣殿二合一路线,BLINDAJE · Ruta 2 en 1
+编辑库位,Editar ubicación
+编辑 {0} 的库位,Editar la ubicación de {0}
+查看库位库存,Ver saldo en la ubicación
+库位已保存,Ubicación guardada
+后续入库默认使用所选库位。,Esta ubicación se sugerirá en las próximas entradas.
+库存余额已变化，请刷新后重试。,El saldo cambió. Actualiza la página e inténtalo de nuevo.
+库存余额或库位已变化，请刷新后重试。,El saldo o la ubicación cambió. Actualiza la página e inténtalo de nuevo.
+库存明细调整库位,Cambio de ubicación desde existencias
+没有该库位的操作权限。,No tienes permiso para operar en esta ubicación.
+物料不属于当前库存分类。,El artículo no pertenece a esta categoría de inventario.
+请选择不同的目标库位。,Selecciona otra ubicación de destino.
+来源库位的库存余额与库存流水不一致。,El saldo de origen no coincide con los movimientos de inventario.
+More Movement Types,Más tipos
+Movement Product and Code,Producto / Código
+Movement Model and Specification,Modelo / Especificación
+Stock at Source,Existencia en origen
+Stock at Destination,Existencia en destino
+Transfer Quantity,Cantidad a transferir
+Receipt Quantity,Cantidad de entrada
+Issue Quantity,Cantidad a surtir
+Source Location,Ubicación de origen
+Select Source Location,Elegir ubicación
+Default Source Warehouse (Optional),Almacén de origen predeterminado (opcional)
+"Paste item code and quantity, or add a source location column before quantity.","Pega el código y la cantidad, o agrega la ubicación de origen antes de la cantidad."
+Estimated Stock at Destination,Saldo estimado en destino
+Estimated Stock after Receipt,Existencia estimada
+Estimated Stock after Issue,Saldo estimado tras la salida
+Movement Total,Total del movimiento
+Add Item to Movement,Agregar artículo
+Add multiple,Agregar varios
+Current Stock {0},Actual {0}
+部分已发料,Parcialmente surtida
+已批准,Aprobada
+领料申请,Solicitud de surtido
+查看原始字段,Ver campos originales
+收起原始字段,Ocultar campos originales
+MES 生产订单,Orden de producción MES
+MES 生产单号,Folio de producción MES
+这张生产订单的领料申请,Solicitudes de surtido de esta ODT
+尚未生成 ERP 单据,Sin documento ERP
+生产订单待核对,ODT por verificar
+通用补料,Reabastecimiento general
+MES 暂不可用,MES no disponible
+MES 生产订单暂时无法读取，请重试,No se pudo consultar la ODT en MES. Vuelve a intentarlo.
+产品系列编码,Código de serie de producto
+生产工序,Proceso de producción
+整单计划产量,Producción total planificada
+产量单位,Unidad de producción
+计划完成日期,Fin planificado
+待发数量,Cantidad por surtir
+发料库位,Ubicación de surtido
+生产单关联,Vínculo con la ODT
+本次发料明细,Materiales de esta solicitud
+型号用途,Uso por modelo
+单据编号与来源,Referencias y origen
+库位库存,Existencia en ubicación
+本次分摊用量,Material asignado
+用料单位,Unidad del material
+订单明细数量,Piezas del pedido
+手机型号,Modelo de teléfono
+成品编码,Código del producto terminado
+收起物料,Mostrar menos renglones
+展开全部 {0} 行物料,Ver los {0} renglones
+物料读取失败，重试,No se pudo cargar el material. Reintentar
+搜索 ODT、产品、物料或型号,"Buscar ODT, producto, material o modelo"
+筛选本单物料、型号或库位,"Buscar material, modelo o ubicación en esta solicitud"
+没有匹配的物料行,No hay renglones que coincidan
+搜索失败，请重试,No se pudo buscar. Vuelve a intentarlo.
+注塑 ABS 部件前盖,Inyección de tapa delantera de ABS
+注塑 ABS 部件后盖,Inyección de tapa trasera de ABS
+注塑 PC 部件,Inyección de pieza de PC
+注塑 TPU 部件,Inyección de pieza de TPU
+组装和打包,Ensamble y empaque
+单位核对,Verificación de unidades
+请核对单位换算,Verificar conversión
+黑色,Negro
+橙色,Naranja
+原料TPU,Materia prima TPU
+备料清单,Lista de surtido
+备料状态,Estado de surtido
+库位账存充足,Saldo suficiente
+库位库存不足,Existencia insuficiente en la ubicación
+待定位,Por ubicar
+超出负责范围,Fuera de tus ubicaciones
+库存待核,Saldo por verificar
+已发完,Surtido
+按物料,Por material
+按库位,Por ubicación
+物料编码数,Códigos distintos
+待定位项,Partidas por ubicar
+分摊,Desglose
+见明细,Ver detalle
+{0} 个编码,{0} códigos
+{0} 等 {1} 类,{0} y más ({1} tipos)
+{0} 项{1},{0} · {1}
+每类 {0},{0} por tipo
+共用 · {0} 个型号,Común a {0} modelos
+{0} 种颜色,{0} colores
+其他有库存的库位,Otras ubicaciones con saldo
+第 {0} 行请选择实际发料库位。,Selecciona una ubicación física de origen en la fila {0}.
+覆盖型号,Modelos incluidos
+Verified Picking Location,Ubicación de surtido verificada
+需求类型,Tipo de solicitud
+按订单领料,Surtido por orden de producción
+消耗品补料,Resurtido de consumibles
+消耗品来源待核对,Origen de la reposición por verificar
+实际消耗数量,Cantidad consumida
+最近消耗时间,Último consumo
+暂无已记录的 ODT 实耗,Sin consumo registrado por ODT
+消耗记录的公司待核对,Hay registros de consumo con empresa por verificar
+读取消耗记录失败，重试,No se pudo cargar el consumo. Reintentar
+该物料的 ODT 实耗记录,Consumo de este artículo por ODT
+确认发料库位,Confirmar ubicación de surtido
+核对单位换算,Revisar conversión de unidades
+联系库位负责人,Contactar al responsable de la ubicación
+未查到库位库存,No se pudo consultar la existencia en esta ubicación
+核实可发数量,Verificar cuántas unidades se pueden surtir
+库存够发,Existencia suficiente
+发料提示,Indicaciones de surtido
+需确认库位的行数,Partidas sin ubicación confirmada
+未显示发料库位,Ubicación de surtido no visible
+未匹配到 MES 生产订单,Sin orden de producción vinculada en MES
+{0}（1 行）,{0} (1 partida)
+{0}（{1} 行）,{0} ({1} partidas)
+请确认对应的 MES 补料记录,Confirma la solicitud de resurtido en MES
+请确认消耗记录的所属公司,Confirma a qué empresa corresponde el consumo
+Stock Before Receipt,Existencia previa
+搜索库存,Buscar en inventario
+Basic Item Details,Datos básicos
+Item Properties,Propiedades del artículo
+Other Identifiers,Otros identificadores
+Purchase and Overseas Cost,Compras y costo de importación
+不支持的库存筛选条件。,El filtro de inventario no es válido.
+Picking Request No,Folio de requisición
+需求单号,Folio de requisición
+领料清单,Lista de surtido
+待领数量,Cantidad por surtir
+发料仓库,Almacén de salida
+申请数量,Cantidad solicitada
+已领数量,Cantidad surtida
+用量依据,Detalle del cálculo
+查看完整生产计划,Ver plan de producción completo
+只看需生产,Solo por producir
+查找型号或原料,Buscar modelo o materia prima
+原料明细,Materias primas
+待领物料,Materiales por surtir
+需求单数,Requisiciones
+未发完单数,Requisiciones por surtir
+需核对行数,Renglones por revisar
+本单未记录该物料的用量依据,No se registró el cálculo para este material.
+没有符合条件的需求单,No hay requisiciones que coincidan
+没有匹配的生产明细,No hay renglones de producción que coincidan
+损耗率 (%),Merma (%)
+配比 (%),Proporción (%)
+单件用量,Consumo por pieza
+用量单位,Unidad de consumo
+计划生产,Producción planeada
+生产单位,Unidad de producción
+部件,Componente
+可用半成品,Semielaborados disponibles
+需求单位,Unidad requerida
+计划用量,Consumo planeado
+订单单位,Unidad del pedido
+成品明细,Detalle de productos terminados
+分组计划用量,Consumo previsto por grupo
+未分配,Sin asignar
+查看依据,Ver cálculo,Material Request picking evidence
+Stock movements,Movimientos de inventario,Stock movement
+New receipt,Nueva entrada,Stock movement
+New issue,Nueva salida,Stock movement
+New transfer,Nuevo traspaso,Stock movement
+Other types,Otros tipos,Stock movement
+All movements,Todos,Stock movement
+To process,Por registrar,Stock movement
+Posted movements,Registrados,Stock movement
+Cancelled movements,Cancelados,Stock movement
+Draft,Borrador,Stock movement
+Posted,Registrado,Stock movement
+Cancelled,Cancelado,Stock movement
+By document,Por documento,Stock movement
+By item line,Por partida,Stock movement
+Movement type,Tipo de movimiento,Stock movement
+Item code,Código de material,Stock movement
+Material,Material,Stock movement
+Specification / color,Especificación / color,Stock movement
+Quantity,Cantidad,Stock movement
+Unit,Unidad,Stock movement
+Source warehouse,Almacén de salida,Stock movement
+Source location,Ubicación de salida,Stock movement
+Destination warehouse,Almacén de entrada,Stock movement
+Destination location,Ubicación de entrada,Stock movement
+Select destination location,Selecciona la ubicación de entrada,Stock movement
+Status,Estado,Stock movement
+Movement date,Fecha del movimiento,Stock movement
+Receipt date,Fecha de entrada,Stock movement
+Issue date,Fecha de salida,Stock movement
+Transfer date,Fecha de traspaso,Stock movement
+Movement date from,Fecha del movimiento (desde),Stock movement
+Movement date to,Fecha del movimiento (hasta),Stock movement
+Action,Acción,Stock movement
+Previous,Anterior,Stock movement
+Next,Siguiente,Stock movement
+Search,Buscar,Stock movement
+"Item, model, document or location","Material, modelo, folio o ubicación",Stock movement
+Warehouse,Almacén,Stock movement
+All types,Todos,Stock movement
+Receipts,Entradas,Stock movement
+Issues,Salidas,Stock movement
+Transfers,Traspasos,Stock movement
+Other,Otro,Stock movement
+More filters,Más filtros,Stock movement
+Clear filters,Quitar filtros,Stock movement
+Document origin,Origen del documento,Stock movement
+All origins,Todos,Stock movement
+Warehouse entry,Captura de almacén,Stock movement
+Material request,Solicitud de material,Stock movement
+MES receipt,Entrada de MES,Stock movement
+Company,Empresa,Supplier
+External Supplier,Externo,Supplier
+Internal Supplier,Interno,Supplier
+Company,Empresa,Stock movement
+End date must not precede start date,La fecha final no puede ser anterior a la inicial,Stock movement
+Cannot load movements. Refresh to retry.,No se pudieron cargar los movimientos. Actualiza para reintentar.,Stock movement
+Details,Detalle,Stock movement
+Process,Continuar,Stock movement
+No matching movements,No hay movimientos con estos filtros,Stock movement
+documents,documentos,Stock movement
+item lines,partidas,Stock movement
+Quantities are document totals,Las cantidades son los totales del documento,Stock movement
+Loading,Cargando…,Stock movement
+Collapse,Cerrar,Stock movement
+Item lines,Partidas,Stock movement
+Open document,Abrir documento,Stock movement
+Linked documents,Referencias,Stock movement
+Issue order,Folio de orden,Stock movement
+Sales order,Pedido de venta,Stock movement
+Work order,Orden de producción,Stock movement
+MES receipt number,Folio de entrada MES,Stock movement
+MES callback,Respuesta a MES,Stock movement
+Awaiting submission,Pendiente de registro,Stock movement
+No Record,Sin registro,Stock movement
+Pending,Pendiente,Stock movement
+Failed,Error de envío,Stock movement
+Success,Enviada,Stock movement
+Unavailable,No disponible,Stock movement
+Standard list,Lista estándar,Stock movement
+Receipt,Entrada,Stock movement
+Issue,Salida,Stock movement
+Transfer,Traspaso,Stock movement
+Save draft,Guardar borrador,Stock movement
+Register receipt,Registrar entrada,Stock movement
+Register issue,Registrar salida,Stock movement
+Register transfer,Registrar traspaso,Stock movement
+Movement details,Detalle de movimientos,Stock movement
+Movement time,Fecha y hora del movimiento,Stock movement
+Document number,Folio,Stock movement
+Add one row,Agregar fila,Stock movement
+Select destination warehouse,Selecciona el almacén de entrada,Stock movement
+No separate location,Sin ubicación específica,Stock movement
+Select company first,Selecciona primero la empresa,Stock movement
+Could not set warehouse or location,No se pudo elegir el almacén o la ubicación. Intenta de nuevo.,Stock movement
+Checking stock,Consultando existencias…,Stock movement
+Cannot read stock,No se pudieron consultar las existencias,Stock movement
+Stock not accessible,Existencias no disponibles,Stock movement
+No available warehouses,No hay almacenes disponibles para esta empresa,Stock movement
+Cannot load warehouses,No se pudieron cargar los almacenes. Intenta de nuevo.,Stock movement
+Default issue warehouse,Almacén de salida predeterminado,Stock movement
+Default receipt warehouse,Almacén de entrada predeterminado,Stock movement
+Clear default warehouse,Borrar almacén predeterminado,Stock movement
+Select source warehouse,Selecciona el almacén de salida,Stock movement
+Select source location,Selecciona la ubicación de salida,Stock movement
+Row {0}: select the issue warehouse.,Fila {0}: selecciona el almacén de salida.,Stock movement
+Row {0}: select the issue location.,Fila {0}: selecciona la ubicación de salida.,Stock movement
+Row {0}: select the receipt warehouse.,Fila {0}: selecciona el almacén de entrada.,Stock movement
+Row {0}: select the receipt location.,Fila {0}: selecciona la ubicación de entrada.,Stock movement
+Match Approval,Conciliar aprobación
+Confirm Match,Confirmar vínculo
+Unlink Approval,Desvincular aprobación
+No matching approval found.,No se encontraron aprobaciones coincidentes.
+Cashier Handling Date,Fecha de gestión de tesorería
+Archived Payment Date,Fecha del pago archivado
+Payment Date,Fecha de pago
+This approval match is no longer available. Refresh the journal and choose again.,"El vínculo ya no está disponible. Actualiza el libro de caja y vuelve a elegir."
+Use the journal approval matching action to change the link.,Usa la opción de conciliación del libro de caja para cambiar el vínculo.
+Unlink the approval before changing the matched bank details.,Desvincula la aprobación antes de cambiar los datos bancarios relacionados.
+钉钉审批号,Folio de DingTalk
+打开钉钉原审批,Abrir aprobación de DingTalk
+缺少可核对的钉钉原审批关联,Sin vínculo verificado con DingTalk
+采购内容,Artículos de compra
+待核对事项,Pendientes de revisión
+去核对,Revisar
+订单 / 审批 / 供应商 / 物料,Orden / aprobación / proveedor / artículo
+应付进度,Avance de facturación
+按物流收货,Recibir por embarque
+登记收货,Registrar recepción
+物流批次或审批号,Embarque o folio de aprobación
+查关联订单,Buscar órdenes vinculadas
+追加采购订单,Agregar órdenes de compra
+查订单,Buscar órdenes
+核对本次收货,Revisar recepción
+每次最多选择 100 张采购订单,Selecciona hasta 100 órdenes de compra
+请输入物流编号或采购订单号,Captura el folio del embarque o de la orden
+没有找到已关联订单，可以按订单号追加,No hay órdenes vinculadas. Busca por número de orden.
+没有符合条件的订单,No hay órdenes que coincidan
+只显示前 100 张，请缩小查询范围,Se muestran las primeras 100 órdenes. Acota la búsqueda.
+请填写本次收货的物流编号,Captura el número del embarque que estás recibiendo
+这个审批号有多个物流批次，请按具体批次号查询,Esta aprobación tiene varios embarques. Busca el folio del embarque.
+按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。,Captura lo que recibiste. El cero no entra al almacén. Las órdenes compatibles se agrupan.
+每张所选采购订单都必须有实收数量；未到货的订单请取消勾选,Cada orden seleccionada debe tener una cantidad recibida. Desmarca las que no llegaron.
+按物流收货时请逐行核对本次数量；不收的行填 0,Revisa la cantidad de cada partida. Escribe 0 si no la recibiste.
+每张单据至少需要一行大于零的数量,Cada documento necesita al menos una partida con cantidad mayor a cero
+请填写有效数量；不收该行请填 0,"Captura una cantidad válida. Si no la recibiste, escribe 0."
+本次数量小于此单位可记录的精度,La cantidad es menor que la precisión de esta unidad
+订购物料与服务,Artículos y servicios pedidos
+订购数量,Cantidad pedida
+入库明细,Detalle de la recepción
+应付明细,Detalle de la factura
+查看原单,Ver documento original
+返回业务明细,Volver al detalle
+关联进度不可见，请核对权限或刷新,No se puede ver el avance. Revisa los permisos o actualiza.
+查看核对提示,Ver notas de revisión
+待收货数量,Cantidad por recibir
+待收货,Por recibir
+部分已建应付,Facturado en parte
+已全额建应付,Facturado por completo
+待建应付,Por facturar
+应付草稿,Factura en borrador
+应付进度不可见,Avance de facturación no visible
+本次入库,Cantidad recibida
+本次入库金额,Importe recibido
+本次计费数量,Cantidad facturada
+来源采购订单,Orden de compra de origen
+关联采购入库,Recepciones vinculadas
+关联采购应付,Facturas vinculadas
+来源单据,Documento de origen
+创建采购应付,Registrar factura
+供应商发票号,Folio de factura
+到期日,Vencimiento
+应付单号 / 发票号 / 来源单据,Cuenta / factura / documento de origen
+没有采购入库记录,No hay recepciones de compra
+登记本票物流到货,Registrar llegada del embarque
+暂无关联单据,Sin documentos vinculados
+请填写有效的物流编号,Captura un folio de embarque válido
+已有入库草稿未关联本票物流，请先核对原草稿,Hay una recepción en borrador que no pertenece a este embarque. Revísala primero.
+本票已有草稿,Borrador de este embarque
+请先保存原单，再办理后续操作,Guarda el documento antes de continuar
+当前账号没有收料仓权限，请联系仓库管理员,No tienes acceso al almacén de destino. Contacta al administrador de almacén.
+本票物流已有入库，请先打开关联入库单核对,Este embarque ya tiene una recepción. Revisa la recepción vinculada antes de continuar.
+物流批次,Folio de embarque
+运单号 / 批次号 / 审批号,Guía / lote / folio de aprobación
+编号对应多个物流批次，请按具体批次号查询或手动选单,El número corresponde a varios embarques. Busca por lote o selecciona las órdenes manualmente.
+Import Bank Statement,Importar movimientos bancarios
+Batch Match Approvals,Vincular aprobaciones de DingTalk por lote
+Approval Match Preview,Vista previa de coincidencias con DingTalk
+Bank Statement (.xlsx),Estado de cuenta (.xlsx)
+"Include the transaction date, bank reference and income or expense amount.","Incluye la fecha, la referencia bancaria y el importe del abono o cargo."
+Reading bank statement…,Leyendo movimientos bancarios…
+Preparing approval matches…,Buscando coincidencias de acuerdo con las reglas…
+Could not preview the bank statement.,No se pudo generar la vista previa del estado de cuenta.
+Could not prepare approval matches. Close the preview and try again.,No se pudieron preparar las coincidencias. Cierra la vista previa e inténtalo de nuevo.
+Rules Uncertain,Por revisar
+Matched by Rules,Coincidencias por reglas
+Already Linked,Ya vinculadas
+Bank Transactions,Movimientos bancarios
+Possible duplicate or conflicting bank reference,Posible duplicado o referencia bancaria en conflicto
+Insufficient matching evidence,Datos insuficientes para vincular
+Bank receipt,Abono bancario
+Approval data is unavailable,Datos de aprobación no disponibles
+AI preselected,Preseleccionada por IA
+Manually selected,Selección manual
+Left blank,Sin selección
+Payment also suggested for another transaction,Pago sugerido para otro movimiento
+Match Results,Resultado de coincidencia
+AI is reviewing uncertain matches…,La IA está revisando las coincidencias dudosas…
+AI suggestions are unavailable. You can still choose approvals.,Las sugerencias de IA no están disponibles. Puedes seleccionar las aprobaciones manualmente.
+AI could not review every transaction. You can choose the remaining approvals.,La IA no pudo revisar todos los movimientos. Puedes elegir las aprobaciones restantes.
+New bank rows: {0},Movimientos nuevos {0}
+Approvals to link: {0},Aprobaciones por vincular {0}
+Approvals left blank: {0},Sin aprobación {0}
+Bank rows skipped: {0},Movimientos omitidos {0}
+Confirm Bank Import,Confirmar importación y vínculos
+Confirm Batch Match,Confirmar vínculos del lote
+No bank transactions in the selected period.,No hay movimientos bancarios en el periodo seleccionado.
+Select approval {0},Seleccionar aprobación {0}
+Shared evidence: {0},Dato coincidente {0}
+Clear Selection,Borrar selección
+New bank row,Movimiento nuevo
+Already in journal,Ya está en el diario
+Bank rows imported: {0}. Approvals linked: {1}.,Se importaron {0} movimientos y se vincularon {1} aprobaciones.
+"Select a company, currency and bank account.","Selecciona una empresa, moneda y cuenta bancaria."
+Choose an Excel .xlsx file of up to 8 MB.,Selecciona un archivo Excel .xlsx de hasta 8 MB.
+The bank workbook is too large. Split it into smaller files.,El estado de cuenta es demasiado grande. Divide el archivo en archivos más pequeños.
+The Excel workbook could not be read.,No se pudo leer el archivo de Excel.
+"Sheet {0}, row {1}: {2}","Hoja {0}, fila {1}. {2}"
+"Repeated bank reference in sheet {0}, row {1}.","Referencia bancaria repetida en la hoja {0}, fila {1}."
+Import up to {0} bank transactions at a time.,Importa hasta {0} movimientos bancarios a la vez.
+"No bank transactions found. Include Date, Bank Reference and either Income and Expense or Direction and Amount.","No se encontraron movimientos. Incluye fecha, referencia bancaria e ingresos y gastos o dirección e importe."
+"Sheet {0}, row {1} contains duplicate bank columns.","La hoja {0}, fila {1}, contiene columnas bancarias duplicadas."
+Bank columns must contain values rather than formulas or Excel errors.,Pega los valores de las fórmulas y corrige los errores de las celdas.
+Transaction currency differs from the selected bank account.,La moneda del movimiento no coincide con la cuenta seleccionada.
+Enter one positive amount in Income or Expense.,Incluye un solo importe positivo en Ingreso o Gasto.
+Enter a valid transaction direction and amount.,Indica una dirección y un importe válidos.
+Counterparty or bank summary is too long.,El nombre de la contraparte o el concepto es demasiado largo.
+Enter a valid transaction date.,Indica una fecha de transacción válida.
+Provide a valid bank reference. Store long references as text in Excel.,Indica una referencia bancaria válida. Guarda las referencias largas como texto en Excel.
+Enter a valid bank amount with at most two decimal places.,Indica un importe válido con un máximo de dos decimales.
+Select a shorter journal period to preview up to {0} transactions.,Selecciona un periodo más corto para previsualizar hasta {0} movimientos.
+The bank journal matching fields are unavailable.,Los campos de vinculación del diario bancario no están disponibles.
+Select an enabled bank account in the journal currency.,Selecciona una cuenta bancaria activa en la moneda del diario.
+Invalid journal approval selection.,La selección de aprobaciones no es válida. Vuelve a abrir la vista previa.
+A payment is selected for more than one transaction. Change the selection and retry.,Un pago está seleccionado en más de un movimiento. Corrige la selección e inténtalo de nuevo.
+Bank transactions changed since preview. Open a new preview and try again.,Los movimientos cambiaron después de la vista previa. Abre una vista previa nueva e inténtalo de nuevo.
+This preview has expired. Open a new preview and try again.,La vista previa caducó. Abre una nueva e inténtalo de nuevo.
+This workbook has already been imported for a different bank account in this company.,Este archivo ya se importó en otra cuenta bancaria de la empresa.
+Another journal or approval update ran at the same time. Try again.,El diario o las aprobaciones se están actualizando. Inténtalo de nuevo.
+正在加载页面…,Cargando página…
+加载时间较长，请稍候…,La página está tardando más de lo normal…
+页面加载失败，可以重试。,No se pudo cargar la página. Intenta de nuevo.
+网络已断开，恢复连接后重试。,Se perdió la conexión. Vuelve a conectarte e intenta de nuevo.
+没有权限打开此页面。,No tienes permiso para abrir esta página.
+钉钉待补单,Aprobadas por completar
+钉钉审批中,En aprobación en DingTalk
+补采购资料,Completar
+查看钉钉原始资料,Ver datos originales de DingTalk
+补齐 ERP 的采购资料后，可创建草稿。钉钉原单不变。,Completa los datos de compra en el ERP para crear un borrador. La solicitud de DingTalk no cambia.
+钉钉审批尚未完成，只可查看原始资料。,La aprobación en DingTalk sigue en curso. Solo puedes consultar los datos originales.
+来源：审批服务主体,Empresa indicada en la aprobación
+审批服务主体,Empresa indicada en la aprobación
+审批服务主体：{0},Empresa en la aprobación: {0}
+公司不符,Empresa distinta
+已通过，待补单,Por completar
+原审批的服务主体与采购公司不一致，请先核对,La empresa de la aprobación no coincide con la empresa de compra. Revísala antes de continuar.
+采购订单与钉钉审批的关联不一致，请先核对,El vínculo entre la orden de compra y la aprobación de DingTalk no coincide. Revísalo antes de continuar.
+批量收货,Recibir varios pedidos
+批量选择,Seleccionar varios
+退出多选,Salir de la selección
+正在读取采购明细…,Cargando partidas de compra…
+规格 / 说明,Especificación / descripción
+打开采购订单,Abrir orden de compra
+展开订单明细,Ver partidas de las órdenes
+加工明细格式无法读取，请查看原审批。,No se pudieron leer las partidas de procesamiento. Consulta la aprobación original.
+没有权限查看采购明细,No tienes permiso para ver las partidas de compra.
+采购列表已更新，请刷新页面后查看明细。,Actualiza la página para ver las partidas en la nueva lista de compras.
+
+MES 物料清单建档,Registro de listas MES
+MES BOM Source Draft,Borrador de lista compartida MES
+MES BOM Registration,Registro de equivalencia MES
+请通过 MES 物料清单建档操作。,Usa el registro de listas MES para esta operación.
+没有物料清单建档权限。,No tienes permiso para registrar listas de materiales.
+MES 来源目录只读。,El catálogo de origen MES es de solo lectura.
+该成品不在此 MES 清单的适用范围内。,Este artículo no está dentro del alcance de esta lista MES.
+请重新选择 ERP 物料。,Vuelve a seleccionar el artículo ERP.
+MES 暂不可用，未写入 ERP。,MES no está disponible. No se guardaron cambios en el ERP.
+MES 适用范围待核对，未写入 ERP。,Revisa el alcance en MES. No se guardaron cambios en el ERP.
+MES 已发布版本或用料已变更，请刷新来源目录后重试。,Cambió la versión o la receta en MES. Actualiza el catálogo antes de continuar.
+请先核对成品、用料和单位。,Revisa el producto final y los materiales con sus unidades.
+ERP 草稿与 MES 用料不一致，未执行操作。,El borrador ERP no coincide con la receta MES. No se aplicó ningún cambio.
+草稿已变更，请重新核对。,El borrador cambió. Revísalo de nuevo.
+默认清单已变更，请重新核对。,La lista predeterminada cambió. Revísala de nuevo.
+该成品存在其他默认清单，请先核对。,Este artículo tiene otra lista predeterminada. Revísala antes de continuar.
+默认 BOM 对所有公司生效，此物料的公司归属待核对。,La lista predeterminada se aplica a todas las empresas. Verifica primero la empresa propietaria del artículo.
+该成品已有其他编码对应，请重新核对。,Este artículo ya está vinculado a otro código. Revisa la equivalencia.
+业务状态,Estado del pedido
+发货设置,Configuración de entrega
+收起产品明细,Ocultar partidas
+对客订单,Pedidos de clientes
+工厂履约单,Pedidos de surtido de fábrica
+分厂履约 · 原单暂停,Surtido por fábrica · pedido original en pausa
+查看分厂履约待审原单,Ver pedidos originales pendientes con surtido por fábrica
+生产公司,Empresa de producción
+请打开原单核对,Abra el pedido original para revisarlo
+筛选已改变，请重新导出。,Los filtros cambiaron. Exporte de nuevo.
+请选择物料编码。,Seleccione un código de artículo.
+Lines,Líneas,Stock movement
+Show all columns,Mostrar todas las columnas,Stock movement
+Simple view,Vista simple,Stock movement
+采购报价,Cotizaciones de compra
+Beneficiary company,Empresa beneficiaria
+Business unit,Unidad de negocio
+Logistics coordinator,Responsable de logística
+Pending dispatch to DingTalk,Por enviar a DingTalk
+Sending to DingTalk,Enviando a DingTalk
+Verifying DingTalk instance,Verificando la orden en DingTalk
+DingTalk configuration required,Revisar la configuración de DingTalk
+In DingTalk approval,En autorización en DingTalk
+Financial approval granted,Pago autorizado en DingTalk
+Returned by DingTalk,Devuelta por DingTalk
+Open DingTalk order,Abrir orden en DingTalk
+Resubmit DingTalk order,Reenviar orden a DingTalk
+Submit the same approved order terms as a new DingTalk revision?,¿Reenviar la orden a DingTalk con las condiciones autorizadas?
+Choose material or mould for each line.,Selecciona material o molde en cada partida.
+A requisition can contain up to 300 lines.,Cada requisición admite hasta 300 partidas.
+Enter the existing mould number from the mould application.,Captura el folio de molde de la solicitud de herramental.
+Choose a physical item in the matching material or mould group.,Selecciona un bien físico del grupo de materiales o moldes correspondiente.
+Choose a matching material or mould group.,Selecciona el grupo de materiales o moldes que corresponda.
+Confirm the exact existing mould application number.,Confirma el código original del molde.
+Choose an existing item or explicitly confirm creation.,Selecciona un artículo existente o confirma su alta.
+The six-digit FL series is exhausted.,Se agotó la serie FL de seis dígitos.
+The suggested FL code has changed. Review the new suggestion.,Cambió el folio FL disponible. Revisa y confirma el nuevo código.
+This code already exists. Review the item and select it explicitly.,El código ya existe. Revisa y selecciona el artículo registrado.
+The ERP naming rule changed the confirmed code.,La regla del ERP cambió el código confirmado. Revisa la configuración.
+This line already has a confirmed item.,Esta partida ya tiene un código confirmado.
+Purchasing must confirm every missing item code before approval.,Compras debe confirmar los códigos faltantes antes de enviar a autorización.
+Configure a verified DingTalk account for each purchasing and approval user.,Verifica las cuentas de DingTalk de compras y de los responsables de autorización.
+Configure a unique DingTalk account for each purchasing and approval user.,Vincula cada cuenta de DingTalk a un único usuario activo del ERP.
+Configure verified ERP user bindings for DingTalk.,Configura las cuentas verificadas de DingTalk en el ERP.
+"Select a named, enabled ERP user.",Selecciona un usuario personal activo del ERP.
+Change procurement assignments from the purchasing configuration.,Cambia los responsables en la configuración de autorizaciones de compras.
+Select the DingTalk financial approvers for this company.,Selecciona a quienes autorizan pagos de esta empresa en DingTalk.
+Select an existing ERP company.,Selecciona una empresa registrada en el ERP.
+Select an enabled unit.,Selecciona una unidad activa.
+The beneficiary's purchasing approval route is not enabled.,Falta habilitar las autorizaciones de compras de la empresa beneficiaria.
+The assigned quotation approver participated in this requisition.,El responsable participó en la requisición o cotización. Asigna a otra persona para autorizar.
+The approval route changed. Reopen the quotation and submit it again.,Cambió la ruta de autorización. Vuelve a abrir y enviar la cotización.
+The approval route changed. Review the original purchase terms.,Cambió la ruta de autorización. Revisa las condiciones de la orden.
+Confirm the business unit before recording supplier quotations.,Confirma la unidad de negocio antes de registrar cotizaciones.
+Use the purchasing item confirmation for group requisitions.,Vincula el artículo con la confirmación de código de compras.
+This quotation was replaced. Open the current quotation before deciding.,Cambió la cotización. Abre la versión vigente antes de autorizar.
+The submitting buyer cannot approve their own DingTalk order.,Quien envía la cotización no puede autorizar su propia orden en DingTalk.
+Configure the dedicated group purchase order template in DingTalk.,Configura el formato de DingTalk para órdenes de compra del grupo.
+Configure the DingTalk purchasing application's credentials.,Configura las credenciales de la aplicación de compras de DingTalk.
+DingTalk authorization failed.,Falló la autenticación de la aplicación de DingTalk.
+DingTalk did not return a verifiable response.,Falta confirmar la respuesta de DingTalk. Se verificará la orden.
+DingTalk did not return the approval instance ID.,DingTalk no devolvió el identificador. Se verificará la orden.
+Check the fields in the DingTalk order template.,Revisa los campos del formato de órdenes en DingTalk.
+The active DingTalk template is not the group purchase order template.,Revisa el formato de órdenes de compra del grupo.
+Confirm the buyer's DingTalk department.,Confirma el departamento de la persona de compras en DingTalk.
+DingTalk could not verify the approval route.,DingTalk no pudo verificar la ruta de autorización.
+The DingTalk route does not match the beneficiary's financial approvers.,La ruta de DingTalk no coincide con los responsables de la empresa beneficiaria.
+DingTalk returned an incomplete approval list.,La lista de autorizaciones de DingTalk está incompleta. Vuelve a verificarla.
+The DingTalk instance does not match the approved ERP order.,La orden en DingTalk no coincide con la autorizada en el ERP.
+The financial approvers have not all approved this order.,Faltan autorizaciones financieras para esta orden.
+DingTalk has not confirmed a payable order.,DingTalk aún no ha autorizado el pago de la orden.
+The order must match exactly one instance in its DingTalk template.,No se identificó una única instancia para la orden en el formato de DingTalk.
+The configured DingTalk enterprise or template has changed.,Cambió la empresa o el formato de DingTalk.
+The approval assignments or the buyer's binding changed.,Cambió el responsable o la cuenta de DingTalk de compras.
+DingTalk financial approval is required before paying order {0}.,Falta la autorización financiera en DingTalk para pagar la orden {0}.
+Only a returned order can be resubmitted.,Solo se puede reenviar la revisión vigente de una orden devuelta.
+The settlement company must match the approved beneficiary.,La empresa que liquida internamente debe ser la beneficiaria autorizada.
+Check the existing group order template before linking a new one.,Revisa el formato vigente de órdenes de compra del grupo.
+Check DingTalk for the previously requested template and enter its process code.,Verifica en DingTalk el formato solicitado antes y captura su código.
+"The purchase order is cancelled, closed or on hold.","La orden de compra está cancelada, cerrada o suspendida."
+应付（{0}）,Procesar ({0})
+办理阶段,Etapa
+业务日期,Fecha del documento
+单据编号,Folio
+单据编号 / 发票号 / 供应商,"Folio, factura o proveedor"
+累计预付款,Anticipos pagados
+未核销预付款,Anticipo por aplicar
+订单预付,Anticipo de orden
+已结清,Liquidado
+历史单据,Histórico
+订单草稿,Orden en borrador
+暂停付款,Pago en espera
+已订货,Pedido emitido
+选择单据,Seleccionar documento
+选择本页可办理单据,Seleccionar documentos disponibles en esta página
+分组办理,Procesar por grupo
+含其他单据,Incluye otros documentos
+选择付款草稿,Seleccionar un borrador de pago
+付款草稿,Borrador de pago
+草稿金额,Importe del borrador
+继续办理,Continuar
+可预付金额,Disponible para anticipo
+本次预付款,Anticipo a registrar
+确认预付,Confirmar anticipo
+确认按所列金额登记订单预付款？,¿Registrar los anticipos de estas órdenes por los importes indicados?
+没有可办理的余额，请刷新。,Ya no hay saldo disponible. Actualiza la lista.
+请先将订单预付款核销到应付单，再付剩余金额。,Aplica primero el anticipo de la orden a la factura y paga el saldo restante.
+已有付款草稿，请刷新并选择要继续办理的草稿。,Ya existe un borrador de pago. Actualiza la lista y elige el que deseas continuar.
+请选择办理单据,Selecciona los documentos que deseas procesar.
+办理其余 {0} 张,Procesar los {0} documentos restantes
+付款账户不可用,La cuenta de pago no está disponible
+请至少填写一笔正数金额。,Ingresa al menos un importe mayor que cero.
+请取消勾选零金额的首张单据，再添加付款凭证。,Quita de la selección el primer documento con importe cero y vuelve a adjuntar el comprobante.
+付款引用已改变，请刷新并重新选择。,Las referencias del pago cambiaron. Actualiza la lista y vuelve a seleccionar.
+已提交订单金额,Importe de órdenes confirmadas
+业务开始日期,Fecha del documento desde
+业务结束日期,Fecha del documento hasta
+采购应付单,Factura de compra
+采购明细,Detalle de la compra
+本次从哪个账户付款？,¿Desde qué cuenta se hará este pago?
+这笔业务已有 {0} 份未提交的付款草稿。选择实际付款账户后，可核对并继续使用已有草稿。,Hay {0} borradores de pago sin registrar. Seleccione la cuenta que se utilizará para revisar el pago.
+{0} 份草稿,Borradores: {0}
+查看已有草稿（{0}）,Ver los borradores existentes ({0})
+核对付款,Revisar el pago
+将使用的付款草稿,Borrador que se utilizará
+本次核销的单据,Documentos incluidos en este pago
+该账户有不同的付款草稿，请选择本次要使用的一份。,Esta cuenta tiene borradores con datos distintos. Seleccione el que corresponda a este pago.
+付款信息相同，默认使用最近的草稿,Los datos del pago coinciden. Se usará el borrador más reciente.
+已有草稿的账户或核销范围不适用于本次付款，请查看草稿详情。,La cuenta o los documentos de los borradores existentes no coinciden con este pago. Consulte sus detalles.
+单据明细,Detalle del documento
+批量办理,Procesar selección
+批量办理（{0}）,Procesar selección ({0})
+更换草稿,Cambiar borrador
+Confirm service acceptance before invoicing.,Confirma la aceptación del servicio antes de facturar.
+Enter the service acceptance report.,Registra el resultado de la aceptación.
+A service request cannot contain stock items.,La solicitud de servicio no admite artículos de inventario.
+Configure the non-stock service item before creating a service request.,Solicita a Administrator que habilite el artículo de servicio sin inventario.
+Select a service category.,Selecciona una categoría de servicio.
+Select a service purchase order.,Selecciona una orden de servicio válida.
+Select an active reviewer with order access and receipt submission permission.,El responsable debe poder consultar la orden y confirmar la recepción.
+"Specify one service, its currency and required date.","Indica un servicio, la moneda y la fecha requerida."
+The selected reference changed. Choose it again or create without a reference.,La referencia cambió. Selecciónala de nuevo o crea la solicitud sin referencia.
+Invalid procurement type.,Selecciona el tipo de compra.
+服务采购,Compra de servicios
+生产采购,Compras de producción
+日常采购,Compras de uso diario
+其他采购,Otras compras
+混合采购,Compras mixtas
+A service request cannot contain stock items or subcontracting.,Separa los bienes y la maquila de la solicitud de servicio.
+Service month,Mes de inicio del periodo
+DingTalk contract number,Folio del contrato en DingTalk
+Service Contract,Contrato de servicios
+"Select a signed, active contract for this supplier.",Elige un contrato firmado y vigente del proveedor.
+Check the original service contract and its currency.,Verifica el contrato original y su moneda.
+Enter the original DingTalk approval number and contract line number.,Captura el folio original de DingTalk y el número de partida del contrato.
+Use YYYY-MM for the first service month.,Usa AAAA-MM para el primer mes de servicio.
+Enter amounts at the precision of the contract currency.,Usa los decimales de la moneda del contrato.
+All service months must be within the signed term.,Cada periodo debe coincidir con el ciclo y la vigencia del contrato.
+The original contract or its registered limits differ.,El contrato original o los límites registrados no coinciden.
+This contract line already covers a selected month.,La partida ya cubre uno de estos periodos.
+The contract limit would be exceeded.,El importe supera el saldo disponible del contrato.
+The contract terms changed. Check the original again.,Las condiciones o las fechas no coinciden. Verifica el original.
+Select a monthly service contract.,Elige un contrato de servicio periódico.
+Confirm one service month at the approved contract rate.,Acepta y factura un periodo a la vez con la tarifa autorizada.
+Select a valid service month that has started.,Selecciona un periodo válido que ya haya comenzado.
+This period already has an acceptance or invoice.,Ya existe una aceptación o factura para este periodo.
+Confirm the verified contract price and limit before approval.,Confirma la tarifa y el límite del contrato antes de autorizar.
+Service original SHA-256,SHA-256 del contrato original
+No accessible approved DingTalk contract original was found.,No hay originales de contratos aprobados en DingTalk disponibles para consultar.
+The selected original or its approval changed. Check the contract again.,El original o su autorización ha cambiado. Vuelve a verificar el contrato.
+Assign the legal company on the source before using its contract price.,Confirma la unidad de negocio en el documento de origen antes de aplicar la tarifa.
+Select a valid monthly billing cycle.,Indica un número entero positivo de meses por periodo.
+The available contract balance changed. Review the price again.,El saldo disponible del contrato cambió. Revisa la cotización de nuevo.
+货物采购,Compra de bienes
+生产性采购,Compras para producción
+非生产性采购,Compras no productivas
+设备工程与研发需求,"Solicitudes de equipos, obras e I+D"
+货物采购需求,Solicitudes de bienes
+服务采购需求,Solicitudes de servicios
+货物采购报价,Cotizaciones de bienes
+服务采购报价,Cotizaciones de servicios
+海外成本批次,Lote de costos internacionales
+全部采购类型,Todos los tipos de compra
+请通过服务订单验收。,Registra la aceptación desde la orden de servicio.
+不支持的采购类型。,Tipo de compra no válido.
+服务验收,Aceptación del servicio
+待验收,Por aceptar
+已验收,Aceptado
+关联服务验收,Aceptaciones vinculadas
+"Check the service references, dates and units. Periods cannot overlap.","Revisa las referencias, fechas y cantidades. Los periodos no se pueden superponer."
+Choose a service billing method.,Selecciona la modalidad de cobro del servicio.
+Choose a started service period and its exact approved quantity.,Elige un periodo que ya haya iniciado y la cantidad exacta autorizada.
+Settle one service period at the approved rate.,Liquida un periodo a la vez con la tarifa autorizada.
+The advance exceeds the approved amount.,El anticipo excede el importe autorizado.
+The scheduled quantity must equal the requested quantity.,La suma de las cantidades por periodo debe coincidir con la solicitada.
+Choose a deposit voucher with a bank and a refundable asset account.,Elige una póliza con una cuenta bancaria y una cuenta de activo para depósitos en garantía.
+Choose a submitted deposit voucher for the same company and currency.,Selecciona una póliza de depósito registrada para la misma empresa y moneda.
+The deposit and bank movement must balance.,El depósito debe cuadrar con el movimiento bancario.
+The deposit belongs to another supplier.,El depósito corresponde a otro proveedor.
+The refund exceeds the deposit balance.,La devolución excede el saldo del depósito.
+This deposit voucher already belongs to another order.,Esta póliza de depósito ya está vinculada a otra orden.
+Choose material import or finished goods export for the logistics service.,Selecciona importación de materiales o exportación de productos terminados.
+Refresh the settlement before changing its source.,Actualiza la liquidación antes de cambiar su origen.
+Select a current allocated fee in the invoice currency for the same net amount.,Selecciona un cargo vigente ya distribuido con el mismo importe neto y moneda que la factura.
+The overseas cost workbench is unavailable.,El panel de costos internacionales no está disponible.
+This overseas fee already has a source invoice line.,Este cargo ya tiene una partida de factura vinculada.
+Production material request,Solicitud de materiales de producción
+Finished SKU,SKU final
+MES recipe ID,ID de receta de MES
+MES route / BOM,Ruta / BOM de MES
+MES operation ID,ID de operación de MES
+MES operation,Operación de MES
+Processing lot,Lote de maquila
+Processing fee basis,Base de cobro de maquila
+Units held for rework,Unidades que quedan en retrabajo
+Reworked units inspected,Unidades retrabajadas recibidas
+A settlement already exists for this processing receipt.,Esta recepción de maquila ya tiene un documento de liquidación.
+Check the ODT and production company in MES.,Verifica la ODT y la empresa de producción en MES.
+Check the material consumption against the stage BOM.,El consumo no coincide con la BOM de la operación.
+"Check the output SKU, quantity and net processing rate.","Verifica el SKU de salida, la cantidad y la tarifa neta de maquila."
+Check the processing quantity and fee basis.,Indica la cantidad y la base de cobro.
+Check the quantity held for rework.,Las piezas retrabajadas superan el saldo en retrabajo o lo recibido.
+"Enter accepted units and non-negative rejects, loss and rework.","Ingresa unidades aceptadas. Los rechazos, la merma y el retrabajo no pueden ser negativos."
+No accepted units remain to return.,No quedan unidades aceptadas por devolver.
+One processing lot must match one purchase line and its supplier warehouse.,Asocia cada lote con una partida de compra y su almacén del proveedor.
+Open the combined receipt to create the bill.,Abre la recepción consolidada para crear la factura.
+Processing lot references cannot be changed.,No se puede cambiar el origen del lote.
+Receive each processing lot separately.,Recibe cada lote de maquila por separado.
+Receive the processing lot before settling its service fee.,Registra la recepción en Maquila antes de facturar el servicio.
+Return only accepted units against their original receipt.,Devuelve únicamente las piezas aceptadas contra su recepción original.
+Reverse downstream processing documents first.,Primero cancela los documentos posteriores de la maquila.
+Reverse the linked processing bill and service receipt before returning goods.,"Antes de devolver, cancela la factura y la recepción del servicio de maquila."
+Select a published MES recipe and operation for this SKU.,Elige una receta y operación publicadas en MES para este SKU.
+Select a separate warehouse for rejected units.,Selecciona un almacén distinto para los rechazos.
+Select a submitted processing order.,Selecciona una orden de maquila confirmada.
+Select a submitted processing receipt.,Selecciona una recepción de maquila confirmada.
+Select a submitted subcontract purchase order with a supplier warehouse.,Elige una orden de compra de maquila confirmada con almacén de proveedor.
+Select an active single-output stage BOM of the same factory.,Selecciona una BOM activa de una sola salida de esta planta.
+Settle only the agreed processing quantity and rate.,La cantidad o tarifa de maquila no coincide con lo acordado.
+The MES route or ODT has changed. Check the production order.,La ruta o la ODT cambió en MES. Verifica la orden de producción.
+The finished SKU must appear on the MES material request.,El SKU final no figura en la solicitud de materiales de MES.
+The output SKU does not match the MES product and model.,El SKU de salida no coincide con el producto o modelo de MES.
+The processing company does not match.,La empresa de maquila no coincide.
+The processing lot quantity has been exceeded.,La cantidad supera el lote de maquila.
+The processing rate or SKU differs from the purchase order.,La tarifa o el SKU no coincide con la orden de compra.
+This lot does not have enough stock at the supplier.,El proveedor no tiene suficientes existencias de este lote.
+This processing lot already exists.,Este lote de maquila ya existe.
+Unknown processing action.,Acción de maquila no válida.
+Use a processing order in the factory currency.,Selecciona una orden en la moneda de la planta.
+Use a source warehouse of the production company.,Selecciona un almacén de origen de la empresa de producción.
+Use a submitted material request of the production company.,Elige una solicitud de materiales confirmada de la empresa de producción.
+Use the submitted processing service receipt.,Primero confirma la recepción del servicio de maquila.
+Use the supplier warehouse and supplied items of this processing lot.,Usa el almacén del proveedor y los materiales de este lote.
+委外加工,Maquila
+请通过委外加工收货。,Registra la recepción en Maquila.
+Project purchase type,Tipo de compra de proyecto
+Product / SKU,Producto / SKU
+Warranty retention (%),Retención de garantía (%)
+Warranty retention,Retención de garantía
+Retention due date,Vencimiento de la garantía
+Finance treatment,Criterio contable
+Equipment delivery,Entrega del equipo
+Installation completed,Instalación terminada
+Trial completed,Prueba terminada
+Acceptance milestone,Hito de recepción
+Equipment,Equipo
+Mould,Molde
+Construction,Obra
+License,Licencia de largo plazo
+Trial,Prueba de molde
+Sample,Muestra
+Materials,Materiales
+Testing,Pruebas
+External,Servicio externo
+Capitalize,Capitalizar
+Record project decisions in the purchasing workspace.,Registra las decisiones en el espacio de compras.
+Submitted project terms cannot be edited.,Las condiciones confirmadas no se pueden modificar.
+Select a project purchase type.,Selecciona el tipo de compra de proyecto.
+Select a project of the ordering company.,Selecciona un proyecto vigente de la empresa de la orden.
+Use one project per order.,Usa un solo proyecto por orden.
+Enter the product for this research purchase.,Indica el producto de I+D.
+Use service procurement for subscriptions and the original process for subcontracting.,Registra las suscripciones en Servicios y la maquila en su propio proceso.
+Use non-stock work items for milestones.,Usa partidas sin inventario para los hitos de obra.
+"Check the retention percentage, release date and company currency.","Verifica el porcentaje, el vencimiento y la moneda base de la empresa."
+Use one project order per acceptance or invoice.,Usa una sola orden de proyecto por recepción o factura.
+Check the company and project on each line.,Revisa la empresa y el proyecto de cada partida.
+Finance must confirm the accounting treatment.,Finanzas debe confirmar el tratamiento contable.
+Match the invoice account to the finance decision.,La cuenta de la factura debe coincidir con el criterio contable.
+"Complete delivery, installation and trial before acceptance.","Completa la entrega, instalación y prueba antes de la recepción."
+Enter the acceptance report.,Registra el resultado de la recepción.
+Invoice the submitted project acceptance first.,Factura la recepción de proyecto confirmada.
+Accept one order line at a time.,Recibe una partida de la orden a la vez.
+"Check the order line, quantity and price.","Revisa la partida, cantidad y precio."
+Enter the milestone reference.,Indica la referencia del hito.
+This milestone already has an acceptance.,Este hito ya tiene una recepción.
+Invoice one acceptance at a time.,Factura una recepción a la vez.
+Invoice the exact accepted quantity and price.,Factura la cantidad y el precio aceptados.
+This acceptance already has an invoice.,Esta recepción ya tiene factura.
+Keep the warranty amount unpaid until release.,Mantén la retención sin pagar hasta su vencimiento.
+Choose a project purchase order.,Selecciona una orden de compra de proyecto.
+Choose a purchase order draft.,Selecciona un borrador de orden de compra.
+Select an accounting treatment.,Selecciona el tratamiento contable.
+Match the finance decision to the fixed asset flag on each item.,Verifica el indicador de activo fijo de cada partida y el criterio contable.
+Select the next equipment step.,Selecciona el siguiente paso.
+Complete each equipment step in date order.,"Confirma la entrega, instalación y prueba en orden cronológico."
+This step has already been confirmed.,Este paso ya se confirmó.
+Review the existing acceptance draft first.,Revisa primero el borrador de recepción.
+Select a submitted acceptance.,Selecciona una recepción confirmada.
+Use a fixed asset item.,Usa un artículo de activo fijo.
+Create individual asset cards from the receipt.,Crea una ficha de activo por unidad desde la recepción.
+Use project acceptance for this order.,"Registra la recepción en Equipos, obras e I+D."
+设备工程与研发,"Equipos, obras e I+D"
+设备与工程,Equipos y obras
+Enable subcontracting on the output SKU before placing this order.,Activa la subcontratación del artículo de salida antes de enviar la orden.
+Submit an active stage BOM for the output SKU in this company before subcontracting.,"Antes de asignar la maquila, confirma y activa la BOM de la operación para el SKU de salida en esta empresa."
+Select an enabled fixed asset item with an asset category before capitalization.,"Para capitalizar, selecciona un artículo de activo fijo habilitado con su categoría."
+Assign an asset category to the fixed asset item.,Asigna una categoría al artículo de activo fijo.
+Complete the asset category accounts for this company before purchasing a fixed asset.,"Completa las cuentas de activo fijo, depreciación y obra en curso que correspondan a la categoría en esta empresa."
+Select a storage location for each fixed asset before acceptance.,"Antes de la recepción, selecciona una ubicación específica para cada activo fijo."
+Create a storage location for fixed assets first.,Primero crea una ubicación para los activos fijos.
+"The MES version or operation materials have changed. Refresh the published bill and preview again.","La versión o los materiales de la operación cambiaron en MES. Actualiza la BOM publicada y vuelve a consultar."
+"The product or output SKU does not belong to the production company.","El producto o SKU de salida no corresponde a la empresa de producción."
+"MES does not define a unique reportable output and input ratio for this operation.","Esta operación no permite un reporte independiente o falta definir la salida y la proporción de insumos en MES."
+"The operation BOM must match the purchase line, factory, finished SKU and MES operation.","La BOM debe coincidir con la partida de compra, la empresa, el SKU terminado y la operación de MES."
+"The lot cannot be issued at the current precision. Use multiples of {0} units.","Para conservar la precisión de los materiales, usa múltiplos de {0} unidades."
+"Select the specific operation BOM from the MES preview for this output SKU.","Hay varias BOM para este SKU. Crea la orden desde la vista previa de la operación de MES."
+"Complete the stock item and unit mappings for this operation before activation.","Completa los artículos y las unidades de inventario de la operación antes de activarla."
+"Purchase approval settings are not installed.","La configuración de aprobación de compras no está instalada."
+"Invalid approval list.","La lista de responsables no es válida."
+"The approver is not available for this company.","La persona seleccionada no está disponible para esta empresa."
+"Approval settings changed. Reopen the flow before saving.","El flujo ha cambiado. Vuelve a abrirlo antes de guardar."
+"No eligible demand approver. Check company, applicant and DingTalk binding.","No hay responsables disponibles. Revisa la empresa, el solicitante y el vínculo con DingTalk."
+"No independent quotation approver. Check the applicant, buyer and participants.","Elige a alguien que no haya participado en la solicitud, la compra ni la cotización."
+"Approval Flows","Flujos de aprobación"
+"Approvers","Responsables de aprobación"
+"No eligible approver","No hay responsables disponibles"
+"Approval settings are not installed.","Los flujos de aprobación aún no están instalados."
+"No independent approver is available for this company and document.","No hay un responsable independiente. Revisa el autor, la empresa y los permisos."
+"Only the assigned approver can decide on this document.","Solo un responsable asignado puede aprobar o rechazar este documento."
+"Save the draft first so an assigned approver can submit it.","Guarda el borrador para que lo revise y lo envíe un responsable asignado."
+"Select a buyer with purchase order permissions for this company.","Selecciona un comprador con permisos para órdenes de compra en esta empresa."
+Logistics,Logística
+物流,Logística
+物流单,Embarque
+DLP Shipment,Embarque
+海运 DDP,Marítimo DDP
+海运,Marítimo
+空运 DDP,Aéreo DDP
+空运,Aéreo
+快递,Mensajería
+全部物流,Todos los embarques
+基本信息,Datos generales
+收货公司,Empresa receptora
+运输方式,Transporte
+物流负责人,Responsable de logística
+发货计划,Plan de envío
+起运地,Origen
+收货地址,Dirección de entrega
+物流状态,Estado del envío
+货代,Agente de carga
+承运商,Transportista
+发票号,Factura
+报价已含项目,Conceptos incluidos
+运输单号,Guías y contenedores
+运单号及运输段（每行一个）,Guías por tramo (una por línea)
+提单号,Conocimiento de embarque
+柜号、封号及柜型（每柜一行）,"Contenedor, sello y tipo (uno por línea)"
+免柜天数,Días libres
+箱数,Bultos
+整票毛重 (kg),Peso bruto total (kg)
+计费重量 (kg),Peso facturable (kg)
+货物与采购,Mercancía y compras
+发货明细,Artículos enviados
+运输轨迹,Trayecto
+起运港,Puerto de salida
+目的港,Puerto de destino
+清关代理,Agente aduanal
+订柜日期,Reserva
+交货给货代,Entrega al agente
+装柜日期,Carga
+预计发货,Salida prevista
+实际发货,Salida real
+预计到港,Llegada prevista a puerto
+实际到港,Llegada real a puerto
+清关日期,Despacho de aduana
+提货日期,Recolección
+预计到厂,Entrega prevista
+实际到厂,Entrega real
+异常及处理说明,Incidencia y seguimiento
+收货记录,Recepciones
+签收及入库明细,Comprobantes
+费用与分摊,Gastos y prorrateo
+成本批次,Lote de costos
+附件与记录,Archivos e historial
+装箱单,Lista de empaque
+物流备注,Observaciones
+原始记录,Registro de origen
+审批及作废说明,Decisión y motivo
+指定审批人,Aprobadores
+审批人,Aprobó
+历史归档,Histórico
+来源行键,Clave de origen
+审批实例标识,Instancia de aprobación
+审批来源批次,Lote de origen
+采购货物,Compra
+样品,Muestra
+货物来源,Tipo de mercancía
+订单行,Partida de compra
+货物描述,Descripción
+实发数量,Cantidad enviada
+发货单位,Unidad de envío
+实发毛重 (kg),Peso bruto enviado (kg)
+体积 (m³),Volumen (m³)
+接收与费用归属,Recepción y responsable del gasto
+直接签收,Firma de recibido
+样品入库,Entrada de muestra
+收货方式,Recepción
+接收人,Destinatario
+用途,Uso previsto
+费用项目,Proyecto
+承担部门,Departamento
+货物行,Partida
+收货物料,Artículo
+实收数量,Cantidad recibida
+办理方式,Operación
+凭证类型,Tipo de comprobante
+收货凭证,Documento de recepción
+凭证明细,Partida de recepción
+经办人,Responsable
+收货时间,Fecha de recepción
+签收说明,Nota de recepción
+收货批号,Clave de recepción
+更正人,Corregido por
+七天内到厂,Llegada en 7 días
+仅可删除没有关联业务的空闲草稿,Solo se eliminan borradores sin vínculos
+仅可绑定未关联的同公司草稿,Selecciona un borrador sin vínculos de la misma empresa
+仅限指定接收人签收,Solo puede firmar el destinatario asignado
+仅限指定的独立审批人办理,Solo puede decidir el aprobador independiente asignado
+从钉钉关联,Vincular desde DingTalk
+作废,Anular
+入库内容与本票不符，请先撤回原草稿再办理,La recepción no coincide con el envío. Retira el borrador para corregirla
+入库草稿已创建，请打开原单核实提交,Borrador creado. Abre la recepción para revisarla y enviarla
+全部状态,Todos los estados
+共 {0} 票,{0} embarques
+关联原成本批次,Vincular lote de costos
+关联物流,Embarques vinculados
+关联钉钉物流,Vincular envío de DingTalk
+分摊费用,Gastos prorrateados
+创建成本草稿,Crear borrador de costos
+到厂待收,Por recibir en planta
+剩余待收,Pendiente de recibir
+加入本票,Agregar al envío
+加载中,Cargando
+加载失败，请重试,Error de carga. Vuelve a intentar
+单据已更新，请刷新后重试,El documento cambió. Actualiza la página
+历史台账预览,Vista previa del histórico
+历史物流,Histórico de envíos
+原因,Motivo
+双清,Despacho doble
+发货日期,Fecha de envío
+可安排数量,Disponible para envío
+同一审批拆票时填写原因,Motivo de dividir la aprobación en varios envíos
+存在同号记录，请在原物流单核对后关联,Existe el mismo número. Revisa el embarque original antes de vincularlo
+安排发货,Programar envío
+实收数量无效,Cantidad recibida inválida
+实收数量超过本票剩余数量，请核对入库草稿,La cantidad supera el saldo del embarque. Revisa los borradores
+实际发货后才能创建成本草稿,Solo puedes crear costos después de despachar
+实际日期,Fecha real
+实际日期不能晚于今天,La fecha real no puede ser futura
+导出当前筛选,Exportar selección
+将勾选行归档,Archivar filas seleccionadas
+将本票发货明细带入海外成本核算？,¿Enviar los artículos de este embarque al cálculo de costos?
+已作废,Anulado
+已保存的物流单不能更换收货公司,No puedes cambiar la empresa receptora guardada
+已到厂,En planta
+已到港,En puerto
+已归档,Archivado
+已收齐行数,Partidas completas
+已有同号物流,Número de envío existente
+已有物流单，请核对关联或填写拆票原因,Ya hay un envío. Revisa los vínculos o indica el motivo de la división
+已有相同单号的成本批次，请核对后关联,Existe un lote con el mismo número. Revísalo antes de vincularlo
+已逾期,Con retraso
+归档不创建订单、库存或费用，每次最多勾选100行,"Archiva hasta 100 filas sin crear pedidos, movimientos ni gastos"
+归档或作废单据只读,Registros archivados o anulados de solo lectura
+当前条件下没有物流单,No hay embarques con estos filtros
+待关联采购,Por vincular a compras
+待发货,Por despachar
+待审批,Por aprobar
+快递含双清标记,Mensajería con despacho incluido
+成本待核,Revisar costos
+成本状态,Estado del costo
+截止日期,Hasta
+打开完整工作台,Abrir panel completo
+承运商与运输方式冲突,El transportista no coincide con el transporte
+提交发货审批,Enviar a aprobación
+搜索物流,Buscar embarques
+搜索运单、物料、项目、审批号或货代,"Guía, artículo, proyecto, aprobación o agente"
+撤回,Retirar
+收货明细重复或无效,Partida de recepción duplicada o inválida
+新建物流,Nuevo embarque
+无效的收货批号,Clave de recepción inválida
+无权访问此收货公司,Sin acceso a la empresa receptora
+无核算权限,Sin acceso a costos
+日期倒置,Fechas invertidas
+更新运输进度,Actualizar trayecto
+更正签收,Corregir firma
+未识别历史台账表头,Formato histórico desconocido
+本次发货超过订单行可安排数量,La cantidad excede el saldo disponible del pedido
+本次收货,Recibir mercancía
+本票货值,Valor del envío
+来源变化或有重复记录，请重新预览,Cambió el origen o hay duplicados. Actualiza la vista previa
+样品运费 (CNY),Flete de muestras (CNY)
+样品需填品名、用途、毛重及唯一的项目或部门,"Indica producto, uso, peso bruto y un proyecto o departamento"
+核实钉钉审批,Verificar aprobación de DingTalk
+核对多段运单,Verificar guías por tramo
+核对收货,Revisar recepción
+核对装箱单链接,Revisar enlace de empaque
+此成本批次已有物流单，请核对拆票范围,El lote ya tiene un envío. Revisa el alcance de la división
+每次勾选一至一百条记录,Selecciona entre 1 y 100 filas
+没有可安排的数量,No hay unidades disponibles para envío
+派送中,En reparto
+添加采购订单,Agregar orden de compra
+清关中,En aduana
+物流状态已改变，请刷新后重试,El estado cambió. Actualiza la página
+物流状态无效,Estado inválido
+直接费用,Gastos directos
+私有历史台账 XLSX,Archivo XLSX privado
+签收立即生效，库存单据保存为草稿，提交后增加库存。,La firma se registra ahora. El inventario cambia al confirmar los borradores
+综合成本 (CNY),Costo integral (CNY)
+缺单号,Sin número de guía
+请从采购订单选择正确且不重复的物料行,Selecciona partidas válidas de compra sin duplicados
+请优先核对已有钉钉成本批次,Revisa primero el lote de DingTalk
+请使用物流操作更新状态和凭证,Usa las acciones de logística para cambiar el estado y las referencias
+请先保存物流单,Guarda primero el embarque
+请先在审批流中配置独立的物流审批人,Configura un aprobador independiente de logística
+请先在核算工作台创建可调整的草稿版本,Crea un borrador de ajuste en el panel de costos
+请先撤回审批或核对关联单据后再调整发货明细,Retira la aprobación o revisa los documentos antes de cambiar el embarque
+请先核对关联凭证并填写作废原因,Revisa los vínculos e indica el motivo de anulación
+请先核对已有入库草稿,Revisa el borrador de recepción existente
+请先核对货物来源,Revisa el origen de la mercancía
+请先核对货运方式,Revisa el tipo de transporte
+请先确认发货,Confirma la salida
+请先选择收货公司,Selecciona la empresa receptora
+请关联采购订单行,Vincula la partida de compra
+请刷新物流单并核对到厂状态,Actualiza y verifica la llegada a planta
+请勾选明细并核对可安排数量,Selecciona las partidas y comprueba el saldo
+请勾选本次实收的货物,Selecciona los artículos recibidos
+请在成本工作台核对样品编码、单位、实发量及毛重,"Revisa el código, unidad, cantidad y peso de las muestras en costos"
+请填写原因,Indica el motivo
+请填写运单号、提单号或柜号,"Indica guía, conocimiento de embarque o contenedor"
+请指定签收人或入库物料,Asigna el destinatario o artículo de inventario
+请按物流收货明细办理入库,Registra la entrada según las partidas de logística
+请核实国际物流审批实例,Verifica la aprobación de logística internacional
+请核对原始入库凭证,Verifica el comprobante de entrada
+请核对实发数量和毛重,Verifica cantidad y peso bruto
+请核对实际运输日期的先后顺序,Verifica el orden de las fechas reales
+请核对整票和明细毛重,Verifica los pesos de las partidas y del embarque
+请核对签收记录并填写原因,Revisa la firma e indica el motivo
+请添加发货明细,Agrega artículos al envío
+请选择历史台账 XLSX 文件,Selecciona un archivo histórico XLSX
+请选择实际收货公司的采购订单,Elige una orden de la empresa receptora
+请选择库存物料,Selecciona un artículo de inventario
+请选择收货公司的可用明细仓库,Selecciona un almacén activo de la empresa receptora
+请选择明细，入库行需填仓库,Elige las partidas y el almacén para las entradas
+请选择样品收货方式,Elige cómo recibir la muestra
+费用,Gastos
+费用归属,Asignación del gasto
+资料、费用与核算,"Documentos, gastos y cálculo"
+运单号 / 柜号,Guía / Contenedor
+运费待核,Flete por revisar
+运输中,En tránsito
+运输异常,Incidencias
+运输方式待核,Revisar transporte
+选择订单明细,Elegir partidas
+通过发货,Autorizar envío
+部分订单行不再可收，请刷新,Algunas partidas ya no están disponibles. Actualiza
+采购入库数量已变化，请刷新,Cambió la cantidad recibida. Actualiza
+采购订单未生效或已关闭,Orden no aprobada o cerrada
+重置,Restablecer
+钉钉审批,Aprobación DingTalk
+钉钉审批未通过或来源已变化，请先核对,La aprobación de DingTalk está pendiente o cambió el origen
+钉钉已通过,DingTalk aprobado
+钉钉待核对,Verificar DingTalk
+钉钉来源不一致,Orígenes de DingTalk distintos
+钉钉物流批次,Lote logístico de DingTalk
+项目或部门与收货公司不一致,Proyecto o departamento de otra empresa
+预览本票分摊,Previsualizar prorrateo
+ERP 创建日期,Fecha de creación en el ERP
+ERP 审批发起时间,Fecha de solicitud de autorización en el ERP
+关联已有采购入库,Vincular una recepción de compra existente
+原入库单行与本票订单、单位或剩余数量不符,La recepción no coincide con las órdenes o unidades de este embarque o supera el saldo pendiente
+发起日期,Fecha de solicitud
+国际运输需求,Transporte internacional
+实际发货后才能关联成本批次,El lote de costos se puede vincular después del despacho
+待安排采购,Órdenes por embarcar
+成本批次正在编辑，请结束编辑后重新关联,Finaliza la edición del lote de costos antes de vincularlo
+日期依据,Origen de la fecha
+暂估汇率,Tipo de cambio estimado
+本地采购,Compra local
+需国际运输,Requiere transporte internacional
+订单已标为本地采购，请先核对国际运输需求,La orden indica compra local. Revisa si requiere transporte internacional
+订单或物流占用已变化，请刷新后重新核对可安排数量,La disponibilidad cambió. Actualiza y revisa la cantidad por embarcar
+该入库单已关联物流，请核对原凭证,Esta recepción ya está vinculada. Revisa el comprobante original
+请核对收货公司、到厂状态及原入库单,"Verifica la empresa receptora, la llegada y el comprobante original"
+请核对本票和成本批次的明细范围,Verifica las partidas del embarque y del lote de costos
+请核对订单、物料、单位、实发量及毛重,"Verifica la orden, el artículo, la unidad, la cantidad enviada y el peso bruto"
+采购入库单,Recepción de compra
+项目或部门,Proyecto o departamento
+Logistics User,Usuario de logística
+Logistics Manager,Responsable de logística
+发货月份,Mes de envío
+已退回数量,Cantidad devuelta
+待补毛重或归属,Falta peso o asignación
+按公司和发货日期汇总当前已确认版本,Versiones confirmadas vigentes por empresa y fecha de envío
+收货差异,Diferencias de recepción
+样品运费汇总,Flete de muestras
+样品需填品名及用途,Indica el nombre de la muestra y su uso
+请在工作台查看历史版本,Consulta las versiones históricas en el panel de costos
+请核对待补的物流明细,Revisa los datos pendientes del embarque
+请补全毛重及费用归属,Completa el peso bruto y la asignación de gastos
+请选择项目或部门其中一项,Elige un proyecto o un departamento
+没有已确认的样品运费,No hay fletes de muestras confirmados
+待关联成本批次,Lotes de costos sin vincular
+按台账搜索词筛选，请核对后从原物流单关联,Se usa el término de búsqueda del registro. Verifica y vincula desde el embarque original.
+请核对钉钉物流来源,Verifica el origen del embarque en DingTalk
+物流与原采购申请不一致，请重新核对,El embarque no coincide con la solicitud de compra original. Verifica los datos.
+报销申请仅供追溯，不能转采购订单,Las solicitudes de reembolso solo sirven de referencia y no generan órdenes de compra.
+原申请类型或状态不支持货物转单,El tipo o estado de la solicitud original impide generar una orden de compra de mercancías.
+请核实货物编码、单位和数量,Verifica los códigos de artículo y sus unidades y cantidades
+单位不一致,Las unidades no coinciden
+未匹配到物料编码,No se encontró el código del artículo
+订单行不唯一,Hay varias partidas posibles en las órdenes de compra
+草稿已调整或包含其他来源，请从原单核对后关联,El borrador se modificó o tiene otros orígenes. Verifica el documento original antes de vincularlo.
+草稿缺少本票订单行，请核对,Faltan partidas de este embarque en el borrador. Revísalo.
+入库草稿已变化，请重新预览,El borrador de recepción cambió. Vuelve a consultar la vista previa.
+复用入库草稿,Usar el borrador de recepción existente
+未收数量保留在订单上，数量为零的行将移出本次草稿。,Las cantidades pendientes quedan en la orden. Las partidas en cero se eliminarán de este borrador.
+入库草稿已保存，请打开原单核实提交,Se guardó el borrador de recepción. Abre el documento original para revisarlo y enviarlo.
+核对采购申请与本票货物,Comparar la solicitud de compra con la mercancía del embarque
+打开采购需求,Abrir la requisición de compra
+送采购需求审批,Enviar la requisición a aprobación
+将整张原申请送采购需求审批，选商审批通过后再生成订单。,Se enviará la solicitud original completa a aprobación. La orden se generará tras aprobar la selección del proveedor.
+未找到同公司申请，请核对采购主体、原审批或访问权限,No se encontró una solicitud de la misma empresa. Revisa la empresa compradora y tus permisos de acceso a la aprobación original.
+尚无可发货订单，先按采购申请核对编码、数量和单位,Todavía no hay órdenes disponibles para envío. Revisa los códigos de artículo y sus cantidades y unidades en la solicitud.
+按本票数量带入,Usar las cantidades del embarque
+核对关联采购,Revisar compras vinculadas
+同步本地审批状态,Actualizar el estado desde el registro local
+仓库确认,Confirmación de almacén
+入库审核,Aprobación de la recepción
+ERP 入库以已提交凭证为准,El ERP solo reconoce recepciones con comprobantes enviados
+无权限,Acceso denegado
+进行中,En curso
+订单可安排数量,Cantidad disponible para envío en la orden
+物料或物流已变化，请重新核对,Los artículos o el embarque cambiaron. Verifica los datos de nuevo.
+原申请行数,Partidas de la solicitud original
+按原编码补建物料,Crear artículo con el código original
+已按原编码补建物料,Artículo creado con el código original
+型号待核对,Modelo por verificar
+请先核对原申请的物料编码、型号和单位,Verifica los códigos de artículo y los modelos y unidades de la solicitud original antes de aprobar.
+物流台账,Registro de embarques
+查看原成本批次,Ver lote de costos de origen
+待关联,Por vincular
+请先保存当前批次的修改,Guarda primero los cambios del lote actual
+"历史物流 · {0} 份 Excel","Histórico · {0} Excel"
+"已归档物流","Envíos archivados"
+"全部年份","Todos los años"
+"全部工作簿","Todos los libros"
+"工作表 / 行号","Hoja / fila"
+"同号物流单","Envíos con el mismo número"
+"核对提示","Por verificar"
+"Excel 原表 · 只读","Excel original · Solo lectura"
+"共 {0} 行","{0} filas"
+"查看原表记录","Ver fila original"
+"当前物流","Envíos activos"
+"搜索运单、柜号、发票或货物","Buscar guía, contenedor, factura o producto"
+"未找到匹配的原表记录","No hay filas que coincidan con estos filtros"
+"毛重 (kg)","Peso bruto (kg)"
+"运费总额","Flete total"
+"运费币种","Moneda de flete"
+"清关费","Despacho aduanal"
+"清关币种","Moneda aduana"
+"单价 (CNY/kg)","Tarifa / kg (CNY/kg)"
+"保费 (CNY)","Seguro (CNY)"
+"提货费 (CNY)","Recolección (CNY)"
+"其他费用 (CNY)","Otros gastos (CNY)"
+"封号","Sello"
+"柜型","Tipo de contenedor"
+"海运费 (USD)","Flete marítimo (USD)"
+"运杂费 (CNY)","Gastos de flete (CNY)"
+"申报金额 (USD)","Valor declarado (USD)"
+"日期格式待核","Verificar formato de fecha"
+"数量或重量待核","Verificar cantidad o peso"
+"费用币种待核","Verificar moneda del gasto"
+"收货公司不一致","La empresa receptora no coincide"
+"下载物流模板","Descargar plantilla"
+"运杂费","Gastos de flete"
+"预计抵达墨西哥","Llegada prevista a México"
+"实际抵达墨西哥","Llegada real a México"
+"查看原表字段","Ver columnas originales"
+"展开全部","Ver todo"
+"货物名称","Nombre en chino"
+"西语名称","Nombre en español"
+"收货人","Destinatario"
+"部门","Departamento"
+"分摊重量 (kg)","Peso a prorratear (kg)"
+"请核对台账表头、单号和明细","Verifica los encabezados, la guía y las partidas"
+"货物数量或单位待核","Verifica la cantidad y la unidad"
+"货物明细","Detalle de mercancías"
+"原表附注","Notas del registro"
+"货物摘要","Resumen de la carga"
+Excel 台账 · {0} 份,Excel · {0} archivos
+Excel 台账 · 原表保留,Registro de Excel · Se conserva el original
+临时编辑仅支持复制到 Excel，关闭后不保留,Edición temporal. Copie los cambios a Excel antes de cerrar o se perderán.
+临时编辑本页,Editar temporalmente
+从选中单元格开始粘贴,Pegar desde la celda seleccionada
+修改箱重,Cambiar peso
+全选并复制,Seleccionar todo y copiar
+关闭后临时修改会丢失，已复制到 Excel？,Al cerrar se perderán los cambios. ¿Ya los copió a Excel?
+删除选中行,Eliminar filas seleccionadas
+勾选行装箱，或粘贴箱号和整箱毛重。,Seleccione filas para empacar o pegue el número y peso bruto de cada caja.
+单元格内容无效或过长,El valor de la celda no es válido o es demasiado largo.
+原始顺序,Orden original
+原物流单的物料已变化，请核对后重新装箱,Cambiaron los artículos del envío. Revise y vuelva a asignar las cajas.
+原表,Original
+原表已变化，装箱待核对,Cambió la hoja original. Revise el empaque.
+双击编辑，选中起始格后粘贴。Tab 换列。,Doble clic para editar. Seleccione la celda inicial y pegue. Tab cambia de columna.
+双击编辑，选中起始格后粘贴。Tab 换列，Ctrl / ⌘ + S 保存。,Doble clic para editar. Seleccione la celda inicial y pegue. Tab cambia de columna. Ctrl / ⌘ + S guarda.
+只可粘贴箱号和整箱毛重，请核对物料顺序,Solo se pueden pegar números de caja y pesos brutos. Revise el orden de los artículos.
+只能更新跟进字段,Solo se pueden actualizar los campos de seguimiento.
+只读,Solo lectura
+台账或原单已更新，请刷新后再编辑,El registro o el documento cambió. Actualice antes de editar.
+台账行标识,Identificador de la fila
+合并同箱单元格,Combinar por caja
+同一箱只能有一个毛重，请核对第 {0} 行,Solo se permite un peso por caja. Revise la fila {0}.
+同箱毛重不一致，请先核对,La misma caja tiene pesos distintos. Revise los valores.
+填写重新装箱后的实际毛重，空箱会从本票移除。,Indique el peso bruto real de cada caja después de empacar. Se quitarán las cajas vacías.
+复制到 Excel,Copiar a Excel
+宽松,Amplia
+已保存 {0} 票,Se guardaron {0} envíos.
+已复制，可粘贴至 Excel,Listo para pegar en Excel
+已提货,Recogido
+已签收,Recibido con firma
+已粘贴 {0} 行，请复制到 Excel 留存,Se pegaron {0} filas. Cópielas a Excel para conservarlas.
+已粘贴 {0} 行，请核对后保存,Se pegaron {0} filas. Revise y guarde.
+已装 {0} 箱 · {1} 行物料 · {2} kg · {3} 行待装箱,{0} cajas · {1} filas · {2} kg · {3} filas sin empacar
+已退回,Devuelto
+已选 {0} 行,{0} filas seleccionadas
+异常,Incidencia
+待装箱,Sin empacar
+拆至新箱,Pasar a caja nueva
+撤销,Deshacer
+放弃尚未保存的修改？,¿Descartar los cambios sin guardar?
+数量和重量应大于零,La cantidad y el peso deben ser mayores que cero.
+整箱毛重 (kg),Peso bruto por caja (kg)
+整箱重量只计算一次,El peso se cuenta una sola vez por caja.
+新箱,Caja nueva
+有未保存的修改,Cambios sin guardar
+来源类型,Tipo de origen
+每次最多保存一页台账,Guarde una página a la vez.
+每行对应一票。只更新跟进信息，保留 Excel 原文。,Cada fila corresponde a un envío. Solo cambia el seguimiento. Se conserva el Excel original.
+没有可保存的改动,No hay cambios para guardar.
+添加行,Agregar fila
+目标箱号,Caja de destino
+确认,Confirmar
+确认用此次装箱替换原来的分箱记录？,¿Reemplazar la asignación de cajas anterior con la actual?
+第 {0} 行有毛重但没有箱号,La fila {0} tiene peso pero falta la caja.
+第 {0} 行缺物料编码或名称,Falta el código o nombre del artículo en la fila {0}.
+箱内按编码排列,Por código en cada caja
+箱内排序,Orden dentro de la caja
+箱内数量从高到低,De mayor a menor cantidad
+箱号,Caja
+箱号不能超过64个字符,El número de caja no debe exceder 64 caracteres.
+粘贴,Pegar
+粘贴数据,Pegar datos
+粘贴范围超出表格，请检查起始格和列数,Los datos exceden la tabla. Revise la celda inicial y las columnas.
+编辑本页,Editar página
+行高,Altura de fila
+表格加载失败，请刷新后重试,No se pudo cargar la tabla. Actualice la página.
+装入同一箱,Agrupar en una caja
+装箱,Empacar
+装箱及跟进,Empaque y seguimiento
+装箱明细,Detalle de empaque
+请使用年-月-日格式,Use el formato AAAA-MM-DD.
+请保留 1 至 2000 行货物,Se requieren de 1 a 2000 filas.
+请在原物流单上核对货物行,Verifique los artículos en el envío original.
+请在物流台账中编辑,Edite en el registro de logística.
+请填写三位币种代码,Indique el código de moneda de tres letras.
+请填写新箱号,Indique un número de caja nuevo.
+请填写有效数字，最多六位小数,Escriba un número válido con hasta seis decimales.
+请填写每个箱子的毛重,Indique el peso bruto de cada caja.
+请核对箱号及毛重,Verifique la caja y su peso bruto.
+请至少保留一行货物,Conserve al menos una fila de artículos.
+货物明细字段无效,Campo de artículo no válido.
+跟进状态,Estado de seguimiento
+运单号顺序不一致，请核对起始行,Las guías no coinciden. Revise la fila inicial.
+选,Sel.
+选区包含只读行,La selección incluye filas de solo lectura.
+采购及数量沿用原物流单，仅编辑装箱,La compra y la cantidad provienen del envío. Solo se edita el empaque.
+退出编辑,Salir de la edición
+上一张,Anterior
+下一张,Siguiente
+保存失败，请核对图片和表格后重试,No se guardaron los cambios. Revise las imágenes y los datos e inténtelo de nuevo.
+勾选行装箱，也可粘贴图片、箱号和整箱毛重。,"Seleccione filas para empacar. También puede pegar imágenes, números de caja y pesos brutos."
+图片,Imágenes
+图片引用无效，请刷新后重试,La referencia de la imagen no es válida. Actualice y vuelva a intentarlo.
+图片过大，请分批保存,Las imágenes son demasiado grandes. Guárdelas en varios lotes.
+无权查看此图片,No tiene permiso para ver esta imagen.
+查看图片,Ver imágenes
+添加图片,Agregar imágenes
+移出此行,Quitar de la fila
+第 {0} 行共 {1} 张图片，保存后上传,Fila {0} · {1} imágenes. Se subirán al guardar.
+请先选中可编辑的行,Primero seleccione una fila editable.
+请选择有效的 PNG、JPEG、WebP 或 GIF 图片,"Seleccione una imagen PNG, JPEG, WebP o GIF válida."
+选中单元格粘贴表格或图片，双击编辑，Ctrl / ⌘ + S 保存。,Seleccione una celda para pegar datos o imágenes. Doble clic para editar. Ctrl / ⌘ + S para guardar.
+密钥无效或 DHL 尚未授权,Clave no válida o pendiente de autorización de DHL
+已达到接口限额,Se alcanzó el límite de la API
+本次查询完成,Consulta finalizada
+查询中,Consultando
+今日已查询 {0} 次，本轮已更新 {1} 票，未查到或失败 {2} 票,Hoy se hicieron {0} consultas. En esta sesión se actualizaron {1} envíos y no se obtuvo información de {2}.
+DHL 追踪设置,Configuración del rastreo DHL
+每天 08:00（北京时间）,Todos los días a las 08:00 (hora de Pekín)
+查询近 90 天的 DHL 运单，同号每天一次，送达后停止。,Se consultan los envíos de DHL de los últimos 90 días una vez al día por guía hasta su entrega.
+申请 DHL 追踪接口,Solicitar la API de rastreo DHL
+更换 Consumer Key,Cambiar Consumer Key
+仅填写已获 DHL 授权的 Consumer Key。保存后开始首次查询。,Usa la Consumer Key autorizada por DHL. La primera consulta comenzará al guardar.
+更新密钥,Actualizar clave
+保存并启用,Guardar y activar
+停用,Desactivar
+停用每日追踪并移除密钥？,¿Desactivar el rastreo diario y quitar la clave?
+已停用 DHL 追踪,Rastreo DHL desactivado
+密钥已保存，稍后刷新查看进度,Clave guardada. Actualiza la página en unos minutos para ver el avance.
+请填写 DHL Consumer Key,Ingresa tu Consumer Key de DHL
+暂无轨迹,Sin eventos
+更新失败,Error de actualización
+退回件,Devolución
+待揽收,En espera de recolección
+已送达,Entregado
+状态待更新,Estado pendiente
+预计送达,Entrega estimada
+更新于,Actualizado
+DHL 轨迹,Rastreo DHL
+当地时间,Hora local
+{0} 箱,{0} cajas
+货物,Mercancía
+汇总,Resumen
+明细,Detalle
+运输与费用,Transporte y costos
+已抵达墨西哥,Llegó a México
+已装柜,Contenedor cargado
+已交货代,Entregado al agente
+已订柜,Contenedor reservado
+物流进度,Seguimiento
+查看节点,Ver recorrido
+物流节点,Recorrido del envío
+收起节点,Ocultar recorrido
+发货待确认,Salida por confirmar
+到厂待确认,Llegada a planta por confirmar
+"请填写非负金额，最多两位小数","Indica un importe no negativo con hasta dos decimales"
+"请填写运输方式和承运商","Indica el medio y el transportista"
+"请核对币种，参考天数可留空或填 1 至 3650 的整数","Verifica la moneda. Los días son opcionales; indica un número entero entre 1 y 3650"
+"请上传本票私有附件","Sube un archivo privado vinculado a este envío"
+"仅申请人可以修改物流申请草稿","Solo el solicitante puede modificar el borrador de la solicitud de logística"
+"采购明细已变化，请重新选择","Las partidas cambiaron. Vuelve a elegirlas"
+"仅限本票申请人","Solo el solicitante de este envío puede hacerlo"
+"请补齐收寄信息、计划发货日和报价","Completa el origen, el destino, la fecha prevista de salida y las cotizaciones"
+"请选择运输方案","Selecciona una opción de transporte"
+"请说明预估运费与报价的差异","Indica por qué el flete estimado difiere de la cotización"
+"请核对预计到厂日期","Revisa la fecha de llegada estimada"
+"请填写提单号或柜号","Indica el conocimiento de embarque o el contenedor"
+"请填写运单号","Indica el número de guía"
+"预估运费变动","Cambio del flete estimado"
+"请核对独立物流审批人 Tiffany","Verifica a Tiffany como aprobadora independiente"
+"审批配置已变更，请手工核对","Las aprobaciones han cambiado. Revisa la configuración"
+"请填写联系人、电话、国家、城市和详细地址","Indica contacto, teléfono, país, ciudad y dirección completa"
+"请核对本票实收数量","Verifica la cantidad recibida de este envío"
+"请先匹配当地采购订单，或仅登记签收","Vincula la orden local o registra solo la entrega"
+"请核对当地订单的公司、物料、单位和可收数量","Verifica empresa, artículo, unidad y cantidad disponible de la orden local"
+"装箱单格式无效","Formato de lista de empaque no válido"
+"请使用唯一的箱号，每箱至少装一项货物","Usa números de caja únicos e incluye al menos un artículo por caja"
+"第 {0} 行装箱数量超过本票数量","La cantidad empacada en la fila {0} supera la cantidad del envío"
+"箱 {0} 的分项重量与整箱毛重不符","Los pesos por partida no coinciden con el peso bruto de la caja {0}"
+"请将本票货物全部装箱后再提交","Empaca todos los artículos antes de enviar a aprobación"
+"请从物流跟踪办理本票","Gestiona este envío desde Seguimiento de envíos"
+"物流跟踪","Seguimiento de envíos"
+"物流申请","Solicitudes de logística"
+"物流审批","Aprobaciones de logística"
+"收寄件地址簿","Libreta de direcciones"
+"物流费用分析","Análisis de costos logísticos"
+"物流设置","Configuración de logística"
+"运输申请与方案","Solicitud y cotizaciones de transporte"
+"综合成本核算","Costos de importación"
+"物流单已使用此地址，请停用而非删除","Un envío ya usa esta dirección. Desactívala en lugar de eliminarla."
+"此地址已停用，请在「已停用」中恢复","Esta dirección está inactiva. Reactívala en «Inactivas»."
+请填写有效的运单号或柜号，不能使用钉钉审批号,"Escribe una guía o un número de contenedor válido, no el folio de aprobación de DingTalk."
+ERP 付款,Pagos del ERP
+历史已付,Pagado (histórico)
+待核实,Por verificar
+待核实不计入已付,Los registros por verificar no cuentan como pagos
+银行流水,Movimiento bancario
+日记账,Asiento contable
+银行实付,Importe pagado por banco
+出纳明细,Detalle de tesorería
+原单附件,Archivos de origen
+待核实记录不计入已付，请勿据此补付。,Los registros por verificar no cuentan como pagos. No pagues de nuevo por este motivo.
+仅供核对，不重复付款或核销。,Solo para consulta. No repetir el pago ni la conciliación.
+付款记录范围无效,Filtro de pagos no válido
+单据状态和高级条件仅适用于 ERP 付款,El estado y los filtros avanzados solo se aplican a los pagos del ERP
+部分出纳明细暂不可用，请稍后刷新,Faltan datos de tesorería. Actualiza la página más tarde.
+已有 ERP 付款，核对是否同笔,Hay un pago en el ERP. Verifica si es el mismo.
+仅备注引用，未分配,Solo en notas · sin asignar
+多张订单待分配,Varios pedidos sin asignar
+疑似重复凭证,Posible comprobante duplicado
+付款凭证待核实,Comprobante por verificar
+待匹配采购订单,Sin pedido asignado
+出纳金额与订单不符,Importe distinto al del pedido
+付款币种待核实,Moneda por verificar
+银行流水已核对,Movimiento bancario verificado
+钉钉出纳凭证已核对,Comprobante de caja de DingTalk verificado
+钉钉出纳凭证,Comprobante de caja de DingTalk
+已核对出纳历史付款，请勿重复付款,Pago histórico verificado por caja. No vuelva a pagar.
+记录类别,Clase de registro
+核对说明,Observación
+付款单号 / 审批号,Folio de pago o aprobación
+账户 / 银行流水,Cuenta o movimiento bancario
+付款单号 / 审批号 / 订单 / 供应商,Pago / Aprobación / Pedido / Proveedor
+查看凭证,Ver comprobante
+请在原单核对,Consulta el documento original
+附件不可用，请核对原单或权限。,Archivo no disponible. Verifica el documento original o los permisos.
+付款币种,Moneda de pago
+核销币种,Moneda de conciliación
+付款类型,Tipo de pago
+凭证同步状态,Sincronización de comprobantes
+核销引用,Referencias de conciliación
+会计凭证,Comprobante contable
+付款单,Documento de pago
+出纳批量确认,Confirmación por lote de tesorería
+确认历史已付,Confirmar pagos históricos
+凭证收款方与原单一致,El beneficiario del comprobante coincide con la solicitud
+缺少收款方,Falta el beneficiario
+凭证预览有效期 8 小时，可分批确认。,La vista previa es válida durante 8 horas. Puedes confirmar en varios lotes.
+出纳批量核对凭证,Comprobantes validados por tesorería
+核对人,Verificado por
+收款方,Beneficiario
+付款相关 {0},Posible comprobante {0}
+其他附件 {0},Otro adjunto {0}
+图片 {0},Imagen {0}
+用作付款凭证,Usar como comprobante de pago
+凭证实付金额,Importe pagado según comprobante
+实际付款日期,Fecha real de pago
+核对无误，加入本批,Verificado · Añadir al lote
+移出本批,Quitar del lote
+订单关联版本待核,Revisar vínculo con la orden
+缺少可核对的付款凭证，暂不能确认,Falta un comprobante válido para confirmar
+缺凭证,Sin comprobante
+当前授权范围内没有待确认的采购付款,No hay pagos por confirmar en las empresas autorizadas
+请核对公司、收款方、金额和实付日期。图片不一定是付款凭证。,Verifica empresa · beneficiario · importe · fecha real. No todas las imágenes acreditan un pago.
+订单 / 审批 / 公司 / 收款方,Orden / aprobación / empresa / beneficiario
+仅标记历史已付，不生成付款或核销。,Solo marca el pago histórico. No crea pagos ni conciliaciones.
+本批已选 {0} 条,{0} registros seleccionados
+实付金额与订单不一致,El importe pagado no coincide con la orden
+确认这 {0} 条均已实际付款？只记录历史已付，不发起付款。,¿Confirmas que estos {0} pagos ya se realizaron? Solo se registrarán como históricos. No se emitirá ningún pago.
+请刷新后核对结果，不要重复提交,Actualiza y verifica el resultado. No vuelvas a enviar.
+已标记 {0} 条历史已付,Se registraron {0} pagos históricos
+订单、凭证或权限已变化，请刷新后重新核对,La orden o el comprobante o tus permisos cambiaron. Actualiza y verifica de nuevo.
+已有付款、历史核对或重复凭证，整批未保存,Existe un pago o una verificación previa o un comprobante repetido. No se guardó el lote.
+没有对应公司的出纳核对权限,No tienes permiso de tesorería para esta empresa
+凭证无法读取或过大，请在钉钉原单核对,El archivo no se pudo leer o es demasiado grande. Revisa el original en DingTalk.
+凭证金额、币种或收款方不一致，不能确认,El importe o la moneda o el beneficiario no coinciden. No se puede confirmar.
+请按凭证填写实际付款日期，不能晚于今天,Indica la fecha real del comprobante. No puede ser posterior a hoy.
+请重新打开并核对所选付款凭证,Vuelve a abrir y verificar los comprobantes seleccionados
+全部地区,Todas las regiones
+中国,China
+墨西哥,México
+归属待确认,Por asignar
+核对,Verificar
+批量核对本页,Verificar esta página en lote
+核对地区,Región de pago
+核对关联,Pedido vinculado para revisión
+关联采购订单,Vincular pedido de compra
+登记差异,Registrar discrepancia
+差异已处理,Resolver discrepancia
+差异待处理,Discrepancia pendiente
+已关联待复核,Pedido vinculado por verificar
+原申请未通过,Solicitud aún no aprobada
+保存核对记录,Guardar revisión
+已保存，仍待核实,Revisión guardada. El pago sigue pendiente de verificación.
+订单或付款凭证尚不满足确认条件,El pedido o el comprobante aún no permite confirmar el pago.
+请填写核对说明（最多 500 字）,Indica el motivo de la revisión (máximo 500 caracteres).
+请核对采购订单的公司、金额、币种及原有关联,"Verifica la empresa, el importe, la moneda y el vínculo del pedido."
+核对关联与正式订单不一致,El pedido indicado no coincide con el pedido oficial
+每批最多 150 条，请分批确认,Confirma los registros en lotes de hasta 150.
+取消核对关联,Desvincular pedido de la revisión
+仅用于核对。采购端正式关联订单后才能确认历史已付。,Solo para revisión. Compras debe vincular el pedido formalmente antes de confirmar el pago histórico.

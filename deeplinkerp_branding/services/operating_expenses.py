@@ -102,6 +102,8 @@ def _companies(user=None):
 
 
 def has_permission(doc, user=None, ptype=None):
+    if doc.doctype == SOURCE and doc.get("source_system") == "erp-operations":
+        return False
     if ptype not in (None, "read", "export", "select", "print"):
         return False
     user = user or frappe.session.user
@@ -127,12 +129,14 @@ def permission_query_conditions(user=None):
     clauses = ["company IN (" + company_sql + ")"] if companies else []
     if "System Manager" in frappe.get_roles(user):
         clauses.append("COALESCE(company, '') = ''")
-    return "(" + " OR ".join(clauses) + ")" if clauses else "1=0"
+    return "name NOT REGEXP '^(OP|OD|BU|PJ)-[a-f0-9]{20}$' AND (" + " OR ".join(clauses) + ")" if clauses else "1=0"
 
 
 def _source(name, write=False):
     identifier(name)
     doc = frappe.get_doc(SOURCE, name, for_update=write)
+    if doc.get("source_system") == "erp-operations":
+        frappe.throw(_i18n("请从运营模块查看申请"), frappe.PermissionError)
     doc.check_permission("read")
     _require_fields(SOURCE, SOURCE_FIELDS)
     if doc.company:
@@ -539,6 +543,8 @@ def _upsert(item, maps, *, doc=None):
     if len(json.dumps(item).encode()) > MAX_JSON_BYTES:
         frappe.throw(_i18n("来源数据过大"))
     name = item["source_id"]
+    if item.get("source_system") == "erp-operations" or name.lower().startswith(("op-", "od-", "bu-", "pj-")) and len(name) == 23:
+        frappe.throw(_i18n("运营申请不能通过外部同步写入"))
     existing = bool(doc) or frappe.db.exists(SOURCE, name)
     if doc is not None and (doc.doctype != SOURCE or doc.name != name or not doc.flags.for_update):
         frappe.throw(_i18n("来源锁定身份不符"))
@@ -628,6 +634,8 @@ def _sync_page():
     if result["end"]:
         _reconcile_oa_cache(result["until"], maps)
         settings.changed_since = result["until"]
+        from .cn_cash_book_matching import queue_after_sync
+        queue_after_sync()
     settings.last_sync_at = now_datetime()
     settings.last_error = None
     _save(settings)
@@ -1086,6 +1094,12 @@ def link_existing(source_id, journal_entry, expected_fingerprint):
 
 
 def validate_operating_journal(doc, method=None):
+    if doc.get("docstatus") == 0 and frappe.conf.get("procurement_settlement_start"):
+        from .procurement_group_payments import validate_payment
+        validate_payment(doc, "reserve_draft")
+    if doc.get("docstatus") != 2 and doc.get("company"):
+        from .purchase_payment_service import reject_archived_references
+        reject_archived_references(doc.company, doc.get("accounts") or [], "reference_type")
     # Shared-image sites need not install Operating. Ordinary native journals
     # stay independent, but unauditable operating associations cannot be accepted.
     if not frappe.db.exists("DocType", EVENT):
@@ -1236,7 +1250,7 @@ def _list_rows(filters=None, order_by="request_date desc", with_summary=False, r
     if not isinstance(basis, str) or basis not in {"request", "cashier"}:
         frappe.throw(_i18n("列表筛选无效"))
     dates = {field: str(getdate(filters[field])) for field in ("date_from", "date_to") if filters.get(field)}
-    native = []
+    native = [["source_system", "!=", "erp-operations"]]
     for field in ("company", "application_type", "applicant"):
         if filters.get(field):
             if not isinstance(filters[field], str) or len(filters[field]) > 200:

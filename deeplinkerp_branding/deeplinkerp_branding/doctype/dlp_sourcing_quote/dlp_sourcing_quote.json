@@ -1,0 +1,11 @@
+{
+ "doctype":"DocType","name":"DLP Sourcing Quote","module":"Deeplinkerp Branding","engine":"InnoDB","istable":1,
+ "field_order":["offer_id","line_key","supplier_quotation","supplier_quotation_item","scope_only_submission"],
+ "fields":[
+  {"fieldname":"offer_id","fieldtype":"Data","label":"Offer ID","reqd":1,"unique":1,"read_only":1},
+  {"fieldname":"line_key","fieldtype":"Data","label":"Demand Line Key","reqd":1,"read_only":1},
+  {"fieldname":"supplier_quotation","fieldtype":"Link","options":"Supplier Quotation","label":"Supplier Quotation","reqd":1,"search_index":1,"read_only":1},
+  {"fieldname":"supplier_quotation_item","fieldtype":"Link","options":"Supplier Quotation Item","label":"Supplier Quotation Item","reqd":1,"unique":1,"read_only":1},
+  {"fieldname":"scope_only_submission","fieldtype":"Check","label":"Submitted Without Master Pricing","default":"0","read_only":1}
+ ],"permissions":[]
+}

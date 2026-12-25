@@ -20,6 +20,7 @@ import frappe
 
 from . import purchase_operation as operation
 from . import purchase_repost_boundary as boundary
+from .purchase_native_intent import ACTIVITY_INDEX
 
 STAGES = ("waiting_inventory", "recalculating", "verifying", "completed", "failed")
 _accepting = ContextVar("purchase_reversal_acceptance", default=None)
@@ -375,17 +376,18 @@ def get_progress(doctype, name):
 	_permission(source, "read")
 	operation_id = source.get(boundary.POINTER)
 	if not operation_id:
-		rows = frappe.db.get_values(
-			"Integration Request",
-			{
-				"integration_request_service": operation.SERVICE,
-				"reference_doctype": doctype,
-				"reference_docname": name,
-			},
-			["name", "output"],
-			as_dict=True,
-			order_by="creation desc",
-			limit=1,
+		# ORDER BY ... LIMIT 1 otherwise scans the entire creation index on a miss.
+		request = frappe.qb.DocType("Integration Request")
+		rows = (
+			frappe.qb.from_(request)
+			.force_index(ACTIVITY_INDEX)
+			.select(request.name, request.output)
+			.where(request.integration_request_service == operation.SERVICE)
+			.where(request.reference_doctype == doctype)
+			.where(request.reference_docname == name)
+			.orderby(request.creation, order=frappe.qb.desc)
+			.limit(1)
+			.run(as_dict=True)
 		)
 		if not rows or not json.loads(rows[0].output or "{}").get("generation"):
 			return None

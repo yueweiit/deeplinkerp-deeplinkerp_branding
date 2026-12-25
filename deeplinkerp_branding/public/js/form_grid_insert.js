@@ -174,7 +174,7 @@
 		const grid = row.grid;
 		watch_grid(grid);
 		let button = row.row.children(".dlp-grid-insert-below");
-		if (!editable(grid)) { button.remove(); return; }
+		if (grid.wrapper.hasClass("dlp-mv-items") || !editable(grid)) { button.remove(); return; }
 		if (!button.length) {
 			button = $('<button type="button" class="dlp-grid-insert-below">+</button>').prependTo(row.row);
 			let control;
@@ -199,7 +199,14 @@
 		row.row.addClass("dlp-grid-insert-target");
 		const label = __("在第 {0} 行下方新增一行", [row.doc.idx]);
 		button.attr({ title: label, "aria-label": label });
-		grid.wrapper.find(".grid-add-row").text(__("末尾新增"));
+		label_append(grid);
+	}
+
+	function label_append(grid) {
+		if (!grid.wrapper?.length) return;
+		const movement = grid.wrapper.hasClass("dlp-mv-items"), button = grid.wrapper.find(".grid-add-row");
+		button.text(movement ? "+ " + __("Add one row", null, "Stock movement") : __("末尾新增"));
+		if (movement && grid.is_editable() && !grid.cannot_add_rows && !grid.df.cannot_add_rows) button.removeClass("hidden");
 	}
 
 	function watch_grid(grid) {
@@ -212,12 +219,13 @@
 		grid.wrapper.on("click.dlp_grid_insert", ".grid-row-check", () => {
 			// Native Grid hides its Add row button while rows are selected.
 			(grid.grid_rows || []).forEach(decorate);
+			label_append(grid);
 		});
 		grid.wrapper.on("change.dlp_grid_insert", event => {
 			if (event.target !== grid.wrapper[0]) return;
 			// Includes template rows, which do not emit grid-row-render.
 			(grid.grid_rows || []).forEach(decorate);
-			grid.wrapper.find(".grid-add-row").text(__("末尾新增"));
+			label_append(grid);
 		});
 	}
 
@@ -229,10 +237,10 @@
 				const grid = field.grid;
 				if (!grid?.frm) continue;
 				watch_grid(grid);
-				grid.wrapper?.find(".grid-add-row").text(__("末尾新增"));
+				label_append(grid);
 				(grid.grid_rows || []).forEach(decorate);
 			}
 		}, 0);
 	});
-	window.DeepLinkERPGridInsert = { insert_after, editable, decorate };
+	window.DeepLinkERPGridInsert = { insert_after, editable, decorate, label_append };
 })();

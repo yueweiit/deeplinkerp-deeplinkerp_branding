@@ -1,0 +1,44 @@
+{
+ "doctype": "Desktop Icon",
+ "app": "deeplinkerp_branding",
+ "standard": 1,
+ "label": "Logistics",
+ "name": "Logistics",
+ "link_type": "Workspace Sidebar",
+ "link_to": "Logistics",
+ "icon_type": "Link",
+ "bg_color": "blue",
+ "logo_url": "/assets/deeplinkerp_branding/images/logistics.svg?v=20261214",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "Purchase User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Logistics User"
+  },
+  {
+   "role": "海外成本核算用户"
+  },
+  {
+   "role": "Logistics Manager"
+  }
+ ]
+}

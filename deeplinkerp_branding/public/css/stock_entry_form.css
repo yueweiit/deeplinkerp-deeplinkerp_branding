@@ -1,0 +1,327 @@
+.dlp-entry-native-notes { display: none !important; }
+
+.dlp-entry-details {
+	margin-bottom: var(--margin-md);
+}
+
+.dlp-entry-details-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+	gap: 8px 14px;
+	margin-top: 6px;
+}
+
+.dlp-entry-details-fields > label {
+	margin: 0;
+	min-width: 0;
+}
+
+.dlp-entry-details-fields :is(.form-control, div) {
+	margin-top: 4px;
+	font-weight: 400;
+}
+
+.dlp-entry-details-fields div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dlp-entry-details-fields textarea { min-height: 30px; resize: vertical; }
+
+.dlp-stock-entry-create {
+	--stock-form-padding: var(--padding-md);
+	container-type: inline-size;
+}
+
+.dlp-stock-entry-types,
+.dlp-stock-entry-type-picker,
+.dlp-stock-entry-header {
+	padding-inline: var(--stock-form-padding);
+}
+
+.dlp-stock-entry-types {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding-block: 12px 6px;
+}
+
+.dlp-stock-entry-types > .text-muted {
+	margin-inline-end: 4px;
+}
+
+.dlp-stock-entry-types .btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	border: 1px solid var(--border-color);
+}
+
+.dlp-stock-entry-types .btn[aria-pressed="true"] {
+	border-color: var(--blue-400);
+	color: var(--blue-700);
+	background: var(--control-bg);
+}
+
+[data-theme="dark"] .dlp-stock-entry-types .btn[aria-pressed="true"] {
+	color: var(--blue-300);
+}
+
+.dlp-stock-entry-types .dlp-stock-entry-more {
+	border-color: transparent;
+	background: transparent;
+	color: var(--text-muted);
+}
+
+.dlp-stock-entry-type-picker {
+	padding-top: 6px;
+}
+
+.dlp-stock-entry-type-picker > .frappe-control {
+	max-width: 440px;
+}
+
+.dlp-stock-entry-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+	gap: 0 14px;
+	padding-top: 6px;
+}
+
+.dlp-stock-entry-header > :is(.frappe-control, .dlp-stock-entry-default) {
+	min-width: 0;
+}
+
+.dlp-stock-entry-default { margin-bottom: var(--margin-md); min-width: 0; }
+.dlp-stock-entry-default .control-label { display: block; }
+.dlp-stock-entry-default-field { display: flex; gap: 4px; }
+.dlp-stock-entry-default-choice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	min-width: 0;
+	text-align: start;
+}
+.dlp-stock-entry-default-choice > span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.dlp-stock-entry-default-choice .icon { flex: none; color: var(--text-muted); }
+.dlp-native-default-hidden { display: none !important; }
+
+.dlp-stock-entry-header:has(> [data-fieldname="company"].hide-control) {
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.dlp-stock-entry-header > :is([data-fieldname="from_warehouse"], [data-fieldname="to_warehouse"]) .help-box {
+	display: none;
+}
+
+.dlp-stock-entry-header[data-movement="Material Receipt"] > [data-fieldname="from_warehouse"],
+.dlp-stock-entry-header[data-movement="Material Issue"] > [data-fieldname="to_warehouse"] {
+	display: none;
+}
+
+.dlp-stock-entry-header[data-movement="Material Receipt"] > [data-fieldname="to_warehouse"],
+.dlp-stock-entry-header[data-movement="Material Issue"] > [data-fieldname="from_warehouse"],
+.dlp-stock-entry-header:is([data-movement="Material Receipt"], [data-movement="Material Issue"]) > .dlp-stock-entry-default {
+	grid-column: span 2;
+}
+
+.dlp-stock-entry-compact [data-fieldname="items_section"] > .section-body,
+[data-fieldname="items_section"]:has(.dlp-stock-entry-issue-items) > .section-body {
+	max-width: none !important;
+}
+
+.dlp-stock-entry-compact [data-fieldname="items_section"] > .section-head {
+	display: none;
+}
+
+.dlp-stock-entry-grid-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-block-end: 8px;
+}
+
+.dlp-stock-entry-grid-header > .control-label {
+	margin-inline-end: auto;
+	margin-block-end: 0;
+	color: var(--text-color);
+	font-weight: 600;
+}
+
+.dlp-stock-entry-grid-header > [data-fieldname="scan_barcode"] {
+	flex: 0 1 220px;
+	min-width: 120px;
+	margin: 0;
+}
+
+.dlp-stock-entry-compact .grid-body .dlp-stock-entry-secondary,
+.dlp-stock-entry-product {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dlp-stock-entry-secondary {
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+}
+
+:is(.dlp-stock-entry-compact, .dlp-stock-entry-issue-items, .dlp-receipt-items) .grid-body :is([data-fieldname="actual_qty"], [data-fieldname="dlp_stock_after_move"], [data-fieldname="item_name"], [data-fieldname="dlp_issue_source_warehouse"]) > .static-area {
+	display: block !important;
+}
+
+:is(.dlp-stock-entry-compact, .dlp-stock-entry-issue-items, .dlp-receipt-items) .grid-body :is([data-fieldname="actual_qty"], [data-fieldname="dlp_stock_after_move"], [data-fieldname="item_name"], [data-fieldname="dlp_issue_source_warehouse"]) > .field-area {
+	display: none !important;
+}
+
+:is(.dlp-stock-entry-compact, .dlp-stock-entry-issue-items) .grid-body :is([data-fieldname="actual_qty"], [data-fieldname="dlp_stock_after_move"], [data-fieldname="qty"]) {
+	font-variant-numeric: tabular-nums;
+}
+
+:is(.dlp-stock-entry-compact, .dlp-stock-entry-issue-items) .grid-static-col:is([data-fieldname="qty"], [data-fieldname="actual_qty"], [data-fieldname="dlp_stock_after_move"]) > .static-area {
+	text-align: end;
+}
+
+:is(.dlp-stock-entry-compact, .dlp-stock-entry-issue-items) .grid-heading-row .static-area {
+	white-space: normal;
+}
+
+.dlp-mv-items .grid-heading-row {
+	height: auto;
+}
+
+.dlp-stock-entry-issue-items .grid-heading-row .static-area {
+	overflow-wrap: anywhere;
+}
+
+.dlp-mv-items .grid-heading-row .grid-row:first-child :is(.grid-static-col, .row-check, .row-index) {
+	display: flex;
+	align-items: center;
+	height: auto;
+	min-height: 32px;
+}
+
+.dlp-mv-items .form-grid-container { overflow-x: auto; }
+.dlp-mv-items .form-grid { min-width: 1060px; }
+.dlp-mv-items:has([data-fieldname="s_warehouse"]):has([data-fieldname="t_warehouse"]) .form-grid { min-width: 1370px; }
+.dlp-mv-items .grid-heading-row .static-area { white-space: normal; overflow-wrap: anywhere; }
+
+/* The native heading, search and edit rows use different trailing controls. */
+.dlp-mv-items .form-grid .grid-row > .data-row > .col {
+	box-sizing: border-box;
+}
+.dlp-mv-items .form-grid .grid-row > .data-row > .row-check { --dlp-grid-side-width: 32px; left: 0; }
+.dlp-mv-items .form-grid .grid-row > .data-row > .row-index { --dlp-grid-side-width: 38px; left: 32px; }
+.dlp-mv-items .form-grid .grid-row > .data-row > .col:last-child { --dlp-grid-side-width: 32px; }
+.dlp-mv-items .form-grid .grid-row > .data-row > :is(.row-check, .row-index, .col:last-child) {
+	flex: 0 0 var(--dlp-grid-side-width);
+	width: var(--dlp-grid-side-width);
+	min-width: var(--dlp-grid-side-width);
+	max-width: var(--dlp-grid-side-width);
+}
+
+.dlp-mv-items .dlp-grid-insert-below,
+.dlp-receipt-items .form-in-grid .frappe-control[data-fieldname="actual_qty"],
+.dlp-mv-items .grid-body :is([data-fieldname="s_warehouse"], [data-fieldname="t_warehouse"],
+	[data-fieldname="dlp_issue_source_warehouse"], [data-fieldname="dlp_target_warehouse"],
+	[data-fieldname="dlp_movement_specification"]) > .field-area { display: none !important; }
+
+.dlp-mv-items .grid-body :is([data-fieldname="s_warehouse"], [data-fieldname="t_warehouse"],
+	[data-fieldname="dlp_issue_source_warehouse"], [data-fieldname="dlp_target_warehouse"],
+	[data-fieldname="dlp_movement_specification"]) > .static-area { display: block !important; }
+
+.dlp-mv-location-choice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-color);
+	font: inherit;
+	font-weight: 400;
+	text-align: start;
+	white-space: normal;
+	cursor: pointer;
+}
+
+.dlp-mv-location-choice > span { overflow: hidden; }
+.dlp-mv-location-choice > input {
+	min-width: 0;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-overflow: ellipsis;
+}
+.dlp-mv-location-choice > input[data-kind="location"] { cursor: pointer; }
+.dlp-mv-location-choice .icon { flex: none; color: var(--text-muted); }
+.dlp-stock-entry-default-field > [hidden] { display: none; }
+.dlp-mv-items .grid-body .dlp-mv-location-editing > .static-area { display: none !important; }
+.dlp-mv-location-editor { width: 100%; min-width: 0; }
+.dlp-mv-location-editor .frappe-control { max-width: none; margin: 0; }
+.dlp-mv-items .dlp-mv-location-editor input { min-height: 24px; height: 24px; padding-inline: 4px; }
+.dlp-mv-items .dlp-mv-location-editing > .dlp-mv-location-editor { padding: 2px var(--padding-sm); }
+.dlp-mv-location-menu.awesomplete { position: fixed; z-index: 1040; }
+.dlp-mv-location-menu.awesomplete > [role="listbox"] { min-width: 0; }
+.dlp-mv-location-menu [role="option"] { white-space: normal; overflow-wrap: anywhere; }
+.dlp-stock-entry-balance-status { color: var(--text-muted); white-space: normal; }
+.dlp-mv-items .grid-footer .grid-add-row { font-weight: 600; }
+
+:is(.dlp-stock-entry-compact, .dlp-mv-items) .grid-heading-row .grid-static-col.pointer:last-child {
+	visibility: hidden;
+}
+
+.dlp-stock-entry-total {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--border-color);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+
+.dlp-stock-entry-total-values {
+	text-align: end;
+	color: var(--text-color);
+	font-variant-numeric: tabular-nums;
+}
+
+.dlp-stock-entry-advanced {
+	border-bottom: 1px solid var(--border-color);
+}
+
+.dlp-stock-entry-advanced > summary {
+	padding: 8px var(--stock-form-padding);
+	width: fit-content;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.dlp-stock-entry-advanced > .form-section:not(:has(.frappe-control:not(.hide-control))) {
+	display: none;
+}
+
+@container (max-width: 800px) {
+	.dlp-stock-entry-header,
+	.dlp-stock-entry-header:has(> [data-fieldname="company"].hide-control) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container (max-width: 435px) {
+	.dlp-stock-entry-types > .text-muted {
+		flex-basis: 100%;
+	}
+
+	.dlp-stock-entry-header {
+		gap: 0 8px;
+	}
+}

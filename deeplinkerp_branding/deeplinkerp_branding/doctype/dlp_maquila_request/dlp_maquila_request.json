@@ -1,0 +1,125 @@
+{
+ "doctype": "DocType",
+ "name": "DLP Maquila Request",
+ "module": "Deeplinkerp Branding",
+ "engine": "InnoDB",
+ "autoname": "field:request_key",
+ "allow_rename": 0,
+ "field_order": [
+  "request_key",
+  "company",
+  "supplier",
+  "status",
+  "with_stock",
+  "amount",
+  "lines_json",
+  "reviewer",
+  "reviewed_at",
+  "reason",
+  "purchase_order",
+  "terms_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "request_key",
+   "fieldtype": "Data",
+   "label": "request key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "label": "supplier",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "options": "Pending\nRejected\nApproved\nOrdered",
+   "label": "status",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "with_stock",
+   "fieldtype": "Check",
+   "label": "with stock",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "options": "MXN",
+   "label": "amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lines_json",
+   "fieldtype": "Long Text",
+   "label": "lines json",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "reviewer",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "reviewer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_at",
+   "fieldtype": "Datetime",
+   "label": "reviewed at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "options": "Purchase Order",
+   "label": "purchase order",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "terms_json",
+   "fieldtype": "Long Text",
+   "label": "terms json",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Purchase User",
+   "create": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

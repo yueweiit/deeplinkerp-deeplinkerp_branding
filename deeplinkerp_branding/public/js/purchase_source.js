@@ -9,10 +9,14 @@
 	const SERVICE = "deeplinkerp_branding.services.purchase_source_service.";
 	const t = (value, args = []) => String((root.__ || (text => text))(value)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-	const labels = { region: "执行地区", currency: "币种", payee: "收款人", requested_amount: "申请金额", items: "需求明细", processors: "加工商明细", detail_total: "明细汇总金额", description: t("采购说明"), schedule_date: "交付日期", department: "申请部门", project: "项目", order_no: "来源订单编号", payments: "原单付款信息", payment_date: "原单付款日期", payment_terms: "付款条件", attachments: "关键凭证" };
+	const labels = { region: "执行地区", service_subject: "服务主体", currency: "币种", payee: "收款人", requested_amount: "申请金额", items: "需求明细", processors: "加工商明细", detail_total: "明细汇总金额", description: t("采购说明"), schedule_date: "交付日期", department: "申请部门", project: "项目", order_no: "来源订单编号", payments: "原单付款信息", payment_date: "原单付款日期", payment_terms: "付款条件", attachments: "关键凭证" };
 	const text = value => value === undefined || value === null || value === "" ? "—" : esc(value);
 	const exactDisplay = (value, format) => value == null || value === "" ? "—" : `<span title="${esc(t("原值"))} · ${esc(value)}">${format(value)}</span>`;
-	const money = (value, currency) => exactDisplay(value, amount => root.DeepLinkERPPurchasePayments.formatMoney(amount, currency || "币种待确认"));
+	const money = (value, currency) => {
+		if (value == null || value === "") return "—";
+		const formatted = root.DeepLinkERPPurchasePayments.formatMoney(value, currency || "币种待确认");
+		return Number(value) !== 0 && Math.abs(Number(value)) < 0.005 ? formatted + " (" + esc(t("原值非零")) + ")" : formatted;
+	};
 	const quantity = value => exactDisplay(value, amount => root.DeepLinkERPPurchasePayments.formatQuantity(amount));
 	const poLink = name => `<a href="/desk/purchase-order/${encodeURIComponent(name)}">${esc(name)}</a>`;
 	const call = async (method, args, options = {}) => (await root.frappe.call({ method: SERVICE + method, args, silent: true, ...options })).message;
@@ -42,7 +46,10 @@
 		const result = await call("sync_purchase_sources", { request_id: syncToken.forPayload({}) }, { type: "POST" });
 		syncToken.succeeded();
 		if (result?.failed) throw new Error(result.error || t("采购来源同步未完成，请重新核对。"));
-		root.frappe.show_alert({ message: [["新建草稿", "created"], ["已关联", "already_linked"], ["待完善", "pending"], ["失效", "invalid"]].map(([label, key]) => `${t(label)} ${result?.[key] ?? 0}`).join(" · "), indicator: "green" });
+		const counts = result?.sourcing_requests === undefined
+			? [["新建草稿", "created"], ["已关联", "already_linked"], ["待完善", "pending"], ["失效", "invalid"]]
+			: [["采购需求", "sourcing_requests"], ["已关联", "already_linked"], ["失效", "invalid"]];
+		root.frappe.show_alert({ message: counts.map(([label, key]) => `${t(label)} ${result?.[key] ?? 0}`).join(" · "), indicator: "green" });
 		return result;
 	}
 	function readable(value) {
@@ -52,11 +59,8 @@
 		return `<span class="dlp-source-text">${text(value)}</span>`;
 	}
 	function originalLink(source) {
-		try {
-			const url = new URL(source.source_url);
-			if (url.protocol === "https:" && url.hostname === "aflow.dingtalk.com") return `<a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(t("钉钉原单"))}</a>`;
-		} catch (_) { /* Unavailable source URLs are not guessed. */ }
-		return esc(t("钉钉原单链接暂不可用"));
+		return root.DeepLinkERPPurchaseWorkflow?.approvals([{number:source.business_id, approval_url:source.source_url}]) ||
+			text(source.business_id || t("钉钉原单链接暂不可用"));
 	}
 	const blockers = plan => [...new Set((plan?.blocking_reasons || []).filter(Boolean))];
 	const newItemsHTML = items => (items || []).map(item => `<p>${text(item.item_code)} · ${text(item.item_name)} · ${text(item.item_group)} · ${text(item.uom)} · ${esc(t(({ 0: "非库存物料", 1: "库存物料" })[item.is_stock_item] || "库存属性待确认"))}</p>`).join("");
@@ -71,20 +75,17 @@
 		const source = detail.source, proof = detail.cashier || {};
 		const cashier = proof.payment_evidence_status === "hidden" ? { payment_evidence_status: "hidden", issues: proof.issues } : proof;
 		const facts = [["来源申请金额", money(source.requested_amount, source.currency)], ["来源明细金额", money(source.detail_total_amount, source.currency)], ["出纳实付（证据）", money(cashier.paid_amount, cashier.currency)], ["付款证据状态", text(cashier.payment_evidence_status === "hidden" ? "付款证据不可见" : cashier.payment_evidence_status === "recorded" ? "已记录" : "待核对")], ["申请日期", text(source.apply_date)], ["原交付日期", text(source.schedule_date)], ["原收款人", text(source.payee)]];
-		const columns = [["item_code", "原物料编码"], ["item_name", "原物料名称"], ["qty", "原数量"], ["uom", "原单位"], ["amount", "原明细金额"]];
-		const table = root.DeepLinkERPCompactList.detailTable({ columns, items: source.items || [], escape: esc, translate: t, format: (field, item) => field === "qty" ? quantity(item.qty) : field === "amount" ? money(item.amount, source.currency) : undefined, wrapperClass: "dlp-document-items", tableClass: "table-bordered" });
-		const files = [...(source.attachment_manifest || []), ...(cashier.attachments || [])];
-		const attachments = files.map(file => {
-			const id = file.attachment_id, available = file.downloadable === true && id && file.version;
-			const url = `/api/method/${SERVICE}download_source_attachment?name=${encodeURIComponent(detail.name)}&attachment_id=${encodeURIComponent(id)}&version=${encodeURIComponent(file.version)}`;
-			return `<p>${available ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text(file.filename || id)}</a>` : text(file.filename || id)} · ${esc(t(available ? "可下载证据" : "附件暂不可下载，请在原单核对"))}</p>`;
-		}).join("") || `<p>${esc(t("暂无已归档附件，请在原单核对。"))}</p>`;
+		const columns = [["item_code", "原物料编码"], ["item_name", "原物料名称"], ["qty", "原数量"], ["uom", "原单位"], ["rate", "单价"], ["amount", "原明细金额"]];
+		const table = root.DeepLinkERPCompactList.detailTable({ columns, items: source.items || [], escape: esc, translate: t, format: (field, item) => field === "qty" ? quantity(item.qty) : ["rate", "amount"].includes(field) ? money(item[field], source.currency) : undefined, wrapperClass: "dlp-document-items", tableClass: "table-bordered" });
+		const attachments = root.DeepLinkERPPurchasePayments.attachmentHTML(detail);
 		const payments = (cashier.payments || []).map(payment => `<p>${text(payment.source_id)} · ${text(payment.payment_date)} · ${money(payment.amount, payment.currency)} · ${text(payment.payer)} · ${text(payment.evidence_status)}<br>${text(payment.remark)} · ${text(payment.bank_reference)}</p>`).join("") || `<p>${esc(t("尚无可核实的实际付款证据。"))}</p>`;
 		const plan = detail.purchase_order ? detail.adopted_adaptation : detail.adaptation, reasons = detail.purchase_order ? [] : blockers(plan);
 		const replacesLegacy = Array.isArray(plan?.items) && Array.isArray(plan?.blocking_reasons);
 		const legacyIssues = [detail.pending_reason, ...(source.issues || [])].filter(issue => issue && !(replacesLegacy && ["采购明细待完善", "采购明细与申请金额不一致，请核对原单"].includes(issue)));
 		const issues = [...new Set([...legacyIssues, ...reasons, ...(cashier.issues || [])].filter(Boolean))];
-		return `<section class="dlp-source-evidence"><h4>${esc(t("采购来源"))} · ${text(source.business_id || detail.name)}</h4><p>${originalLink(source)} · <a href="/desk/oa-purchase-request/${encodeURIComponent(detail.name)}">${esc(t("OA 来源记录"))}</a></p><div class="dlp-source-facts">${facts.map(([label, value]) => `<div><strong>${esc(t(label))}</strong><span>${value}</span></div>`).join("")}</div><p class="text-muted">${esc(t("出纳实付是原付款证据；ERP 登记付款和核销在订单中另列。"))}</p>${issues.map(issue => `<p class="text-warning">${esc(t(issue))}</p>`).join("")}${adaptationHTML(plan, Boolean(detail.purchase_order))}${detail.scope_review ? `<h5>${esc(t("来源范围复核"))}</h5><p>${esc(t("原采用范围"))}：${readable(detail.scope_review.adopted_scope)}</p><p>${esc(t("本次核对范围"))}：${readable(detail.scope_review.current_scope)}</p>` : ""}<h5>${esc(t("原始采购明细（只读）"))}</h5>${table}<details><summary>${esc(t("原始申请内容"))}</summary>${readable(source.original_fields || {})}</details><details><summary>${esc(t("出纳付款证据"))}</summary>${payments}${attachments}</details></section>`;
+		if (detail.approval_company) facts.unshift(["审批服务主体", text(detail.approval_company)]);
+		if (source.approval_supplier?.value) facts.unshift([source.approval_supplier.basis === "comment" ? "审批评论中的供应商" : "审批中的供应商", text(source.approval_supplier.value)]);
+		return `<section class="dlp-source-evidence"><h4>${esc(t("采购来源"))}</h4><p>${originalLink(source)} · <a href="/desk/oa-purchase-request/${encodeURIComponent(detail.name)}">${esc(t("OA 来源记录"))}</a></p><div class="dlp-source-facts">${facts.map(([label, value]) => `<div><strong>${esc(t(label))}</strong><span>${value}</span></div>`).join("")}</div><p class="text-muted">${esc(t("出纳实付是原付款证据；ERP 登记付款和核销在订单中另列。"))}</p>${issues.map(issue => `<p class="text-warning">${esc(t(issue))}</p>`).join("")}${adaptationHTML(plan, Boolean(detail.purchase_order))}${detail.scope_review ? `<h5>${esc(t("来源范围复核"))}</h5><p>${esc(t("原采用范围"))}：${readable(detail.scope_review.adopted_scope)}</p><p>${esc(t("本次核对范围"))}：${readable(detail.scope_review.current_scope)}</p>` : ""}<h5>${esc(t("原始采购明细（只读）"))}</h5>${table}<details><summary>${esc(t("原始申请内容"))}</summary>${readable(source.original_fields || {})}</details><details><summary>${esc(t("出纳付款证据"))}</summary>${payments}${attachments}</details></section>`;
 	}
 	function value(control) {
 		const raw = control?.$input?.val?.();
@@ -94,22 +95,61 @@
 		if (raw === control.dlpInitialDisplay) return control.dlpOriginalValue;
 		return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(raw).trim()) ? String(raw).trim() : String(control.get_value());
 	}
+	const intakeHeader = ["company", "supplier", "currency", "schedule_date", "correction_reason"];
+	const intakeLine = ["item_code", "description", "qty", "uom", "rate"];
+	const strings = (fields, row) => Object.fromEntries(fields.map(key => [key, String(row?.[key] ?? "")]));
+	const changes = (row, base) => Object.fromEntries(Object.entries(row).filter(([key, val]) => val !== base[key]));
+	function intakeDefaults(detail) {
+		const plan = detail.adaptation || {}, source = detail.source;
+		const header = strings(intakeHeader, { company: detail.approval_company || plan.company || detail.target_company,
+			supplier: detail.intake_supplier || plan.supplier || (!source.approval_supplier && source.supplier_status === "unique" ? source.supplier : "供应商待确认"), currency: plan.currency || source.currency,
+			schedule_date: plan.schedule_date || (/^\d{4}-\d{2}-\d{2}$/.test(source.schedule_date || "") ? source.schedule_date : "") });
+		const original = source.items || [], items = [...(plan.items?.length ? plan.items : original)];
+		if (plan.items?.length && plan.blocking_reasons?.length) {
+			const represented = new Set(items.map(row => row.source_row_key));
+			original.forEach((row, i) => {
+				if (!represented.has(row.source_row_key || "items:" + (i + 1)) && !items.some(line => line.item_code && line.item_code === row.item_code)) items.push(row);
+			});
+		}
+		const seen = new Map();
+		const rows = (items.length ? items : [{}]).map((row, index) => {
+			const id = String(row.item_code || row.item_name || "").slice(0, 140);
+			const place = String(row.source_row_key || "items:" + (index + 1)).slice(0, 140);
+			const nth = seen.get(id + ":" + place) || 0;
+			seen.set(id + ":" + place, nth + 1);
+			return { ...row, rate: row.rate ?? (row.rate_invalid ? "" : "0"), description: row.description || row.specification || row.item_name || "",
+				draftKey: JSON.stringify([place, id, nth]) };
+		});
+		return { header, rows };
+	}
+	function intakeRows(base, draft) {
+		if (draft?.items) return draft.items;
+		const edits = new Map(Object.entries(draft?.item_edits || {}));
+		const rows = base.map(row => {
+			const updated = { ...row, ...edits.get(row.draftKey) };
+			edits.delete(row.draftKey); return updated;
+		});
+		// Never attach a saved quantity to a different SKU after an upstream line change.
+		for (const [draftKey, row] of edits) rows.push({ ...row, draftKey });
+		return rows;
+	}
 	async function open(name) {
 		if (!name) return;
 		const frappe = root.frappe, $ = root.$;
-		const shellReady = () => ["createDrawer", "formatMoney", "formatQuantity", "formatNumericInput"].every(key => typeof root.DeepLinkERPPurchasePayments?.[key] === "function");
+		const shellReady = () => ["createDrawer", "formatMoney", "formatQuantity", "attachmentHTML", "formatNumericInput"].every(key => typeof root.DeepLinkERPPurchasePayments?.[key] === "function");
 		if (!shellReady()) await frappe.require("/assets/deeplinkerp_branding/js/purchase_payments.js");
 		const shell = root.DeepLinkERPPurchasePayments;
 		if (!shellReady()) { frappe.msgprint(t("采购抽屉组件版本不完整，请整页刷新后重试。")); return; }
-		const drawer = shell.createDrawer(t("完善/关联采购订单"), true); if (!drawer) return;
+		const drawer = shell.createDrawer(t("采购订单"), true); if (!drawer) return;
 		drawer.panel.find(".dlp-payment-body").html(`<p class="dlp-source-loading" role="status">${esc(t("正在读取采购来源…"))}</p><div class="dlp-error text-danger" role="alert"></div>`);
 		let detail, rows = [], paymentRows = [], controls = new Map(), saved = null, confirming = false, uncertain = false, freshRead = false, rulePreview = null, ruleConfirmButton;
 		const eligible = () => Boolean(detail?.source?.eligible && detail.can_write && !detail.purchase_order);
+		const working = () => Boolean(detail?.can_save_working && !detail.purchase_order);
 		const canManageRules = () => eligible() && detail.can_manage_rules;
 		const reviewable = () => Boolean(detail?.source?.eligible && detail.can_write && detail.purchase_order);
 		const canReview = () => reviewable() && freshRead;
 		const canReconcile = () => Boolean(detail?.source?.eligible && detail.can_reconcile && detail.purchase_order && detail.cashier?.payment_evidence_status === "recorded" && detail.cashier.paid_amount != null && Number(detail.cashier.paid_amount) > 0);
-		const capture = () => ({ header: Object.fromEntries([...controls].filter(([field]) => !/_\d+$/.test(field)).map(([field, control]) => [field, value(control)])), items: rows.map((_, index) => Object.fromEntries(["item_code", "qty", "uom", "rate"].map(field => [field, value(controls.get(`${field}_${index}`))]))), paymentEntries: paymentRows.map((_, index) => value(controls.get(`payment_entry_${index}`))) });
+		const capture = () => ({ header: Object.fromEntries([...controls].filter(([field]) => !/_\d+$/.test(field)).map(([field, control]) => [field, value(control)])), items: rows.map((row, index) => ({ draftKey: row.draftKey, ...Object.fromEntries(intakeLine.map(field => [field, value(controls.get(`${field}_${index}`))])) })), paymentEntries: paymentRows.map((_, index) => value(controls.get(`payment_entry_${index}`))) });
 		async function input(holder, fieldname, nativeType, nativeField, options, initial) {
 			if (!drawer.alive()) return;
 			// Dialog-only explanation is not a Purchase Order field or form write.
@@ -118,12 +158,17 @@
 			const { label, fieldtype, ...presentation } = options;
 			const overrides = Object.fromEntries(Object.entries(presentation).filter(([, option]) => option !== undefined));
 			const numeric = ["Float", "Currency"].includes(native.fieldtype);
-			const control = frappe.ui.form.make_control({ parent: holder, df: { ...native, ...overrides, fieldname, label: t(label), fieldtype: numeric ? native.fieldtype : fieldtype, only_select: 1, hidden: 0, read_only: 0, ignore_user_permissions: 0, depends_on: null, read_only_depends_on: null, mandatory_depends_on: null, fetch_from: null, default: null }, render_input: true });
+			// The native PO installs row-only formatters in shared metadata. A standalone control has no grid row.
+			const control = frappe.ui.form.make_control({ parent: holder, df: { ...native, ...overrides, formatter: null, fieldname, label: t(label), fieldtype: numeric ? native.fieldtype : fieldtype, only_select: 1, hidden: 0, read_only: 0, ignore_user_permissions: 0, depends_on: null, read_only_depends_on: null, mandatory_depends_on: null, fetch_from: null, default: null }, render_input: true });
 			drawer.controls.push(control); controls.set(fieldname, control);
 			control.$input?.attr("aria-label", t(label));
 			control.get_doc = () => ({ currency: controls.get("currency")?.get_value() || "" });
 			if (numeric) shell.formatNumericInput(control);
-			await control.set_value(initial ?? "");
+			// Native Link controls otherwise validate every imported value in series.
+			// Only skip validation during rendering. Interactive edits and the write API still validate.
+			if (fieldtype === "Link") control.df.__default_value = initial;
+			try { await control.set_value(initial ?? ""); }
+			finally { if (fieldtype === "Link") delete control.df.__default_value; }
 			if (!drawer.alive()) { shell.disposeControls(drawer.controls); return; }
 			if (initial === undefined || initial === null || initial === "") control.$input?.val("");
 			control.dlpNumeric = numeric; control.dlpOriginalValue = initial ?? ""; control.dlpInitialDisplay = control.$input?.val?.();
@@ -146,12 +191,31 @@
 		}
 		async function render() {
 			if (!drawer.alive()) return;
+			if (detail.sourcing_intake_enabled && !detail.purchase_order) {
+				const panel = drawer.panel.find(".dlp-payment-body");
+				panel.html(evidenceHTML(detail));
+				drawer.panel.find("footer .dlp-source-open-request").remove();
+				if (detail.source.eligible && detail.sourcing_request) {
+					const button = $("<button type='button' class='btn btn-primary dlp-source-open-request'></button>");
+					const spanish = /^es(?:[-_]|$)/i.test(root.frappe.boot?.lang || root.frappe.lang || "");
+					button.text(spanish ? "Ver requisición histórica" : "查看历史采购需求").appendTo(drawer.panel.find("footer")).on("click", () => {
+						drawer.close(true);
+						root.frappe.set_route("procurement-sourcing", detail.sourcing_request);
+					});
+				}
+				return;
+			}
 			shell.disposeControls(drawer.controls); controls = new Map();
 			rulePreview = null; ruleConfirmButton = null;
-			drawer.panel.find("footer .dlp-source-create,footer .dlp-source-associate,footer .dlp-source-reload,footer .dlp-source-reconcile,footer .dlp-source-review").remove();
-			const notice = detail.purchase_order ? `${esc(t("已关联采购订单"))} ${poLink(detail.purchase_order)}` : !detail.source.eligible ? esc(t("来源未满足当前审批条件，只可查看证据。")) : !detail.can_write ? esc(t("当前没有办理权限，或公司归属待核对，请核对系统提示。")) : !detail.can_create ? esc(t("当前没有新建采购订单权限，可以核对并关联已有订单。")) : esc(t("请确认已有公司、供应商和物料，再创建采购订单草稿。"));
+			drawer.panel.find("footer .dlp-source-create,footer .dlp-source-save,footer .dlp-source-discard,footer .dlp-source-associate,footer .dlp-source-reload,footer .dlp-source-reconcile,footer .dlp-source-review").remove();
+			const mismatch = detail.purchase_order && detail.purchasing_company && detail.approval_company && detail.purchasing_company !== detail.approval_company;
+			const notice = detail.purchase_order ? `${esc(t("已关联采购订单"))} ${poLink(detail.purchase_order)}${mismatch ? ` · ${esc(t("原审批的服务主体与采购公司不一致，请先核对"))}` : ""}` : !detail.source.eligible ? esc(t(detail.source.status === "RUNNING" ? "钉钉审批尚未完成，只可查看原始资料。" : "来源未满足当前审批条件，只可查看证据。")) : !detail.can_write ? esc(t("当前没有办理权限，或公司归属待核对，请核对系统提示。")) : !detail.can_create ? esc(t("当前没有新建采购订单权限，可以核对并关联已有订单。")) : esc(t("补齐 ERP 的采购资料后，可创建草稿。钉钉原单不变。"));
 			const review = canReview() ? `<section class="dlp-source-review-fields"><h4>${esc(t("复核现有关联"))}</h4><p>${esc(t("当前采购订单"))}：${poLink(detail.purchase_order)} · ${esc(t("仅复核，不替换关联或创建订单。"))}</p></section>` : detail.purchase_order ? `<p class="text-muted">${esc(t(!detail.source.eligible ? "来源审批未满足办理条件，只可查看证据。" : !detail.can_write ? "当前没有办理权限，只可查看证据。" : "请先刷新来源，核对当前证据后再复核现有关联。"))}</p>` : "";
-			drawer.panel.find(".dlp-payment-body").html(`${evidenceHTML(detail)}<p class="text-warning">${notice}</p>${detail.reconciliation_notice ? `<p class="text-muted">${esc(detail.reconciliation_notice)}</p>` : ""}${review}${canReconcile() ? `<section class="dlp-source-reconciliation"><h4>${t("核对历史付款")}</h4><p>${t("选择已提交、已分配到本订单的原生付款单。核对仅保存对应关系。")}</p><div class="dlp-source-payment-entries"></div></section>` : ""}${eligible() ? `<section class="dlp-source-mapping"><h4>${t("手工完善")}</h4><div class="dlp-document-fields"></div><div class="dlp-source-items"></div></section>` : ""}<div class="dlp-error text-danger" role="alert"></div>`);
+			const sourceEvidence = evidenceHTML(detail);
+			const mapping = eligible() || working() ? `<section class="dlp-source-mapping"><h4>${esc(t("补采购资料"))}</h4><div class="dlp-document-fields"></div><div class="dlp-source-items"></div></section>` : "";
+			const evidence = mapping ? `<details><summary>${esc(t("查看钉钉原始资料"))}</summary>${sourceEvidence}</details>` : sourceEvidence;
+			const intakeNotice = detail.source.eligible ? "可以先保存已有资料，稍后继续填写。" : "审批中，可先保存资料；通过后才能生成采购订单。";
+			drawer.panel.find(".dlp-payment-body").html(`<p class="${working() ? 'text-muted' : 'text-warning'}">${working() ? esc(t(intakeNotice)) : notice}</p><div class="dlp-error text-danger" role="alert"></div>${mapping}${evidence}${detail.reconciliation_notice ? `<p class="text-muted">${esc(detail.reconciliation_notice)}</p>` : ""}${review}${canReconcile() ? `<section class="dlp-source-reconciliation"><h4>${t("核对历史付款")}</h4><p>${t("选择已提交、已分配到本订单的原生付款单。核对仅保存对应关系。")}</p><div class="dlp-source-payment-entries"></div></section>` : ""}`);
 			$(`<button type='button' class='btn btn-default dlp-source-reload'>${t("刷新来源")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => load(true));
 			if (canReview()) {
 				await input($("<div></div>").appendTo(drawer.panel.find(".dlp-source-review-fields")), "correction_reason", null, null, { fieldtype: "Small Text", label: t("完善/差异说明"), reqd: 0 }, saved?.header?.correction_reason);
@@ -159,20 +223,43 @@
 				$(`<button type='button' class='btn btn-primary dlp-source-review'>${t("复核现有关联")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => confirm("review"));
 			}
 			if (canReconcile()) await renderReconciliation();
-			if (!eligible()) return;
+			if (!eligible() && !working()) return;
 			try { await frappe.model.with_doctype("Purchase Order"); if (!drawer.alive()) return; await frappe.model.with_doctype("Purchase Order Item"); }
 			catch (_) { throw new Error(t("采购订单字段元数据读取失败，请核对安装状态和权限后刷新。")); }
 			if (!drawer.alive()) return;
-			const initial = saved?.header || { company: detail.adaptation?.company || detail.target_company || "", supplier: detail.adaptation?.supplier || "", currency: detail.adaptation?.currency || detail.source.currency || "", schedule_date: detail.adaptation?.schedule_date || (/^\d{4}-\d{2}-\d{2}$/.test(detail.source.schedule_date || "") ? detail.source.schedule_date : "") };
+			const base = intakeDefaults(detail);
+			const initial = saved?.header || { ...base.header, ...detail.working_draft?.header };
 			for (const [field, fieldtype, options, label] of [["company", "Link", "Company", "公司"], ["supplier", "Link", "Supplier", "已有供应商"], ["currency", "Link", "Currency", "币种"], ["schedule_date", "Date", null, "需求日期"], ["correction_reason", "Small Text", null, "完善/差异说明"], ["purchase_order", "Link", "Purchase Order", "关联已有采购订单"]]) {
 				if (!drawer.alive()) return;
+				if (field === "purchase_order" && !eligible()) continue;
 				await input($("<div></div>").appendTo(drawer.panel.find(".dlp-document-fields")), field, field === "correction_reason" ? null : "Purchase Order", field === "purchase_order" ? "amended_from" : field, { fieldtype, options, label, reqd: ["company", "supplier", "currency", "schedule_date"].includes(field) ? 1 : 0 }, initial[field]);
 			}
 			if (!drawer.alive()) return;
-			rows = saved?.items || (detail.adaptation?.items?.length ? detail.adaptation.items.map(item => ({ item_code: item.item_code, qty: item.qty, uom: item.uom, rate: item.rate })) : detail.source.items?.length ? detail.source.items.map(item => ({ item_code: item.item_code, qty: item.qty, uom: item.uom, rate: null })) : [{}]);
+			rows = saved?.items || intakeRows(base.rows, detail.working_draft);
+			const vendorEvidence = detail.source.approval_supplier;
+			if (!vendorEvidence?.value && detail.payee_organization && base.header.supplier === "供应商待确认") {
+				$('<p class="text-muted"></p>').appendTo(drawer.panel.find(".dlp-document-fields")).text(t("审批收款单位（仅供核对）") + "：" + detail.payee_organization);
+			}
+			if (vendorEvidence?.value && base.header.supplier === "供应商待确认") {
+				const info = $('<p class="dlp-approval-supplier"></p>').appendTo(drawer.panel.find(".dlp-document-fields"));
+				info.html(esc(t(vendorEvidence.basis === "comment" ? "审批评论中的供应商" : "审批中的供应商")) + "：" + esc(vendorEvidence.value));
+				if (frappe.model.can_create?.("Supplier")) {
+					$('<button class="btn btn-default btn-xs" type="button">' + esc(t("新建供应商")) + '</button>').appendTo(info).on("click.dlpSource", async () => {
+						await frappe.model.with_doctype("Supplier");
+						const vendor = frappe.model.get_new_doc("Supplier");
+						vendor.supplier_name = vendorEvidence.value;
+						frappe.ui.form.make_quick_entry("Supplier", doc => drawer.alive() && controls.get("supplier")?.set_value(doc.name), null, vendor);
+					});
+				}
+			}
 			await renderItems(); if (!drawer.alive()) return;
+			if (working()) {
+				$(`<button type='button' class='btn btn-primary dlp-source-save'>${t("保存资料")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => saveWorking());
+				if (detail.working_revision) $(`<button type='button' class='btn btn-default dlp-source-discard'>${t("撤销暂存")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => frappe.confirm(t("撤销本单已暂存的修改，恢复审批资料？"), () => saveWorking(true)));
+			}
+			if (!eligible()) return;
 			if (canManageRules()) await renderRules(); if (!drawer.alive()) return;
-			if (detail.can_create) $(`<button type='button' class='btn btn-primary dlp-source-create'>${t("创建采购订单草稿")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => confirm("create"));
+			if (detail.can_create) $(`<button type='button' class='btn btn-default dlp-source-create'>${t("创建采购订单草稿")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => confirm("create"));
 			$(`<button type='button' class='btn btn-default dlp-source-associate'>${t("确认关联已有订单")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => confirm("associate"));
 		}
 		async function renderReconciliation() {
@@ -193,19 +280,19 @@
 			$(`<button type='button' class='btn btn-primary dlp-source-reconcile'>${t("确认历史付款核对")}</button>`).appendTo(drawer.panel.find("footer")).on("click.dlpSource", () => confirm("reconcile"));
 		}
 		async function renderItems() {
-			const columns = [["item_code", "已有物料", "Link", "Item"], ["qty", "数量", "Float"], ["uom", "单位", "Link", "UOM"], ["rate", "单价", "Currency"]];
-			drawer.panel.find(".dlp-source-items").html(`<div class="dlp-document-items"><table class="table table-bordered"><thead><tr>${columns.map(([, label]) => `<th>${esc(t(label))}</th>`).join("")}<th></th></tr></thead><tbody>${rows.map((_, index) => `<tr>${columns.map(([field]) => `<td data-source-field="${field}_${index}"></td>`).join("")}<td><button type="button" class="btn btn-link dlp-source-remove-item" data-index="${index}">${esc(t("移除"))}</button></td></tr>`).join("")}</tbody></table></div><button type="button" class="btn btn-default dlp-source-add-item">${esc(t("添加物料"))}</button><p class="text-muted">${esc(t("数量和单价须明确填写；缺失值保持空白。"))}</p>`);
+			const columns = [["item_code", "已有物料", "Link", "Item"], ["description", "名称 / 规格说明", "Data"], ["qty", "数量", "Float"], ["uom", "单位", "Link", "UOM"], ["rate", "单价", "Currency"]];
+			drawer.panel.find(".dlp-source-items").html(`<div class="dlp-document-items"><table class="table table-bordered"><thead><tr>${columns.map(([, label]) => `<th>${esc(t(label))}</th>`).join("")}<th></th></tr></thead><tbody>${rows.map((_, index) => `<tr>${columns.map(([field]) => `<td data-source-field="${field}_${index}"></td>`).join("")}<td><button type="button" class="btn btn-link dlp-source-remove-item" data-index="${index}">${esc(t("移除"))}</button></td></tr>`).join("")}</tbody></table></div><button type="button" class="btn btn-default dlp-source-add-item">${esc(t("添加物料"))}</button><p class="text-muted">${esc(t("未填单价按 0.00 计。"))}</p>`);
 			for (const [index, row] of rows.entries()) for (const [field, label, fieldtype, options] of columns) {
 				if (!drawer.alive()) return;
 				const proposed = field === "item_code" && detail.adaptation?.new_items?.some(item => item.item_code === row.item_code);
-				await input(drawer.panel.find(`[data-source-field="${field}_${index}"]`), `${field}_${index}`, proposed ? null : "Purchase Order Item", field, { fieldtype: proposed ? "Data" : fieldtype, options: proposed ? undefined : options, label: proposed ? t("拟新增物料编码") : label, reqd: 1 }, row[field]);
+				await input(drawer.panel.find(`[data-source-field="${field}_${index}"]`), `${field}_${index}`, proposed || field === "description" ? null : "Purchase Order Item", field, { fieldtype: proposed ? "Data" : fieldtype, options: proposed ? undefined : options, label: proposed ? t("拟新增物料编码") : label, reqd: field === "description" ? 0 : 1 }, row[field]);
 			}
 			const redraw = async change => {
 				if (drawer.busy || confirming || !drawer.alive()) return;
 				saved = capture(); change(saved.items); drawer.setBusy(true);
 				try { await render(); } catch (error) { if (drawer.alive()) drawer.error(error); } finally { if (drawer.alive()) drawer.setBusy(false); }
 			};
-			drawer.panel.find(".dlp-source-add-item").on("click.dlpSource", () => redraw(items => items.push({})));
+			drawer.panel.find(".dlp-source-add-item").on("click.dlpSource", () => redraw(items => items.push({rate: "0"})));
 			drawer.panel.find(".dlp-source-remove-item").on("click.dlpSource", event => redraw(items => items.splice(Number(event.currentTarget.dataset.index), 1)));
 		}
 		const ruleValues = () => Object.fromEntries(["company", "supplier", "item_group", "purchase_uom", "service_item_code", "service_item_name"].map(field => [field, String(value(controls.get(["company", "supplier"].includes(field) ? field : `rule_${field}`))).trim()]));
@@ -262,15 +349,48 @@
 				finally { if (drawer.alive()) { drawer.setBusy(false); refreshRuleConfirmation(); } }
 			}, () => { confirming = false; });
 		}
+		async function saveWorking(discard = false) {
+			if (!working() || drawer.busy || uncertain || !drawer.alive()) return;
+			const { header, items } = capture();
+			const base = intakeDefaults(detail);
+			const draft = { header: discard ? {} : changes(strings(intakeHeader, header), base.header) };
+			if (!discard) {
+				if (items.length !== base.rows.length || items.some((row, i) => row.draftKey !== base.rows[i].draftKey)) {
+					draft.items = items.map(row => strings(intakeLine, row));
+				} else {
+					const edits = items.map((row, i) => [row.draftKey, changes(strings(intakeLine, row), strings(intakeLine, base.rows[i]))]);
+					const changed = edits.filter(([, fields]) => Object.keys(fields).length);
+					if (changed.length) draft.item_edits = Object.fromEntries(changed);
+				}
+			}
+			drawer.setBusy(true);
+			try {
+				const result = await call("save_purchase_working_draft", { name: detail.name, draft: JSON.stringify(draft),
+					expected_revision: detail.working_revision || "", source_version: detail.working_source_version || detail.source.version }, { type: "POST" });
+				if (!drawer.alive()) return;
+				if (!result?.revision && result?.cleared !== true) throw new Error(t("保存结果未确认，请重新打开采购订单"));
+				detail.working_revision = result.revision; detail.working_draft = result.cleared ? null : draft;
+				saved = null; await render();
+				frappe.show_alert({ message: t("采购资料已保存"), indicator: "green" });
+				if (root.cur_list?.doctype === "Purchase Order") root.cur_list.refresh();
+			} catch (error) { if (drawer.alive()) drawer.error(error); }
+			finally { if (drawer.alive()) drawer.setBusy(false); }
+		}
 		function confirm(action) {
 			const permitted = () => action === "reconcile" ? canReconcile() : action === "review" ? canReview() : eligible();
 			if (!drawer.alive() || drawer.busy || confirming || uncertain || !permitted()) return;
-			const data = capture(), header = data.header, items = data.items;
+			const originals = new Map(intakeDefaults(detail).rows.map(row => [row.draftKey, row]));
+			const data = capture(), header = data.header, items = data.items.map(({draftKey, description, ...row}) => {
+				const original = originals.get(draftKey);
+				if (row.rate === "" && !original?.rate_invalid) row.rate = "0";
+				return description && description !== original?.description ? { ...row, intake_note: String(description) } : row;
+			});
 			if (action === "create" && (!detail.can_create || !["company", "supplier", "currency", "schedule_date"].every(field => header[field]) || !items.length || items.some(item => !item.item_code || !item.uom || item.qty === "" || item.rate === "" || !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0 || !Number.isFinite(Number(item.rate)) || Number(item.rate) < 0))) { drawer.error(new Error(t("请填写公司、已有供应商、币种、需求日期，以及每行物料、正数数量、单位和明确单价。"))); return; }
 			if (action === "associate" && !header.purchase_order) { drawer.error(new Error(t("请选择要关联的已有采购订单。"))); return; }
 			const paymentEntries = data.paymentEntries.filter(Boolean);
 			if (action === "reconcile" && !paymentEntries.length) { drawer.error(new Error(t("请明确选择历史原生付款单。"))); return; }
 			const args = { name: detail.name, expected_version: action === "create" ? detail.creation_version || detail.version : action === "review" ? detail.recheck_version || detail.version : detail.version, ...(action === "reconcile" ? { payment_entries: JSON.stringify(paymentEntries) } : { correction_reason: header.correction_reason || "", ...(action === "create" ? { company: header.company, supplier: header.supplier, currency: header.currency, schedule_date: header.schedule_date, items: JSON.stringify(items) } : { purchase_order: action === "review" ? detail.purchase_order : header.purchase_order }) }) };
+			if (["create", "associate"].includes(action) && detail.working_revision) args.working_revision = detail.working_revision;
 			const summary = action === "create" ? `<p>${esc(header.company)} · ${esc(header.supplier)} · ${esc(header.currency)} · ${esc(header.schedule_date)}</p>${items.map(item => `<p>${esc(item.item_code)} · ${quantity(item.qty)} ${esc(item.uom)} × ${money(item.rate, header.currency)}</p>`).join("")}` : ["associate", "review"].includes(action) ? `<p>${esc(args.purchase_order)}</p><p>${esc(header.correction_reason || "")}</p>${detail.scope_review ? `<p>${esc(t("原采用范围"))}：${readable(detail.scope_review.adopted_scope)}</p><p>${esc(t("本次核对范围"))}：${readable(detail.scope_review.current_scope)}</p>` : ""}` : `<p>${paymentEntries.map(esc).join(" · ")}</p>`;
 			confirming = true;
 			frappe.confirm(t("{0}{1}", [esc(t(action === "create" ? "确认创建采购订单草稿？创建后请在订单核对。" : action === "associate" ? "确认将此来源关联到所选采购订单？" : action === "review" ? "确认复核现有关联？不创建或替换采购订单。" : "确认核对历史付款并保存对应关系？")), summary]), async () => {
@@ -296,6 +416,8 @@
 				const result = await call("get_purchase_source_detail", { name, ...(fresh ? { fresh: 1 } : {}) });
 				if (!drawer.alive() || generation !== drawer.loadId) return;
 				if (!result?.source || !result.name || !result.version) throw new Error(t("采购来源详情不完整，请核对同步和权限后刷新。"));
+				if (detail && (result.working_revision !== detail.working_revision || result.source.version !== detail.source.version ||
+					result.creation_version !== detail.creation_version || result.intake_supplier !== detail.intake_supplier)) saved = null;
 				detail = result; freshRead = fresh; uncertain = false; await render();
 			} catch (error) { if (drawer.alive()) { uncertain = true; drawer.panel.find(".dlp-source-loading").text(t("采购来源读取未完成，请核对同步状态或权限。")); drawer.error(new Error(error.message || t("采购来源不可用或无权查看，请核对系统提示。"))); } }
 			finally { if (drawer.alive() && generation === drawer.loadId) { drawer.setBusy(false); refreshRuleConfirmation(); } }

@@ -1,0 +1,24 @@
+{
+ "doctype": "Workspace Sidebar",
+ "app": "deeplinkerp_branding",
+ "module": "Deeplinkerp Branding",
+ "standard": 1,
+ "title": "Logistics",
+ "name": "Logistics",
+ "items": [
+  {
+   "type": "Link",
+   "label": "国际物流",
+   "icon": "truck",
+   "link_type": "Page",
+   "link_to": "logistics"
+  },
+  {
+   "type": "Link",
+   "label": "收寄件地址簿",
+   "icon": "book-user",
+   "link_type": "URL",
+   "url": "/desk/logistics?panel=contacts"
+  }
+ ]
+}

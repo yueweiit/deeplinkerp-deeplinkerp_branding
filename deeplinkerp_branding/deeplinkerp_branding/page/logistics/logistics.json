@@ -1,0 +1,40 @@
+{
+ "doctype": "Page",
+ "name": "logistics",
+ "page_name": "logistics",
+ "module": "Deeplinkerp Branding",
+ "title": "物流",
+ "standard": "Yes",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "Purchase User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Logistics User"
+  },
+  {
+   "role": "海外成本核算用户"
+  },
+  {
+   "role": "Logistics Manager"
+  }
+ ]
+}

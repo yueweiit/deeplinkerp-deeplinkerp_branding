@@ -114,6 +114,15 @@ def _require_fields(doctype, fields, parenttype=None):
         reader.fields.add(key)
 
 
+def can_read_fields(doctype, fields, parenttype=None):
+    with _quiet_link_errors():
+        try:
+            _require_fields(doctype, fields, parenttype)
+        except frappe.PermissionError:
+            return False
+    return True
+
+
 def _read(doctype, name, fields=()):
     doc = _read_doc(doctype, name)
     _check_read(doc)
@@ -154,11 +163,11 @@ def current_reads():
         _record_reader.reset(token)
 
 
-def order_execution_reason(order, *, allow_completed_invoice_payment=False):
+def order_execution_reason(order, *, allow_completed_invoice_payment=False, allow_closed_invoice_payment=False):
     """PO-authorized source-state check; never expose the OA payload or financial settings."""
     if order.docstatus != 1:
         return "请先核对并提交采购订单，再办理付款或入库"
-    if order.status in ("Closed", "Cancelled", "On Hold") or (
+    if order.status in ("Cancelled", "On Hold") or (order.status == "Closed" and not allow_closed_invoice_payment) or (
             order.status == "Completed" and not allow_completed_invoice_payment):
         return "采购订单已关闭、取消、暂停或完成，请先核对订单状态"
     name = order.get("custom_oa_purchase_expense")
@@ -190,12 +199,33 @@ def order_execution_reason(order, *, allow_completed_invoice_payment=False):
     return ""
 
 
+def archived_test_block(company, doctype, name):
+    """Read a native tag for out-of-directory historical sources only. Never release a native hold."""
+    if not company or not name:
+        return False
+    from .bu_directory import ENTITIES
+    if company in ENTITIES.values():
+        return False
+    return bool(frappe.db.exists("Tag Link", {"document_type": doctype, "document_name": name,
+                                               "tag": "历史测试单-禁止付款"}))
+
+
+def reject_archived_references(company, rows, field, payment=None):
+    sources = {(r.get(field), r.get("reference_name")) for r in rows
+               if r.get(field) in ("Purchase Invoice", "Purchase Order", "Purchase Receipt")}
+    if payment:
+        sources.add(("Payment Entry", payment))
+    if any(archived_test_block(company, dt, dn) for dt, dn in sources):
+        frappe.throw("历史测试单，禁止付款。 / Documento de prueba. Pago bloqueado.")
+
+
 def invoice_payment_eligible(doc):
     """Match native PE's final on_hold refusal; release dates never auto-unhold."""
-    return doc.docstatus == 1 and not doc.is_return and not doc.get("on_hold")
+    return (doc.docstatus == 1 and not doc.is_return and not doc.get("on_hold")
+            and not archived_test_block(doc.get("company"), "Purchase Invoice", doc.get("name")))
 
 
-def receipt_eligibility(order, *, can_create, reversal_pending=False):
+def receipt_eligibility(order, *, can_create, reversal_pending=False, service=False, subcontract=False, project_order=False):
     """Read the already-authorized projection; never fetch an order per list row."""
     reason = ""
     try:
@@ -204,10 +234,16 @@ def receipt_eligibility(order, *, can_create, reversal_pending=False):
         progress = None
     if reversal_pending:
         reason = "采购冲销未完成，暂不能入库"
+    elif project_order:
+        return {"allowed": False, "project_order": True, "reason": _i18n("Use project acceptance for this order.")}
+    elif subcontract or order.get("is_subcontracted"):
+        return {"allowed": False, "subcontract": True, "reason": _i18n("请通过委外加工收货。")}
     elif order.get("docstatus") != 1:
         reason = "订单未提交或已取消"
     elif order.get("status") in {"Closed", "Cancelled", "On Hold", "Completed"}:
         reason = "订单已关闭、取消、暂停或完成"
+    elif service:
+        return {"allowed": False, "service": True, "reason": _i18n("请通过服务订单验收。")}
     elif progress is None or not progress.is_finite() or progress < 0:
         reason = "收货进度不可用，请核对权限或刷新"
     elif progress >= 100:
@@ -242,6 +278,10 @@ def payment_target(source_doctype, source_name, purchase_invoice=None):
             frappe.throw(_i18n("付款公司和供应商必须与来源一致"))
         if not invoice_payment_eligible(target):
             frappe.throw(_i18n("应付单未提交、为退货或已暂停付款"))
+        from .procurement_payables import _carried, payment_targets
+        if _carried(chain["orders"]):
+            ctx = payment_targets("Purchase Invoice", [{"name":target.name}], False)
+            return source, target, ctx["targets"][0][1]
         return source, target, invoice_balance(target)
     frappe.throw(_i18n("尚无已提交应付，请先从采购入库确认应付"))
 
@@ -252,14 +292,14 @@ RECEIPT_FIELDS = ["name", "supplier_name", "supplier", "posting_date", "status",
 RECEIPT_COLUMNS = {"name": "采购入库单号", "supplier_name": "供应商名称", "supplier": "供应商编码",
                    "posting_date": "入库日期", "status": "入库状态", "company": "公司", "currency": "入库币种",
                    "grand_total": "入库金额", "docstatus": "单据状态", "is_return": "是否退货",
-                   "orders": "采购订单", "payment_state": "付款状态",
+                   "orders": "采购订单", "invoices": "关联采购应付", "quantities": "本次入库", "per_billed": "应付进度%", "payment_state": "付款状态",
                    "shared_payable": "共享应付整单范围", "settlement_state": "已付/核销状态",
                    "settled": "已付/核销（各币种及整单范围）", "outstanding": "未付（各币种及整单范围）"}
 PAYMENT_COLUMNS = {"name": "付款单", "posting_date": "付款日期", "supplier": "供应商", "company": "公司",
                    "payment_type": "付款类型", "amount": "金额", "currency": "付款币种", "bank_account": "记账账户",
                    "state": "付款状态", "remarks": "摘要", "references": "核销引用", "allocation_currency": "核销币种",
                    "vouchers": "会计凭证", "sync_issues": "凭证同步状态"}
-PAYABLE_COLUMNS = {"name": "应付单号", "posting_date": "应付日期", "supplier": "供应商", "company": "公司",
+PAYABLE_COLUMNS = {"purchase_type": "采购类型", "name": "应付单号", "posting_date": "应付日期", "supplier": "供应商", "company": "公司", "bill_no": "供应商发票号", "due_date": "到期日",
                    "grand_total": "应付原币金额", "invoice_currency": "应付原币币种",
                    "total": "应付金额", "settled": "已付 / 核销", "outstanding": "未付余额", "currency": "应付账户币种",
                    "status": "应付状态", "orders": "采购订单", "receipts": "采购入库"}
@@ -356,8 +396,9 @@ def _pagination(start, page_length):
 
 
 def _export(doctype, rows, columns, allowed):
+    native = [row for row in rows if row.get("record_scope", "erp") == "erp"]
     _require_export_permission(doctype, ({"name": row["name"], "owner": _read_doc(doctype, row["name"]).get("owner")}
-                                        for row in rows))
+                                        for row in native))
     columns = json.loads(columns) if isinstance(columns, str) else columns or list(allowed)
     if not isinstance(columns, list) or not columns or len(set(columns)) != len(columns) or any(column not in allowed for column in columns):
         frappe.throw(_i18n("导出列无效"))
@@ -369,12 +410,12 @@ def _export(doctype, rows, columns, allowed):
             columns.append(currency)
     if doctype == "Payment Entry" and "allocation_currency" not in columns:
         columns.append("allocation_currency")
-    for row in rows:
+    for row in native:
         _check_read(_read_doc(doctype, row["name"]))
     # Prevent spreadsheet formula interpretation of source text.
     def value(row, column):
         cell = row.get(column)
-        if column == "posting_date":
+        if column in ("posting_date", "due_date"):
             cell = getdate(cell) if cell else None
         elif column == "allocation_currency":
             cell = ", ".join(sorted({ref["currency"] for ref in row["references"] if ref.get("currency")}))
@@ -481,7 +522,7 @@ def _invoice_row(doc, source_type, source_name):
     field = "purchase_receipt" if source_type == "Purchase Receipt" else "purchase_order"
     shared = any(row.get(field) != source_name for row in doc.items)
     balance = invoice_balance(doc) if doc.docstatus == 1 else {}
-    blocked = bool(doc.get("on_hold")) if doc.docstatus == 1 else False
+    blocked = (bool(doc.get("on_hold")) or archived_test_block(doc.get("company"), "Purchase Invoice", doc.get("name"))) if doc.docstatus == 1 else False
     return {"name": doc.name, "docstatus": doc.docstatus, "is_return": bool(doc.is_return),
             "shared": shared, "scope_label": "共享应付整单余额" if shared else "关联应付余额",
             "can_pay": bool(invoice_payment_eligible(doc) and balance.get("outstanding", 0) > 0),
@@ -502,17 +543,66 @@ def summarize(invoices):
 
 @frappe.whitelist()
 def get_purchase_payables(company=None, supplier=None, search=None, from_date=None, to_date=None,
-                          start=0, page_length=100, export_format=None, columns=None, order_by=None):
+                          start=0, page_length=100, export_format=None, columns=None, order_by=None, purchase_type=None):
     if not frappe.has_permission("Payment Entry", "read"):
         frappe.throw(_i18n("采购人员请在采购订单查看订单进度；应付与付款办理由财务处理"), frappe.PermissionError)
     token = _record_reader.set(_RecordReader())
     try:
-        return _get_purchase_payables(company, supplier, search, from_date, to_date, start, page_length, export_format, columns, order_by)
+        return _get_purchase_payables(company, supplier, search, from_date, to_date, start, page_length, export_format, columns, order_by, purchase_type)
     finally:
         _record_reader.reset(token)
 
 
-def _get_purchase_payables(company, supplier, search, from_date, to_date, start, page_length, export_format=None, columns=None, order_by=None):
+PURCHASE_TYPES = {"Projects": "设备与工程", "Subcontract": "委外加工", "Service": "服务采购", "Production": "生产性采购", "Daily": "非生产性采购", "Trade": "贸易商品", "Mixed": "混合采购", "Other": "其他采购"}
+
+
+def purchase_kind(orders, categories):
+    kinds = {categories.get(name, "Other") for name in orders}
+    return "Mixed" if len(kinds) > 1 else next(iter(kinds), "Other")
+
+
+def _by_kind(rows, kind, sources, *, include_history=False):
+    if not kind:
+        return rows
+    if not isinstance(kind, str) or kind not in PURCHASE_TYPES:
+        frappe.throw(_i18n("不支持的采购类型。"))
+    links = [(row, set(sources(row))) for row in rows]
+    names = {name for _, orders in links for name in orders if name}
+    categories = _order_categories(names)
+    if include_history and kind in {"Subcontract", "Other"}:
+        from .maquila_catalog import historical_order_names
+
+        missing = {name for name in names if categories.get(name, "Other") == "Other"}
+        categories.update(dict.fromkeys(historical_order_names(missing), "Subcontract"))
+    return [row for row, orders in links if purchase_kind(orders, categories) == kind]
+
+
+def _order_categories(orders):
+    if not orders:
+        return {}
+    categories = dict.fromkeys(frappe.get_all("Purchase Order", filters={"name": ["in", sorted(orders)],
+        "is_subcontracted": 1}, pluck="name"), "Subcontract")
+    if frappe.db.exists("DocType", "DLP Maquila Request"):
+        categories.update(dict.fromkeys(frappe.get_all("DLP Maquila Request",
+            filters={"purchase_order": ["in", sorted(orders)]}, pluck="purchase_order"), "Subcontract"))
+    from .procurement_project_control import CONTROLLED, KIND
+    if frappe.get_meta("Purchase Order").has_field(KIND):
+        categories.update(dict.fromkeys(frappe.get_all("Purchase Order", filters={"name": ["in", sorted(orders)],
+            KIND: ["in", CONTROLLED]}, pluck="name"), "Projects"))
+    if not frappe.db.exists("DocType", "DLP Sourcing Order"):
+        return categories
+    # Read only the classification. A payment viewer need not have access to a buyer's quotation history.
+    return dict(frappe.db.sql("""
+        SELECT links.purchase_order, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(req.payload, '$.purchase_type')),
+            JSON_UNQUOTE(JSON_EXTRACT(req.payload, '$.order_purchase_type')),
+            IF(JSON_EXTRACT(req.payload, '$.shortage_selection') IS NOT NULL, 'Production', 'Other'))
+        FROM `tabDLP Sourcing Order` links
+        JOIN `tabDLP Sourcing Request` req ON req.name = links.parent
+        WHERE links.purchase_order IN %(orders)s
+    """, {"orders": sorted(orders)})) | categories
+
+
+def _get_purchase_payables(company, supplier, search, from_date, to_date, start, page_length, export_format=None, columns=None, order_by=None, purchase_type=None, all_rows=False):
     """Native PI documents with readable procurement sources, once per invoice.
 
     Totals/balances are whole native invoices, including mixed expense lines.
@@ -520,6 +610,7 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
     """
     fields = PI_FIELDS | {"name", "posting_date", "status"}
     _require_fields("Purchase Invoice", fields)
+    optional = {"bill_no", "due_date"} & set(get_permitted_fields("Purchase Invoice", permission_type="read"))
     _require_fields("Purchase Invoice Item", {"purchase_order", "purchase_receipt"}, "Purchase Invoice")
     start, page_length = _pagination(start, page_length)
     filters = {key: value for key, value in (("company", company), ("supplier", supplier)) if value}
@@ -528,10 +619,11 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
     candidates = frappe.get_list("Purchase Invoice", filters=filters,
         or_filters=[["Purchase Invoice Item", field, "is", "set"]
                     for field in ("purchase_order", "purchase_receipt")],
-        fields=["name"], order_by=_order_by("Purchase Invoice", order_by, fields), limit_page_length=0)
+        fields=["name"], order_by=_order_by("Purchase Invoice", order_by, fields | optional), limit_page_length=0)
     reader = _record_reader.get()
     reader.preload("Purchase Invoice", [row.name for row in candidates])
     invoices = [doc for (dt, _), doc in reader.docs.items() if dt == "Purchase Invoice" and doc]
+    categories = _order_categories({row.purchase_order for doc in invoices for row in doc.items if row.get("purchase_order")})
     reader.preload("Company", {doc.company for doc in invoices})
     for doctype, field in (("Purchase Order", "purchase_order"), ("Purchase Receipt", "purchase_receipt")):
         reader.preload(doctype, {item.get(field) for doc in invoices for item in doc.items if item.get(field)})
@@ -544,23 +636,34 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
         with _quiet_link_errors():
             try:
                 doc = _read("Purchase Invoice", candidate.name, fields)
-                if search and str(search).casefold() not in f"{doc.name} {doc.supplier}".casefold():
-                    continue
                 orders = _source_links(doc, "Purchase Order", "purchase_order", warnings)
                 receipts = _source_links(doc, "Purchase Receipt", "purchase_receipt", warnings)
             except (frappe.PermissionError, frappe.DoesNotExistError):
                 continue
         if not orders and not receipts:
             continue
+        kind = purchase_kind((item.purchase_order if item.get("purchase_order") in orders else None
+                              for item in doc.items), categories)
+        if purchase_type and kind != purchase_type:
+            continue
+        extra = {field: doc.get(field) for field in optional}
+        extra["purchase_type"] = _i18n(PURCHASE_TYPES.get(kind, "其他采购"))
+        if all_rows:
+            extra["purchase_kind"] = kind
+        if search and str(search).casefold() not in " ".join(
+                [doc.name, doc.supplier, str(extra.get("bill_no") or ""), *orders, *receipts]).casefold():
+            continue
         source_type, source_name = ("Purchase Receipt", receipts[0]) if receipts else ("Purchase Order", orders[0])
         invoice = _invoice_row(doc, source_type, source_name)
         rows.append({**invoice, "posting_date": doc.posting_date, "supplier": doc.supplier,
                      "company": doc.company, "invoice_currency": doc.currency, "grand_total": doc.grand_total,
-                     "status": doc.status, "orders": orders, "receipts": receipts, "warnings": warnings,
+                     "status": doc.status, "orders": orders, "receipts": receipts, "warnings": warnings, **extra,
                      "source_type": source_type, "source_name": source_name,
                      "can_pay": bool(invoice["can_pay"] and not warnings
                                      and frappe.has_permission("Payment Entry", "read")
                                      and frappe.has_permission("Payment Entry", "create"))})
+    if all_rows:
+        return rows
     if export_format:
         if export_format != "xlsx":
             frappe.throw(_i18n("导出格式无效"))
@@ -597,9 +700,7 @@ def _decorate_payments(rows):
                           and not doc.get("deductions") and not doc.unallocated_amount
                           and doc.paid_from_account_currency == doc.paid_to_account_currency
                           and bool(doc.references)
-                          and ({ref.reference_doctype for ref in doc.references} == {"Purchase Invoice"}
-                               or ({ref.reference_doctype for ref in doc.references} == {"Purchase Order"}
-                                   and len({ref.reference_name for ref in doc.references}) == 1)))
+                          and {ref.reference_doctype for ref in doc.references} in ({"Purchase Invoice"}, {"Purchase Order"}))
                 row["can_edit"] = bool(simple and doc.docstatus == 0 and _payment_editable(doc))
                 row["allowed_actions"] = _workflow_actions(doc) if simple else []
         except frappe.PermissionError:
@@ -668,18 +769,20 @@ def _payment_row(doc):
 
 @frappe.whitelist()
 def get_payment_records(company=None, supplier=None, purchase_order=None, purchase_receipt=None, search=None, start=0, page_length=100,
-                        from_date=None, to_date=None, status=None, native_filters=None, or_filters=None, order_by=None, export_format=None, columns=None):
+                        from_date=None, to_date=None, status=None, native_filters=None, or_filters=None, order_by=None, export_format=None, columns=None, purchase_type=None, record_scope: str | None = None,
+                        review_region: str | None = None):
     token = _record_reader.set(_RecordReader())
     try:
         return _payment_records(company, supplier, purchase_order, purchase_receipt, search, start, page_length,
                                 from_date=from_date, to_date=to_date, status=status, native_filters=native_filters,
-                                or_filters=or_filters, order_by=order_by, export_format=export_format, columns=columns)
+                                or_filters=or_filters, order_by=order_by, export_format=export_format, columns=columns,
+                                purchase_type=purchase_type, record_scope=record_scope, review_region=review_region)
     finally:
         _record_reader.reset(token)
 
 
 def _payment_records(company, supplier, purchase_order, purchase_receipt, search, start, page_length,
-                     from_date=None, to_date=None, status=None, native_filters=None, or_filters=None, order_by=None, export_format=None, columns=None):
+                     from_date=None, to_date=None, status=None, native_filters=None, or_filters=None, order_by=None, export_format=None, columns=None, purchase_type=None, record_scope=None, review_region=None):
     if purchase_order:
         _source("Purchase Order", purchase_order)
     receipt_orders = set()
@@ -690,6 +793,11 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
     start, page_length = _pagination(start, page_length)
     _require_fields("Payment Entry", {"party_type", "references"})
     filters = {"party_type": "Supplier", "payment_type": ["in", ["Pay", "Receive"]]}
+    # Detect posted overlaps before narrowing by search, date, or order.
+    scope_filters = dict(company=company, supplier=supplier, order=purchase_order, receipt=purchase_receipt,
+                         receipt_orders=receipt_orders, start=from_date, end=to_date, search=search, kind=purchase_type)
+    if record_scope:
+        search = purchase_order = purchase_receipt = from_date = to_date = None
     for field, value in (("company", company), ("party", supplier)):
         if value:
             filters[field] = value
@@ -705,7 +813,8 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
             frappe.throw(_i18n("付款状态无效"))
         filters["docstatus"] = state
     allowed = _query_fields("Payment Entry")
-    query = _native_filters("Payment Entry", filters, allowed | {"party_type"}) + _native_filters("Payment Entry", native_filters, allowed)
+    advanced = _native_filters("Payment Entry", native_filters, allowed)
+    query = _native_filters("Payment Entry", filters, allowed | {"party_type"}) + advanced
     ors = _native_filters("Payment Entry", or_filters, allowed)
     sorting = _order_by("Payment Entry", order_by, allowed)
     try:
@@ -741,25 +850,39 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
         if purchase_receipt and not any(purchase_receipt in ref["receipts"] or receipt_orders.intersection(ref["orders"]) for ref in refs):
             continue
         rows.append(row)
+    extra = {}
+    if record_scope:
+        from .purchase_payment_history import combined
+        scope_filters.update(review_region=review_region, exporting=bool(export_format))
+        rows, extra = combined(rows, record_scope, sorting, scope_filters, bool(advanced or ors or "docstatus" in filters))
+    else:
+        rows = _by_kind(rows, purchase_type,
+                        lambda row: (order for ref in row["references"] for order in (ref["orders"] or [None])))
     page = rows if export_format else rows[start:start + page_length]
-    if page:
+    native_page = [row for row in page if row.get("record_scope", "erp") == "erp"]
+    if native_page:
         try:
             with _quiet_link_errors():
-                vouchers = _vouchers([row["name"] for row in page])
-            by_name = {row["name"]: row for row in page}
+                vouchers = _vouchers([row["name"] for row in native_page])
+            by_name = {row["name"]: row for row in native_page}
             for voucher in vouchers:
                 parent = voucher.pop("source_name")
                 if voucher.pop("company") == by_name[parent]["company"]:
                     by_name[parent]["vouchers"].append(voucher)
         except frappe.PermissionError:
             pass
-        _decorate_payments(page)
+        _decorate_payments(native_page)
     if export_format:
         if export_format != "xlsx":
             frappe.throw(_i18n("仅支持 XLSX 导出"))
+        if record_scope:
+            from .purchase_payment_history import export_records
+            return export_records(rows, columns)
         return _export("Payment Entry", rows, columns, PAYMENT_COLUMNS)
     groups = {}
     for row in rows:
+        if record_scope and row["record_scope"] != "history" and row["docstatus"] != 1:
+            continue
         group = (row["payment_type"], row["docstatus"], row["currency"])
         groups[group] = groups.get(group, Decimal(0)) + amount(row["amount"])
     totals = [{"payment_type": payment_type, "docstatus": status, "currency": currency, "amount": float(value)}
@@ -767,7 +890,8 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
     # Whole bank-document amounts, never represented as procurement settlement.
     return {"rows": page, "total_count": len(rows),
             "totals": totals, "totals_label": "整张付款单银行币种金额（按付款类型、单据状态、币种分组）",
-            "notice": "关联缺失或无权读取的单据不会作为可用链接；请在原生单据核对。仅显示有权查看的订单预付款或关联采购应付付款；草稿、取消不计已付。金额为整张付款单银行币种金额，核销见引用。关联订单预付款尚未核销时不计本入库已付。"}
+            "notice": "关联缺失或无权读取的单据不会作为可用链接；请在原生单据核对。仅显示有权查看的订单预付款或关联采购应付付款；草稿、取消不计已付。金额为整张付款单银行币种金额，核销见引用。关联订单预付款尚未核销时不计本入库已付。",
+            **extra}
 
 
 def _order_progress(names, warnings):
@@ -796,7 +920,12 @@ def _order_progress(names, warnings):
 
 @frappe.whitelist()
 def get_purchase_chain(source_doctype, source_name, include_payments=True):
+    from .procurement_source_kind import GENERAL_SERVICE
+
     doc = _source(source_doctype, source_name)
+    service_order = (source_doctype == "Purchase Order"
+                     and any(item.get("item_code") == GENERAL_SERVICE for item in doc.items)
+                     and _order_categories({doc.name}).get(doc.name) == "Service")
     _require_fields(source_doctype + " Item", {"purchase_order"} if source_doctype == "Purchase Receipt" else {"qty", "received_qty", "amount"}, source_doctype)
     invoices = []
     warnings = []
@@ -878,9 +1007,14 @@ def get_purchase_chain(source_doctype, source_name, include_payments=True):
         can_create = can_invoice = can_prepay = False
         drafts = []
         reason = invoice_reason = advance_reason = "采购冲销未完成，相关操作暂缓办理"
+    from .procurement_project_control import controlled
     return {"source_doctype": source_doctype, "name": doc.name, "company": doc.company, "supplier": doc.supplier,
             "reversal": reversal,
-            "receipt_eligibility": receipt_eligibility(doc, can_create=bool(frappe.has_permission("Purchase Receipt", "create")), reversal_pending=bool(reversal and reversal["stage"] != "completed")) if source_doctype == "Purchase Order" else None,
+            "receipt_eligibility": receipt_eligibility(
+                doc, can_create=bool(frappe.has_permission("Purchase Receipt", "create")),
+                reversal_pending=bool(reversal and reversal["stage"] != "completed"), service=service_order,
+                project_order=controlled(doc),
+            ) if source_doctype == "Purchase Order" else None,
             "currency": doc.currency, "grand_total": doc.grand_total, "status": doc.status,
             "docstatus": doc.docstatus, "orders": orders, "order_progress": progress, "invoices": invoices, "balances": [] if incomplete else summarize(invoices), "incomplete_links": incomplete,
             "can_create_invoice": can_invoice, "draft_invoices": drafts,
@@ -913,6 +1047,11 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
         query["posting_date"] = ["between", [filters.get("from_date") or "1900-01-01", filters.get("to_date") or "2999-12-31"]]
     fields = [*RECEIPT_FIELDS, "modified"]  # Version metadata is not an export column.
     _require_fields("Purchase Receipt", fields)
+    permitted = set(get_permitted_fields("Purchase Receipt", permission_type="read"))
+    if "per_billed" in permitted:
+        fields.append("per_billed")
+    can_read_quantities = can_read_fields("Purchase Receipt", {"items"}) and can_read_fields(
+        "Purchase Receipt Item", {"qty", "uom"}, "Purchase Receipt")
     start, page_length = _pagination(start, page_length)
     allowed = _query_fields("Purchase Receipt")
     query = _native_filters("Purchase Receipt", query, allowed) + _native_filters("Purchase Receipt", native_filters, allowed)
@@ -932,6 +1071,19 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
             visible.append(row)
         except (frappe.PermissionError, frappe.DoesNotExistError):
             continue
+    if filters.get("purchase_type"):
+        _require_fields("Purchase Receipt", {"items"})
+        _require_fields("Purchase Receipt Item", {"purchase_order"}, "Purchase Receipt")
+        reader.preload("Purchase Order", {item.purchase_order for row in visible
+                       for item in reader.doc("Purchase Receipt", row.name).items if item.get("purchase_order")})
+
+        def sources(row):
+            doc = reader.doc("Purchase Receipt", row.name)
+            with _quiet_link_errors():
+                orders = set(_source_links(doc, "Purchase Order", "purchase_order", []))
+            return [item.purchase_order if item.get("purchase_order") in orders else None for item in doc.items]
+
+        visible = _by_kind(visible, filters["purchase_type"], sources)
     totals = {}
     for row in visible:
         totals[row.currency] = totals.get(row.currency, Decimal(0)) + amount(row.grand_total)
@@ -943,6 +1095,12 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
             row.update({key: chain[key] for key in ("orders", "balances", "can_create", "reason", "warnings", "incomplete_links")})
             row["can_create_invoice"] = chain["can_create_invoice"]
             row["draft_invoices"] = chain["draft_invoices"]
+            row["invoices"] = [invoice["name"] for invoice in chain["invoices"]]
+            if can_read_quantities:
+                grouped = {}
+                for item in reader.doc("Purchase Receipt", row.name).items:
+                    grouped[item.uom] = grouped.get(item.uom, Decimal(0)) + amount(item.qty)
+                row["quantities"] = [{"uom": unit, "qty": float(qty)} for unit, qty in grouped.items()]
             row["draft_orders"] = chain["draft_orders"]
             row["reversal"] = chain.get("reversal")
             row["shared_payable"] = bool(not chain["incomplete_links"] and any(invoice["shared"] for invoice in chain["invoices"]))
@@ -959,19 +1117,46 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
         if export_format != "xlsx":
             frappe.throw(_i18n("仅支持 XLSX 导出"))
         return _export("Purchase Receipt", rows, columns, RECEIPT_COLUMNS)
+    if rows and not start and can_read_quantities:
+        _attach_receipt_materials(rows, reader)
     return {"rows": rows, "total_count": len(visible), "totals": [{"currency": currency, "grand_total": float(value)} for currency, value in sorted(totals.items())]}
+
+
+def _attach_receipt_materials(rows, reader):
+    # Keep larger pages on the separate detail request. The reader's raw items
+    # are for sizing only; the existing line reader enforces child/link access.
+    from .purchase_material_lines import LIMIT, get_material_lines
+
+    if len(rows) > LIMIT or any("quantities" not in row for row in rows):
+        return
+    if sum(len(reader.doc("Purchase Receipt", row.name).items) for row in rows) > LIMIT:
+        return
+    try:
+        with _quiet_link_errors():
+            result = get_material_lines("Purchase Receipt", [row.name for row in rows])
+    except (frappe.PermissionError, frappe.DoesNotExistError):
+        return
+    for row in rows:
+        lines = result["documents"].get(row.name)
+        if lines is not None:
+            row["receipt_materials"] = {"modified": row.get("modified"), "lines": lines}
 
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amount_to_pay=None, bank_account=None, posting_date=None, remarks=None, request_id=None, reference_no=None, sources=None, allocations=None):
+def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amount_to_pay=None, bank_account=None, posting_date=None, remarks=None, request_id=None, reference_no=None, sources=None, allocations=None, worklist=0):
     """Save exactly a native draft. Never bypass create/read/write or approval permissions."""
-    _receipt_payment_source(source_doctype)
-    source = _source(source_doctype, source_name)
-    if get_purchase_chain(source_doctype, source_name, include_payments=False)["incomplete_links"]:
-        frappe.throw(LINK_WARNING)
-    if source.docstatus != 1 or source.get("is_return"):
-        frappe.throw(_i18n("来源必须为已提交且非退货的采购单据"))
+    worklist = worklist in (1, True, "1")
+    if worklist:
+        if not sources:
+            frappe.throw(_i18n("请选择办理单据"))
+    else:
+        _receipt_payment_source(source_doctype)
+        source = _source(source_doctype, source_name)
+        if get_purchase_chain(source_doctype, source_name, include_payments=False)["incomplete_links"]:
+            frappe.throw(LINK_WARNING)
+        if source.docstatus != 1 or source.get("is_return"):
+            frappe.throw(_i18n("来源必须为已提交且非退货的采购单据"))
     if not frappe.has_permission("Payment Entry", "create"):
         frappe.throw(_i18n("没有创建付款单权限"), frappe.PermissionError)
     if not re.fullmatch(r"[a-zA-Z0-9-]{16,80}", str(request_id or "")):
@@ -988,6 +1173,8 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
         from .purchase_document_actions import _batch_sources
         sources = _batch_sources(sources)
         payload += [sources, allocation_rows]
+        if worklist:
+            payload.append("worklist")
     digest = hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
 
     def operation():
@@ -995,7 +1182,7 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
             source, target, balance = payment_target(source_doctype, source_name, purchase_invoice)
             targets = [(target, balance, value)]
         else:
-            context = _payment_batch_targets(source_doctype, sources, check_versions=True)
+            context = _payment_batch_targets(source_doctype, sources, check_versions=True, worklist=worklist)
             source = context["sources"][0]
             by_name = {doc.name: (doc, balance) for doc, balance in context["targets"]}
             if any(row["name"] not in by_name for row in allocation_rows):
@@ -1017,10 +1204,17 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
             if entry is not None and any(native.get(field) != entry.get(field) for field in compatible):
                 frappe.throw(_i18n("合并付款的应付账户、币种或原生汇率设置不一致，请打开原生付款单处理"))
             remaining = allocated
-            for ref in native.references:
+            refs = list(native.references)
+            if worklist and target.doctype == "Purchase Order":
+                from .procurement_payables import is_deposit
+                refs.sort(key=lambda r: not is_deposit(r.payment_term))
+            for ref in refs:
                 if ref.reference_doctype != target.doctype or ref.reference_name != target.name:
                     frappe.throw(_i18n("原生付款引用发生变化，请在原生单据处理"))
-                ref.allocated_amount = float(min(remaining, max(Decimal(0), amount(ref.outstanding_amount))))
+                free = ref.outstanding_amount
+                if ref.payment_term and ref.payment_term_outstanding is not None:
+                    free = ref.payment_term_outstanding
+                ref.allocated_amount = float(min(remaining, max(Decimal(0), amount(free))))
                 remaining -= amount(ref.allocated_amount)
             if remaining:
                 frappe.throw(_i18n("应付付款计划无法完整分配本次金额，请在原生付款单处理"))
@@ -1065,7 +1259,10 @@ def _payment_allocations(allocations):
     return sorted(rows, key=lambda row: row["name"])
 
 
-def _payment_batch_targets(source_doctype, sources, check_versions=False):
+def _payment_batch_targets(source_doctype, sources, check_versions=False, worklist=False):
+    if worklist:
+        from .procurement_payables import payment_targets
+        return payment_targets(source_doctype, sources, check_versions)
     _receipt_payment_source(source_doctype)
     from .purchase_document_actions import _batch_sources, _locked_source, _version
     selected = _batch_sources(sources)
@@ -1101,8 +1298,22 @@ def _payment_batch_targets(source_doctype, sources, check_versions=False):
 
 @frappe.whitelist()
 @procurement_entry
-def preview_payment_batch(source_doctype, sources):
-    context = _payment_batch_targets(source_doctype, sources)
+def preview_payment_batch(source_doctype, sources, worklist=0, existing_only=0):
+    worklist = worklist in (1, True, "1")
+    if existing_only in (1, True, "1"):
+        from .procurement_payables import payment_targets
+        if not worklist or source_doctype != "Purchase Invoice":
+            frappe.throw(_i18n("无效的来源单据"))
+        context = payment_targets(source_doctype, sources, check_versions=False, require_create=False)
+    else:
+        context = _payment_batch_targets(source_doctype, sources, worklist=worklist)
+    drafts = []
+    if worklist:
+        from .procurement_payables import payment_drafts
+        source = context["sources"][0]
+        drafts = payment_drafts(source_doctype, [d.name for d in context["sources"]], source.company, source.supplier)
     return {"source_doctype": source_doctype, "sources": [{"name": doc.name, "modified": str(doc.modified)} for doc in context["sources"]],
-        "company": context["sources"][0].company, "supplier": context["sources"][0].supplier, "currency": context["sources"][0].currency,
-        "invoices": [{"name": doc.name, **balance} for doc, balance in context["targets"]]}
+        "company": context["sources"][0].company, "supplier": context["sources"][0].supplier, "currency": context["targets"][0][1]["currency"], "drafts": drafts,
+        "invoices": [{"name": doc.name, "modified": str(doc.modified),
+                      "invoice_currency" if doc.doctype == "Purchase Invoice" else "order_currency": doc.currency,
+                      **balance} for doc, balance in context["targets"]]}

@@ -1,0 +1,50 @@
+body .std-form-layout .section-body.dlp-item-create-body {
+	max-width: none;
+	flex-wrap: wrap;
+}
+
+.dlp-item-create-body > .form-column:not(:has(> form > .frappe-control:not(.hide-control))) {
+	display: none;
+}
+
+.dlp-item-create {
+	flex: 0 0 100%;
+	min-width: 0;
+	width: 100%;
+	container-type: inline-size;
+}
+
+.dlp-item-create > :is(section, details) + :is(section, details) {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--border-color);
+}
+
+.dlp-item-create > :is(section, details):not(:has(.frappe-control:not(.hide-control))) {
+	display: none;
+}
+
+.dlp-item-create :is(h3, summary) {
+	color: var(--heading-color);
+	font-size: var(--text-base);
+	font-weight: var(--weight-semibold);
+}
+
+.dlp-item-create-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0 16px;
+}
+
+.dlp-item-create-grid > .frappe-control { min-width: 0; }
+.dlp-item-create summary { cursor: pointer; }
+.dlp-item-create-grid textarea[data-fieldname="custom_original_identifier_alias"],
+.dlp-item-quick-entry textarea[data-fieldname="custom_original_identifier_alias"] { min-height: 56px; }
+
+@container (max-width: 720px) {
+	.dlp-item-create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 460px) {
+	.dlp-item-create-grid { grid-template-columns: minmax(0, 1fr); }
+}

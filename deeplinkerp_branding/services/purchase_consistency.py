@@ -362,6 +362,16 @@ def _context():
 
 
 def register_document(doc, method=None):
+	if frappe.conf.get("procurement_settlement_start"):
+		if doc.doctype == "Purchase Receipt":
+			from .procurement_acceptance import receipt_event
+			receipt_event(doc, method)
+		elif doc.doctype == "Purchase Invoice":
+			from .procurement_invoice import invoice_event
+			invoice_event(doc, method)
+		elif doc.doctype == "Payment Entry" and method == "on_update" and doc.docstatus == 0:
+			from .procurement_group_payments import validate_payment
+			validate_payment(doc, "reserve_draft")
 	old = doc.get_doc_before_save()
 	if not is_procurement(doc) and not (old and is_procurement(old)):
 		return
@@ -650,7 +660,7 @@ def check_finance(doc, rows):
 
 		expected = process_gl_map(doc.get_gl_entries())
 	elif doc.doctype == "Payment Entry":
-		expected = _payment_gl_plan(doc)
+		expected = _payment_gl_plan(doc, as_posted=True)
 	else:
 		expected = []
 	actual_map, expected_map = _gl_map(rows), _gl_map(expected)
@@ -1182,8 +1192,21 @@ def _compare_payment_ledger(doc, ledger, actual, expected, label):
 				)
 
 
-def _payment_gl_plan(doc):
+def _payment_gl_plan(doc, *, as_posted=False):
 	from erpnext.accounts.general_ledger import process_gl_map
+
+	if as_posted:
+		# Allocating a PO advance moves the payment ledger reference to the invoice.
+		# ERPNext keeps the original cash GL posting and the native advance origin.
+		reconciled = {r.name for r in doc.references if r.get("advance_voucher_type") == "Purchase Order"
+			and r.get("advance_voucher_no") and r.reference_doctype == "Purchase Invoice"
+			and frappe.db.exists("Purchase Invoice Advance", {"parent":r.reference_name, "docstatus":1,
+				"reference_type":"Payment Entry","reference_name":doc.name})}
+		if reconciled:
+			doc = deepcopy(doc)
+			for ref in doc.references:
+				if ref.name in reconciled:
+					ref.reference_doctype, ref.reference_name = ref.advance_voucher_type, ref.advance_voucher_no
 
 	return process_gl_map(
 		doc.build_gl_map(),
@@ -1432,9 +1455,10 @@ def _auto_invoice_enabled(doc):
 		or not frappe.db.exists("DocType", "China Finance Settings")
 	):
 		return False
+	from .procurement_settlement import managed_receipt
 	from china_finance.services.auto_invoice import _enabled
 
-	return _enabled(doc.company, "auto_submit_purchase_invoice")
+	return not managed_receipt(doc) and _enabled(doc.company, "auto_submit_purchase_invoice")
 
 
 def _auto_invoices(doc):
@@ -1471,7 +1495,8 @@ def prepare_auto_invoice(doc):
 	):
 		from china_finance.services.auto_invoice import _enabled
 
-		if _enabled(doc.company, "auto_submit_purchase_invoice"):
+		from .procurement_invoice import creating
+		if not creating(doc) and _enabled(doc.company, "auto_submit_purchase_invoice"):
 			# The hook's mapped invoice is now available. Its real document ACL
 			# may be stricter than the earlier doctype-only role preflight.
 			for ptype in ("read", "create" if doc.is_new() else "write"):
@@ -1777,8 +1802,24 @@ def check_sales_dependencies(doc, *, reader=None):
 			)
 
 
+def check_archived_payment(doc):
+	if doc.doctype != "Payment Entry" or doc.docstatus == 2:
+		return
+	service.reject_archived_references(
+		doc.get("company"), doc.get("references") or [], "reference_doctype", payment=doc.name
+	)
+
+
 class ProcurementControllerBoundary:
 	"""Also roll back native form/import controller failures, without touching other PE flows."""
+
+	def on_trash(self):
+		if self.doctype == "Purchase Invoice" and frappe.conf.get("procurement_settlement_start"):
+			from .procurement_invoice import release
+			release(self, "invoice_deleted")
+		handler = getattr(super(), "on_trash", None)
+		if handler:
+			return handler()
 
 	def _procurement_call(self, method, *args, _purchase_payload=None, **kwargs):
 		persisted = None
@@ -1819,6 +1860,7 @@ class ProcurementControllerBoundary:
 				currency=facts["currency"],
 				quantity=[row.get("qty") for row in self.get("items") or []],
 			)
+			check_archived_payment(self)
 			prepare_document(self)
 			_stage(self, "Sales / proposed native associations", lambda: check_sales_dependencies(self))
 			prepare_auto_invoice(self)
@@ -1874,6 +1916,19 @@ class ProcurementControllerBoundary:
 
 		with document_boundary(self):
 			return self._procurement_call(super()._save, *args, **kwargs)
+
+	def validate_for_subcontracting(self):
+		from . import procurement_stage_bom as stages
+
+		if self.doctype != "Purchase Order" or not self.is_subcontracted or self.is_old_subcontracting_flow:
+			return super().validate_for_subcontracting()
+		# ERPNext clears row.bom here before checking for a global default. Bind only verified stages.
+		choices = [stages.for_purchase(self.company, r.fg_item, r.bom) for r in self.items]
+		super().validate_for_subcontracting()
+		for row, name in zip(self.items, choices):
+			if name:
+				stages.validate_current(name, stages.registered(name), self.company, row.fg_item)
+				row.bom = name
 
 	def _procurement_hold_call(self, native, payload, fields=PI_HOLD_FIELDS):
 		from .purchase_repost_boundary import _native_documents_action, execution

@@ -1,9 +1,4 @@
 (function () {
-	// Set the default before Frappe reads its native width preference on Desk startup.
-	if (window.localStorage.getItem("container_fullwidth") === null) {
-		window.localStorage.setItem("container_fullwidth", "true");
-	}
-
  const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const ERPNextBrandName = "ERPNext";
 	const DeeplinkERPBrandName = "Deeplinkerp";
@@ -16,10 +11,9 @@
 	const DLPFrameworkName = "DLP Framework";
 	const translate = (text) => (typeof window.__ === "function" ? window.__(text) : text);
 	const getBrandName = () => translate(DeeplinkERPBrandName);
-	const getSettingsName = () => translate(DeeplinkERPSettingsName);
+	const getSettingsName = () => translate("Settings");
 	const getFrameworkName = () => translate(DLPFrameworkName);
 	const FaviconURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_64.png?v=0.0.9";
-	const BrandLogoURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_192.png?v=0.0.9";
 	const AppleTouchIconURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_180.png?v=0.0.9";
 	const isNarrowNavigationViewport = () =>
 		typeof window.matchMedia === "function"
@@ -33,26 +27,20 @@
 	let nativeSidebarRefreshTimer = null;
 
 	function setFavicon() {
-		document
-			.querySelectorAll("link[rel~='icon'], link[rel='shortcut icon'], link[rel='apple-touch-icon']")
-			.forEach((link) => link.remove());
-
-		const favicon = document.createElement("link");
-		favicon.rel = "icon";
-		favicon.type = "image/png";
-		favicon.href = FaviconURL;
-		document.head.appendChild(favicon);
-
-		const shortcut = document.createElement("link");
-		shortcut.rel = "shortcut icon";
-		shortcut.type = "image/png";
-		shortcut.href = FaviconURL;
-		document.head.appendChild(shortcut);
-
-		const appleTouchIcon = document.createElement("link");
-		appleTouchIcon.rel = "apple-touch-icon";
-		appleTouchIcon.href = AppleTouchIconURL;
-		document.head.appendChild(appleTouchIcon);
+		// Desk supplies the tab icons in HTML. Removing both makes Chrome look up /favicon.ico.
+		for (const rel of ["icon", "shortcut icon", "apple-touch-icon"]) {
+			const href = rel === "apple-touch-icon" ? AppleTouchIconURL : FaviconURL;
+			const icon = document.head.querySelector(`link[rel="${rel}"]`);
+			if (icon) {
+				if (icon.getAttribute("href") !== href) icon.href = href;
+				continue;
+			}
+			const link = document.createElement("link");
+			link.rel = rel;
+			link.type = "image/png";
+			link.href = href;
+			document.head.appendChild(link);
+		}
 	}
 
 	function replaceERPNextAppTitle() {
@@ -159,6 +147,7 @@
 		addReplacement(replacements, DeeplinkERPBrandName, brandName);
 		addReplacement(replacements, ERPNextSettingsName, settingsName);
 		addReplacement(replacements, DeeplinkERPSettingsName, settingsName);
+		addReplacement(replacements, translate(DeeplinkERPSettingsName), settingsName);
 		addReplacement(replacements, FrappeFrameworkName, frameworkName);
 		addReplacement(replacements, DLPFrameworkName, frameworkName);
 		const inventoryLabels = {};
@@ -198,6 +187,8 @@
 				".sidebar-item-label",
 				".sidebar-item-title",
 				".icon-title",
+				".header-title",
+				".custom-filters-right-sidebar-item-label",
 				".menu-item-title",
 				".workspace-title",
 				".title-text",
@@ -252,9 +243,34 @@
 		frappe.ui.Sidebar.prototype.__deeplinkerpPatched = true;
 	}
 
+	// Desk rebuilds both elements after page-change on list routes. Translate at render time.
+	function frameworkCaption(title) {
+		const icon = window.frappe?.boot?.desktop_icons?.find(item =>
+			item.parent_icon === DLPFrameworkName && item.label === title);
+		return window.DeepLinkERPNavigation?.getFrameworkLabel?.(icon, window.frappe?.boot?.lang);
+	}
+
 	function patchSidebarMenuIcons() {
+		const crumbs = window.frappe?.breadcrumbs;
+		if (crumbs?.append_breadcrumb_element && !crumbs.__dlpFrameworkPatched) {
+			const append = crumbs.append_breadcrumb_element;
+			crumbs.append_breadcrumb_element = function (route, label, type) {
+				if (type === "worksapce-breadcrumb") {
+					label = frameworkCaption(frappe.app?.sidebar?.sidebar_title) || label;
+				}
+				return append.call(this, route, label, type);
+			};
+			crumbs.__dlpFrameworkPatched = true;
+		}
 		const prototype = window.frappe?.ui?.SidebarHeader?.prototype;
 		if (!prototype?.add_app_item || prototype.__deeplinkerpMenuIconsPatched) return;
+		const make = prototype.make;
+		prototype.make = function (...args) {
+			const result = make.apply(this, args);
+			const caption = frameworkCaption(this.title);
+			if (caption) this.$header_title.text(caption);
+			return result;
+		};
 		const original = prototype.add_app_item;
 		prototype.add_app_item = function (item, ...args) {
 			const prepared = DeepLinkERPNavigation.prepareSidebarMenuItem(item);
@@ -370,7 +386,7 @@
 			image = document.createElement("img");
 			fallback.appendChild(image);
 		}
-		image.src = BrandLogoURL;
+		image.src = FaviconURL;
 		image.alt = "";
 		let label = fallback.querySelector("span");
 		if (!label) {
@@ -398,6 +414,7 @@
 		const route = item.navigation_route || item.route || item.link || item.url;
 		const row = document.createElement(hasChildren ? "button" : route ? "a" : "button");
 		row.className = "dlp-mes-navigation__row";
+		row.dataset.moduleName = item.name || item.label;
 		if (hasChildren || !route) {
 			row.type = "button";
 		} else {
@@ -405,6 +422,7 @@
 		}
 		if (hasChildren) row.setAttribute("aria-expanded", String(isOpen));
 		if (item.isSelfActive) row.setAttribute("aria-current", "page");
+		else if (item.isCurrentModule) row.setAttribute("aria-current", "location");
 
 		const icon = document.createElement("span");
 		icon.className = "dlp-mes-navigation__icon";
@@ -413,7 +431,8 @@
 
 		const label = document.createElement("span");
 		label.className = "dlp-mes-navigation__label";
-		label.textContent = translate(DeepLinkERPNavigation.getNavigationDisplayLabel(item));
+		label.textContent = DeepLinkERPNavigation.getFrameworkLabel?.(item, frappe.boot.lang)
+			|| translate(DeepLinkERPNavigation.getNavigationDisplayLabel(item));
 		row.appendChild(label);
 
 		if (hasChildren) {
@@ -494,6 +513,7 @@
 		if (disclosureState.collapsedKeys?.has(item.key)) group.dataset.userCollapsed = "true";
 		if (isOpen) group.classList.add("dlp-mes-navigation__group--open");
 		if (item.isSelfActive) group.classList.add("dlp-mes-navigation__group--self-active");
+		if (item.isCurrentModule) group.classList.add("dlp-current-module");
 
 		const row = makeNavigationRow(item, isOpen);
 		group.appendChild(row);
@@ -695,6 +715,8 @@
 			disableDLEnhancements();
 			DeepLinkERPNavigation.arrangeClassicSidebar(window.CustomFiltersRightSidebar);
 		}
+		window.DeepLinkLogistics?.decorateModules();
+		window.frappe?.pages?.logistics?.logisticsPanels?.markActive();
 	}
 
 	function bindDeskEvents() {

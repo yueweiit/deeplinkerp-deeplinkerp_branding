@@ -32,7 +32,10 @@
   "remarks",
   "import_key",
   "source_book",
-  "source_order"
+  "source_order",
+  "oa_match_source",
+  "oa_match_key",
+  "oa_match_rejected_key"
  ],
  "fields": [
   {
@@ -146,7 +149,10 @@
   {"fieldname":"journal_detail","fieldtype":"Data","label":"Journal Detail Category"},
   {"fieldname":"import_key","fieldtype":"Data","label":"Source Row Key","unique":1,"hidden":1,"read_only":1,"no_copy":1},
   {"fieldname":"source_book","fieldtype":"Data","label":"Source Book","search_index":1,"hidden":1,"read_only":1,"no_copy":1},
-  {"fieldname":"source_order","fieldtype":"Int","label":"Source Row Order","hidden":1,"read_only":1,"no_copy":1}
+  {"fieldname":"source_order","fieldtype":"Int","label":"Source Row Order","hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_source","fieldtype":"Link","options":"Operating Expense Source","label":"Matched Approval Source","search_index":1,"ignore_user_permissions":1,"permlevel":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_key","fieldtype":"Data","label":"Matched Payment Key","unique":1,"permlevel":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_rejected_key","fieldtype":"Data","label":"Rejected Payment Match Key","permlevel":1,"hidden":1,"read_only":1,"no_copy":1}
  ],
  "permissions": [
   {

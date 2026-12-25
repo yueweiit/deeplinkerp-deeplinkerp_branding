@@ -34,7 +34,7 @@ def _context(doctype, name):
 
 		doc = _order(name, create=True)
 	else:
-		doc = service._source(doctype, name)
+		doc = service._read(doctype, name, service.PI_FIELDS) if doctype == "Purchase Invoice" else service._source(doctype, name)
 		if doc.docstatus != 1 or doc.get("is_return"):
 			frappe.throw(_("来源必须为已提交且非退货的采购单据"))
 		if not frappe.has_permission("Payment Entry", "create"):
@@ -159,6 +159,11 @@ def bind(doc, session_id=None, attachments=None):
 				and source.customer == doc.party and bool(doc.references) and all(
 					ref.reference_doctype == "Sales Order" and ref.reference_name == source.name
 					for ref in doc.references))
+		elif source.doctype in ("Purchase Invoice", "Purchase Order") and any(
+			ref.reference_doctype == source.doctype and ref.reference_name == source.name for ref in doc.references):
+			valid_source = source.supplier == doc.party and doc.party_type == "Supplier" and doc.payment_type == "Pay"
+		elif source.doctype == "Purchase Invoice":
+			valid_source = False
 		else:
 			invoices = set(service._invoice_names(source.doctype, source.name))
 			valid_source = source.supplier == doc.party and any(

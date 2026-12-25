@@ -34,7 +34,8 @@ PENDING = "Native MES Bin sync pending"
 ACKNOWLEDGED = "Native MES Bin sync acknowledged"
 PREFIX = "DLP-MES-BIN-"
 METHOD = "mes_integration.mes_integration.material_request.sync_material_request_bins"
-NATIVE_SHA256 = "73cd5eb8d391b53383fd6512b8665bf32bf4604754aa2c43f9d7ffd3d87f255a"
+NATIVE_SHA256 = "2517444c4d727a26a347ec7bea8a2190465f40499fe2975319d6d694e7945d7a"
+PREVIOUS_NATIVE_SHA256 = "73cd5eb8d391b53383fd6512b8665bf32bf4604754aa2c43f9d7ffd3d87f255a"
 RETENTION_SHA256 = (
 	"e3656896887da53c7472414470b6eb5cd067a98de6a95756f33abbfdd37ba856",
 	"87ef9e5d7787809f6d827eb042d09ecb802448b5eb8b7106873c9ff339d0f4cb",
@@ -137,7 +138,7 @@ def _manifest(row, body):
 			or facts.get("site") != frappe.local.site
 			or facts.get("database") != frappe.db.cur_db_name
 			or facts.get("method") != METHOD
-			or facts.get("native_source_sha256") != NATIVE_SHA256
+			or facts.get("native_source_sha256") not in (NATIVE_SHA256, PREVIOUS_NATIVE_SHA256)
 			or facts.get("job_id") != "mes-material-request-bin-sync:" + row.reference_docname
 			or not isinstance(facts.get("user"), str)
 			or not facts["user"]

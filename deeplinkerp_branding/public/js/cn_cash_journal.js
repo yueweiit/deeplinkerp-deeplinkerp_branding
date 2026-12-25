@@ -4,6 +4,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
     "use strict";
     const doctype = "CN Cash Journal Entry";
+    const matching = "deeplinkerp_branding.services.cn_cash_book_matching";
     const editFields = [
         ["posting_date", "Date", "Transaction Date"],
         ["dingtalk_approval_number", "Data", "DingTalk Approval Number"],
@@ -11,12 +12,15 @@
         ["journal_subcategory", "Data", "Journal Subcategory"],
         ["journal_detail", "Data", "Journal Detail Category"],
         ["summary", "Small Text", "Journal Description"],
+        ["reference_number", "Data", "Bank Reference or Receipt Number"],
+        ["counterparty", "Data", "Counterparty"],
         ["income", "Currency", "Income"],
         ["expense", "Currency", "Expense"],
     ];
     const categories = ["journal_category", "journal_subcategory", "journal_detail"];
-    const ledgerColumns = [["Transaction Date",11], ["Journal Category",9], ["Journal Subcategory",9], ["Journal Detail Category",10],
-        ["Transaction Summary",18], ["Income",11], ["Expense",11], ["Running Balance",14], ["Actions",7]];
+    const ledgerColumns = [["Transaction Date",10], ["DingTalk Approval Number",12], ["Journal Category",8],
+        ["Journal Subcategory",8], ["Journal Detail Category",9], ["Transaction Summary",15],
+        ["Income",9], ["Expense",9], ["Running Balance",12], ["Actions",8]];
     const t = text => root.__(text);
     const esc = value => root.frappe.utils.escape_html(String(value ?? ""));
     const totals = {opening:"Opening Balance", income:"Total Income", expense:"Total Expense", closing:"Closing Balance"};
@@ -63,6 +67,8 @@
             this.page = root.frappe.ui.make_app_page({parent:wrapper, title:t(doctype), single_column:true});
             this.addButton = this.page.set_primary_action(t("Add Row"), () => this.addRow(), "add");
             this.page.add_inner_button(t("Refresh"), () => this.reload());
+            this.importButton = this.page.add_inner_button(t("Import Bank Statement"), () => this.reviewBank(true));
+            this.matchButton = this.page.add_inner_button(t("Batch Match Approvals"), () => this.reviewBank(false));
             this.company = this.page.add_field({fieldname:"company", label:t("Company"), fieldtype:"Link",
                 options:"Company", reqd:1, get_query:() => ({filters:{is_group:0}}), change:() => this.changeFilters()});
             this.currency = this.page.add_field({fieldname:"currency", label:t("Currency"), fieldtype:"Link",
@@ -215,6 +221,9 @@
                 if (generation !== this.generation) return;
                 this.hasNext = result.message.has_next;
                 this.balances = result.message.balances;
+                this.approvalMatches = result.message.approval_matches || {};
+                this.linkedEntries = new Set(result.message.linked_entries || []);
+                this.canMatchApprovals = Boolean(result.message.can_match_approvals);
                 this.body.empty();
                 for (const doc of result.message.rows) {
                     await this.renderRow(doc);
@@ -243,9 +252,23 @@
         updateButtons() {
             const ready = !this.loading && this.filters?.company && this.filters?.currency && this.loaded;
             this.addButton?.prop("disabled", !ready || !this.canCreate);
+            this.importButton?.toggle(Boolean(this.canCreate)).prop("disabled", !ready);
+            this.matchButton?.toggle(Boolean(this.canWrite && this.canMatchApprovals)).prop("disabled", !ready);
             this.el.find(".journal-previous").prop("disabled", this.loading || !this.start);
             this.el.find(".journal-next").prop("disabled", this.loading || !this.hasNext);
             this.el.find(".journal-page").text(this.filters?.company ? t("Page {0}").replace("{0}", String(this.start / this.pageSize + 1)) : "");
+        }
+        reviewBank(importing) {
+            if (this.hasChanges()) return this.warnUnsaved();
+            if (!this.filters?.account) {
+                return root.frappe.msgprint(t("Select a company, currency and bank account."));
+            }
+            const {mode, from, to} = this.period;
+            const options = {
+                importing, scope:{...this.filters}, period:mode === "all" ? {} : {from_month:from, to_month:to},
+                approvalLink, onConfirm:() => { this.start = 0; return this.load(); },
+            };
+            new root.DeepLinkERPCNCashJournalReview.ReviewDialog(options).show();
         }
         async addRow() {
             if (this.loading || !this.loaded || !this.canCreate || !this.filters.company || !this.filters.currency) return;
@@ -270,14 +293,21 @@
             row.editing = false;
             const {doc} = row, currency = this.filters.currency;
             const href = root.frappe.utils.get_form_link(doctype, doc.name);
+            const approval = this.approvalMatches?.[doc.name];
+            const linked = this.linkedEntries?.has(doc.name);
+            const canSearch = this.canMatchApprovals && this.canWrite && doc.direction === "expense"
+                && !doc.dingtalk_approval_number && !linked && (doc.reference_number || doc.counterparty || doc.summary);
             row.element.removeClass("is-dirty").html(`
                 <td><a class="journal-detail" href="${esc(href)}" title="${esc(t("Details"))}">${esc(root.frappe.datetime.str_to_user(doc.posting_date))}</a></td>
+                <td>${approval ? approvalLink(approval) : esc(doc.dingtalk_approval_number)}
+                    ${canSearch ? `<button type="button" class="btn btn-default btn-xs journal-match">${esc(t("Match Approval"))}</button>` : ""}</td>
                 ${categories.map(field => `<td>${esc(doc[field])}</td>`).join("")}
                 <td class="journal-description">${esc(doc.summary || "—")}</td>
                 ${["income", "expense"].map(key => `<td class="journal-number">${esc(money(cellValue(doc, key), currency))}</td>`).join("")}
                 ${this.filters.account ? `<td class="journal-number journal-balance">${esc(money(this.balances?.[doc.name], currency))}</td>` : ""}
-                <td>${this.canWrite ? `<button type="button" class="btn btn-default btn-xs journal-edit"
-                    ${this.canEditRow(row) ? "" : `disabled title="${esc(t("This amount cannot be edited safely in the ledger."))}"`}>${esc(t("Edit"))}</button>` : ""}</td>`);
+                <td class="journal-row-actions">${this.canWrite ? `<button type="button" class="btn btn-default btn-xs journal-edit"
+                    ${this.canEditRow(row) ? "" : `disabled title="${esc(t("This amount cannot be edited safely in the ledger."))}"`}>${esc(t("Edit"))}</button>` : ""}
+                    ${linked && this.canWrite ? `<button type="button" class="btn btn-default btn-xs journal-unlink">${esc(t("Unlink Approval"))}</button>` : ""}</td>`);
             row.element.find(".journal-detail").on("click", event => {
                 if (!this.hasChanges()) return;
                 event.preventDefault();
@@ -285,6 +315,47 @@
                 this.warnUnsaved();
             });
             row.element.find(".journal-edit").on("click", () => this.editRow(row));
+            row.element.find(".journal-match").on("click", () => this.findApprovals(row));
+            row.element.find(".journal-unlink").on("click", () => this.changeApproval(row, "unlink"));
+        }
+        async findApprovals(row) {
+            if (this.hasChanges()) return this.warnUnsaved();
+            if (row.matching) return;
+            row.matching = true;
+            try {
+                const {message: candidates} = await root.frappe.call({method:`${matching}.get_candidates`, args:{name:row.doc.name}});
+                if (!this.rows.includes(row)) return;
+                if (!candidates.length) return root.frappe.msgprint(t("No matching approval found."));
+                const dialog = new root.frappe.ui.Dialog({title:t("Match Approval"), fields:[{fieldname:"candidates", fieldtype:"HTML"}]});
+                const options = dialog.fields_dict.candidates.$wrapper;
+                for (const candidate of candidates) {
+                    const dateLabel = {cashier:"Cashier Handling Date", archived_payment:"Archived Payment Date"}[candidate.kind] || "Payment Date";
+                    const option = root.$(`<div class="journal-match-option">
+                        <div>${approvalLink(candidate)} <div class="text-muted">
+                            ${esc(candidate.payee)} · ${esc(money(candidate.amount, candidate.currency))}
+                            · ${esc(t(dateLabel))} ${esc(candidate.date)}</div></div></div>`).appendTo(options);
+                    root.$('<button type="button" class="btn btn-default btn-xs"></button>')
+                        .text(t("Confirm Match")).appendTo(option)
+                        .on("click", () => this.changeApproval(row, "confirm", candidate.choice, dialog));
+                }
+                dialog.show();
+            } finally {
+                row.matching = false;
+            }
+        }
+        async changeApproval(row, action, choice, dialog) {
+            if (this.hasChanges()) return this.warnUnsaved();
+            if (row.matching || !this.rows.includes(row)) return;
+            row.matching = true;
+            try {
+                const args = {name:row.doc.name};
+                if (choice) args.choice = choice;
+                await root.frappe.call({method:`${matching}.${action}`, type:"POST", args});
+                dialog?.hide();
+                if (!this.hasChanges()) await this.load();
+            } finally {
+                row.matching = false;
+            }
         }
         canEditRow(row) {
             return row.doc.name ? this.canWrite && root.DeepLinkERPMexicoExpenseMoney.withinNativeRange(row.doc.amount) : this.canCreate;
@@ -371,6 +442,9 @@
             }
             if (this.needsRefresh && !this.hasChanges()) await this.load();
         }
+    }
+    function approvalLink(approval) {
+        return `<a href="${esc(approval.url)}" target="_blank" rel="noopener noreferrer">${esc(approval.number)}</a>`;
     }
     return {Workbench, changed, payload, installNavigation};
 });

@@ -35,6 +35,8 @@ def list_page(company: str, currency: str, account: str = "", start: int = 0,
         if row.get("amount") is not None:
             row.amount = format(row.amount, ".2f") if "amount" in readable else None
     page = {"rows": visible, "has_next": len(rows) > 20, "balances": {}}
+    from .cn_cash_book_matching import add_page_links
+    add_page_links(page, visible, readable)
     if not {"amount", "direction"} <= readable:
         # Outer aggregates do not inherit the DocType's output masks.
         entries = _permitted_entries(filters, ["name"])

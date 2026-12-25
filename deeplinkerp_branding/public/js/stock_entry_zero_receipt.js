@@ -3,7 +3,7 @@
 
 	const CONFIRMATION_DOCTYPE = "Zero Receipt Confirmation";
 	const CONFIRMATION_ITEM_DOCTYPE = "Zero Receipt Confirmation Item";
-	const ACTION_LABEL = __("记录零数量入库");
+	const ACTION_LABEL = __("登记实收 0 件");
 
 	function isExplicitZeroQuantity(value) {
 		if (typeof value === "number") return Number.isFinite(value) && value === 0;
@@ -27,7 +27,9 @@
 			frappe.msgprint(__("零数量入库确认只接受数量为 0 的明细；正数入库请使用原生库存单。"));
 			return;
 		}
-		if (frm.doc.from_warehouse || rows.some((row) => row.s_warehouse || !(row.t_warehouse || frm.doc.to_warehouse))) {
+		const managed = frm._dlp_stock_entry_locations?.view.usesLocation("t_warehouse");
+		const defaultDestination = managed ? "" : frm.doc.to_warehouse;
+		if (frm.doc.from_warehouse || rows.some((row) => row.s_warehouse || !(row.t_warehouse || defaultDestination))) {
 			frappe.msgprint(__("零数量入库确认需要目标仓库，且不能填写来源仓库。"));
 			return;
 		}
@@ -45,7 +47,7 @@
 			for (const row of rows) {
 				const item = frappe.model.add_child(confirmation, CONFIRMATION_ITEM_DOCTYPE, "items");
 				item.item_code = row.item_code;
-				item.target_warehouse = row.t_warehouse || frm.doc.to_warehouse;
+				item.target_warehouse = row.t_warehouse || defaultDestination;
 				item.received_qty = 0;
 				item.stock_uom = row.stock_uom;
 				if (row.material_request) {
@@ -59,8 +61,10 @@
 
 	function refreshZeroReceiptAction(frm) {
 		frm.remove_custom_button(ACTION_LABEL);
+		const rows = frm.doc.items || [];
 		if (frm.is_new() && frm.doc.purpose === "Material Receipt" &&
-			frappe.model.can_create("Stock Entry")) {
+			rows.length && rows.every((row) => row.item_code && isExplicitZeroQuantity(row.qty)) &&
+			frappe.model.can_create(CONFIRMATION_DOCTYPE)) {
 			frm.add_custom_button(ACTION_LABEL, () => openZeroReceiptConfirmation(frm));
 		}
 	}
@@ -69,5 +73,11 @@
 		refresh: refreshZeroReceiptAction,
 		purpose: refreshZeroReceiptAction,
 		stock_entry_type: refreshZeroReceiptAction,
+	});
+	frappe.ui.form.on("Stock Entry Detail", {
+		items_add: refreshZeroReceiptAction,
+		items_remove: refreshZeroReceiptAction,
+		item_code: refreshZeroReceiptAction,
+		qty: refreshZeroReceiptAction,
 	});
 })();

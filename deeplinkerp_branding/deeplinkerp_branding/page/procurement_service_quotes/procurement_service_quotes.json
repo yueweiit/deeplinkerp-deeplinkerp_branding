@@ -1,0 +1,9 @@
+{
+ "doctype": "Page",
+ "name": "procurement-service-quotes",
+ "page_name": "procurement-service-quotes",
+ "module": "Deeplinkerp Branding",
+ "title": "服务采购报价",
+ "standard": "Yes",
+ "roles": [{"role": "Purchase User"}, {"role": "Purchase Manager"}]
+}

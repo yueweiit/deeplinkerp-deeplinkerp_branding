@@ -1,11 +1,4 @@
 /* Opt-in Page/drawer styles; the shared compact list owns rows and scrollbars. */
-body.dlp-operating-expense-grid-active .dlp-po-grid {
-	--dlp-po-border: #dce7f4;
-	--dlp-po-header-bg: #edf5ff;
-	--dlp-po-row-bg: #fff;
-	--dlp-po-row-alt: #f8fbff;
-	--dlp-po-hover: #edf5ff;
-}
 body.dlp-operating-expense-grid-active .dlp-po-grid .result-container {
 	max-height: var(--dlp-operating-result-max-height, calc(100dvh - 320px));
 	overflow: scroll;
@@ -16,17 +9,6 @@ body.dlp-operating-expense-grid-active .result-container > .dlp-po-summary {
 	position: sticky;
 	left: 0;
 	margin-top: 12px;
-}
-body.dlp-operating-expense-grid-active .dlp-po-filter[data-fieldname="keyword"] {
-	width: 235px;
-}
-body.dlp-operating-expense-grid-active .dlp-po-filter[data-fieldname="date_from"],
-body.dlp-operating-expense-grid-active .dlp-po-filter[data-fieldname="date_to"] {
-	width: 135px;
-}
-body.dlp-operating-expense-grid-active:not(.dlp-mes-navigation-enabled) .dlp-interface-mode-menu {
-	left: 0;
-	right: auto;
 }
 /* Finance navigation scrolls independently of the worklist, in classic and DL modes. */
 body.dlp-operating-expense-grid-active .body-sidebar .body-sidebar-top:not(#page-form-builder *) {
@@ -55,18 +37,14 @@ body.dlp-operating-expense-grid-active .body-sidebar .body-sidebar-top:not(#page
 .dlp-operating-work-status > div { display: flex; align-items: center; gap: 5px; }
 .dlp-operating-work-status > .dlp-operating-ellipsis { margin-top: 2px; font-size: 11px; }
 .dlp-operating-work-status > div > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dlp-operating-list-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; border-bottom: 1px solid #dce7f4; }
-.dlp-operating-list-tabs .btn { background: transparent; border: 0; border-radius: 0; padding: 8px 14px; }
-.dlp-operating-list-tabs .active { color: #1675cc; border-bottom: 2px solid #1675cc; font-weight: 600; }
-body.dlp-operating-expense-grid-active .dlp-po-summary .dlp-operating-company-overview { flex: 1 0 100%; min-width: 0; margin-top: 8px; border-top: 1px solid #dce7f4; padding-top: 8px; }
+.dlp-operating-list-tabs { margin: 6px 0 10px; }
+body.dlp-operating-expense-grid-active .dlp-po-summary .dlp-operating-company-overview { flex: 1 0 100%; min-width: 0; margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 8px; }
 .dlp-operating-company-overview > summary { cursor: pointer; font-weight: 600; }
 .dlp-operating-company-overview p { margin: 5px 0; }
 .dlp-operating-company-overview-table { max-height: 240px; overflow: auto; }
 .dlp-operating-company-overview table { border-collapse: collapse; min-width: 620px; width: 100%; }
-.dlp-operating-company-overview th, .dlp-operating-company-overview td { padding: 5px 8px; border-bottom: 1px solid #dce7f4; text-align: left; }
+.dlp-operating-company-overview th, .dlp-operating-company-overview td { padding: 5px 8px; border-bottom: 1px solid var(--border-color); text-align: left; }
 .dlp-operating-company-overview th:nth-child(n+3), .dlp-operating-company-overview td:nth-child(n+3) { text-align: right; }
-body.dlp-operating-expense-grid-active .dlp-po-grid-row { min-height: 42px; }
-body.dlp-operating-expense-grid-active .dlp-po-grid-header { min-height: 36px; color: #294f76; }
 .dlp-operating-row-actions { display: flex; flex-wrap: nowrap; gap: 3px; }
 .dlp-operating-row-actions .btn { padding: 4px 2px; color: #1675cc; white-space: nowrap; }
 .dlp-operating-badge { display: inline-block; max-width: 100%; padding: 3px 8px; border-radius: 5px; font-size: 12px; white-space: nowrap; }
@@ -88,9 +66,6 @@ body.dlp-operating-expense-grid-active .dlp-po-grid-header { min-height: 36px; c
 .dlp-operating-progress { display: flex; align-items: center; gap: 12px; width: 100%; font-size: 12px; color: #62738a; }
 .dlp-operating-progress [role="progressbar"] { flex: 1; height: 9px; border-radius: 5px; background: #e8eef6; overflow: hidden; }
 .dlp-operating-progress i { display: block; height: 100%; background: #1675cc; border-radius: inherit; }
-.dlp-operating-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid #e1e8f0; }
-.dlp-operating-tabs button { border: 0; background: transparent; padding: 7px 12px; color: var(--text-muted); border-radius: 5px; }
-.dlp-operating-tabs button.active { background: #eaf3ff; color: #1675cc; font-weight: 600; }
 .dlp-operating-advanced { padding: 8px 0; }
 .dlp-operating-advanced summary { cursor: pointer; color: var(--text-muted); margin-bottom: 8px; }
 .dlp-operating-payment-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }

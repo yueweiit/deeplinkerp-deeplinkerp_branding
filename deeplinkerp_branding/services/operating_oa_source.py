@@ -292,7 +292,7 @@ def decode_cursor(value):
         raise ValueError("Invalid OA cursor") from None
 
 
-def read_page(connection_factory, limit, until, cursor=None, identity=None, *, process_codes=PROCESS_CODES):
+def read_page(connection_factory, limit, until, cursor=None, identity=None, *, process_codes=PROCESS_CODES, ongoing=False, identities=None):
     """Keyset pagination with projected JSON text; reuse OA read-only connection."""
     limit = int(limit)
     if not 1 <= limit <= 500:
@@ -302,11 +302,16 @@ def read_page(connection_factory, limit, until, cursor=None, identity=None, *, p
     if after and after[0] != until:
         raise ValueError("OA snapshot mismatch")
     conditions = ["process_code = ANY(%s)", "create_time >= %s", "create_time < %s", "updated_at <= %s"]
-    params = [list(process_codes), START, END, timestamp(until)]
+    params = [list(process_codes), START, timestamp(until) if ongoing else END, timestamp(until)]
     if after:
         conditions.append("(corp_id, process_instance_id) > (%s, %s)"); params.extend(after[1:])
     if identity:
         conditions.append("corp_id=%s AND process_instance_id=%s"); params.extend([identity["corp_id"], identity["process_instance_id"]])
+    if identities is not None:
+        if cursor or identity or not 1 <= len(identities) <= limit:
+            raise ValueError("Invalid OA identity batch")
+        conditions.append("(corp_id, process_instance_id) IN (SELECT * FROM unnest(%s::text[], %s::text[]))")
+        params.extend([[key[0] for key in identities], [key[1] for key in identities]])
     # Do not SELECT *: raw_payload is large and unnecessary for this projection.
     # Bound the projection first; count only its business numbers across the entire source.
     # A collision outside this page, company, year or template still blocks fallback joins.
@@ -316,6 +321,11 @@ def read_page(connection_factory, limit, until, cursor=None, identity=None, *, p
         "WITH page AS MATERIALIZED (SELECT corp_id,process_instance_id,business_id,process_code,status,result,"
         "originator_user_id,originator_user_name,"
         + ("originator_dept_id,originator_dept_name," if count_instances else "")
+        + ("(jsonb_path_query_array(raw_payload::jsonb, '$.operationRecords[*].remark') || "
+           "jsonb_path_query_array(raw_payload::jsonb, '$.operation_records[*].remark') || "
+           "jsonb_path_query_array(raw_payload::jsonb, '$.comments[*].remark') || "
+           "jsonb_path_query_array(raw_payload::jsonb, '$.comments[*].content') || "
+           "jsonb_path_query_array(raw_payload::jsonb, '$.comments[*].comment')) AS purchase_remarks," if count_instances else "")
         + "create_time,updated_at,deleted_at,"
         + form_values + "::text AS form_component_values FROM costing_read.approval_instances_v2 WHERE "
         + " AND ".join(conditions)

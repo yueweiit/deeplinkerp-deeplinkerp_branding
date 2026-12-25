@@ -1,0 +1,9 @@
+{
+ "doctype": "Page",
+ "name": "approval-flows",
+ "page_name": "approval-flows",
+ "module": "Deeplinkerp Branding",
+ "title": "Approval Flows",
+ "standard": "Yes",
+ "roles": [{"role": "Administrator"}]
+}

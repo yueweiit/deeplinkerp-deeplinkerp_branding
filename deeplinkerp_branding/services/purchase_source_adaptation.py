@@ -23,10 +23,15 @@ from fractions import Fraction
 from . import purchase_source_contract as contract
 from .operating_expense_contract import digest
 
-START_DATE = date(2026, 9, 25)
+START_DATE = date.fromisoformat(contract.HISTORICAL_DRAFT_START)
 END_DATE = date(2027, 1, 1)
 SERVICE_ITEM_CODE = "DLP-SVC-PROCESSING"
 SERVICE_ITEM_NAME = "加工服务"
+OUTSOURCE_SERVICE_CODE = "DLP-SVC-OUTSOURCING"
+OUTSOURCE_SERVICE_NAME = "外包服务 / Servicio subcontratado"
+OUTSOURCE_SERVICE_GROUP = "Services"
+OUTSOURCE_SERVICE_UOM = "Nos"
+SERVICE_COUNT_UNITS = frozenset({"nos", "个", "件", "pieza", "piezas", "pza", "pzas", "pc", "pcs", "个：pieza", "件：pieza"})
 SCOPE_FIELDS = ("corp_id", "process_code", "execution_region", "source_organization", "purchase_type")
 PROCESSOR_ALIASES = {
 	"processor_name": ("processor_name", "processor", "加工商名称", "加工商名字", "加工商姓名", "加工商"),
@@ -196,22 +201,9 @@ def _date(value):
 		return None
 
 
-def _exact_rate(amount, qty):
-	ratio = Fraction(Decimal(amount)) / Fraction(Decimal(qty))
-	denominator = ratio.denominator
-	for factor in (2, 5):
-		while denominator % factor == 0:
-			denominator //= factor
-	if denominator != 1:
-		return None
-	with localcontext() as context:
-		context.prec = max(100, len(str(abs(ratio.numerator))) + len(str(ratio.denominator)) + 10)
-		value = format(Decimal(ratio.numerator) / Decimal(ratio.denominator), "f")
-	return value.rstrip("0").rstrip(".") if "." in value else value
-
-
-def _numbers(raw, label, reasons):
+def _numbers(raw, label, reasons, *, draft=False):
 	numbers = {key: contract.oa.exact_amount(raw.get(key)) for key in ("qty", "rate", "amount")}
+	numbers["rate"] = contract.purchase_rate(raw.get("rate"), invalid=bool(raw.get("rate_invalid")))
 	for key, caption in (("qty", "数量"), ("rate", "单价"), ("amount", "金额")):
 		if raw.get(key + "_invalid") or (raw.get(key) is not None and numbers[key] is None):
 			reasons.append(f"{label}原单{caption}无效，请核对")
@@ -222,14 +214,13 @@ def _numbers(raw, label, reasons):
 	if (rate is not None and Decimal(rate) < 0) or (amount is not None and Decimal(amount) < 0):
 		reasons.append(f"{label}单价和金额不得小于零")
 		return numbers
+	if draft and rate == "0" and not str(raw.get("rate") if raw.get("rate") is not None else "").strip():
+		numbers.update(price_defaulted=True, approval_line_amount=amount, amount="0")
+		return numbers
 	if amount is None and rate is not None and not raw.get("amount_invalid") and raw.get("amount") is None:
 		with localcontext() as context:
 			context.prec = len(Decimal(qty).as_tuple().digits) + len(Decimal(rate).as_tuple().digits) + 10
 			amount = numbers["amount"] = str(Decimal(qty) * Decimal(rate))
-	if rate is None and amount is not None and not raw.get("rate_invalid") and raw.get("rate") is None:
-		rate = numbers["rate"] = _exact_rate(amount, qty)
-		if rate is None:
-			reasons.append(f"{label}单价无法由金额和数量精确表示，请核对")
 	if amount is None:
 		reasons.append(f"{label}金额缺失，且无法由明确数量和单价计算")
 	if amount is not None and rate is not None:
@@ -255,6 +246,9 @@ def _role(source, key, caption, fallback, reasons):
 
 
 def _duplicate_billing(items, reasons):
+	def source_qty(row):
+		return (row.get("original_billing") or {}).get("qty") or row.get("qty")
+
 	keys = set()
 	signatures = set()
 	for row in items:
@@ -266,9 +260,7 @@ def _duplicate_billing(items, reasons):
 			signature = tuple(
 				row.get(key) for key in ("processor_name", "processing_materials", "odt", "sales_order_no")
 			)
-			signature += tuple(
-				Decimal(row[key]) if row.get(key) is not None else None for key in ("qty", "amount")
-			)
+			signature += tuple(Decimal(value) if value is not None else None for value in (source_qty(row), row.get("amount")))
 			if signature in signatures:
 				reasons.append("加工商明细存在重复行，请核对重复计费")
 			signatures.add(signature)
@@ -282,20 +274,17 @@ def _duplicate_billing(items, reasons):
 		}
 		for processor in processing:
 			if contract.oa.normalized(processor.get("processing_materials")) in materials and all(
-				good.get(key) is not None
-				and processor.get(key) is not None
-				and Decimal(good[key]) == Decimal(processor[key])
-				for key in ("qty", "amount")
+				left is not None and right is not None and Decimal(left) == Decimal(right)
+				for left, right in ((good.get("qty"), source_qty(processor)), (good.get("amount"), processor.get("amount")))
 			):
 				reasons.append("货物与加工商明细可能对同一材料重复计费，请核对原单")
 
 
-def build_plan(source, rule=None, *, processors=None):
+def build_plan(source, rule=None, *, processors=None, draft_policy=False, service_group=None, service_uom=None):
 	"""Build a canonical plan with blockers, independently versioned from source.
 
-	A rule is usable only when enabled and its ``scope_key`` exactly matches.
-	Processing master data always requires that confirmed rule. Goods can use
-	explicit source company/supplier without a rule; runtime checks master data.
+	A rule is usable only within its exact scope. Standard drafts use the line
+	sum and a shared service item for structured outsourcing charges.
 	"""
 	current_scope = scope(source)
 	reasons = []
@@ -313,7 +302,7 @@ def build_plan(source, rule=None, *, processors=None):
 		or source.get("process_code") not in contract.PROCESS_CODES
 		or not current_scope["execution_region"]
 	):
-		reasons.append("采购来源不在中国/墨西哥2026年且2026-09-25起的适配范围")
+		reasons.append(f"采购来源不在中国/墨西哥2026年且{START_DATE}起的适配范围")
 	if any(source.get(key, 1) != 1 for key in ("instance_count", "business_count")):
 		reasons.append("采购来源身份或审批号不唯一，待核对")
 	trusted_rule = {}
@@ -342,6 +331,8 @@ def build_plan(source, rule=None, *, processors=None):
 	for issue in source.get("issues") or []:
 		if isinstance(issue, str) and issue not in _RECOMPUTED_ISSUES:
 			reasons.append(issue)
+	if draft_policy and source.get("ambiguous_purchase_tables"):
+		reasons.append("有多张已填采购明细表，不能自动合计")
 	raw_processing = source.get("processors") if processors is None else processors
 	for key, caption in (("items", "需求明细"), ("processors", "加工商明细")):
 		original = (source.get("original_fields") or {}).get(key)
@@ -359,7 +350,9 @@ def build_plan(source, rule=None, *, processors=None):
 	items = []
 	for index, raw in enumerate(goods, 1):
 		label = f"货物第{index}行"
-		numbers = _numbers(raw, label, reasons)
+		numbers = _numbers(raw, label, reasons, draft=draft_policy)
+		if numbers["rate"] is None:
+			numbers["rate_invalid"] = True
 		if not _text(raw.get("item_code")) or not _text(raw.get("uom")):
 			reasons.append(label + "物料编码和单位待完善")
 		if (
@@ -384,7 +377,7 @@ def build_plan(source, rule=None, *, processors=None):
 				"source_row_key": _text(raw.get("source_row_key")) or f"items:{index}",
 			}
 		)
-	if processing and (
+	if processing and not draft_policy and (
 		not trusted_rule
 		or not _text(trusted_rule.get("item_group"))
 		or not _text(trusted_rule.get("purchase_uom"))
@@ -392,11 +385,17 @@ def build_plan(source, rule=None, *, processors=None):
 		reasons.append("加工服务的物料组和采购单位待确认，请确认精确范围的适配规则")
 	for index, raw in enumerate(processing, 1):
 		label = f"加工第{index}行"
-		numbers = _numbers(raw, label, reasons)
-		if not raw.get("processor_name") or not raw.get("processing_materials"):
+		numbers = _numbers(raw, label, reasons, draft=draft_policy)
+		if numbers["rate"] is None:
+			numbers["rate_invalid"] = True
+		if not draft_policy and (not raw.get("processor_name") or not raw.get("processing_materials")):
 			reasons.append(label + "加工商名称或加工材料待完善")
-		uom = _text(trusted_rule.get("purchase_uom"))
-		if raw.get("uom") and raw["uom"] != uom:
+		if draft_policy and not raw.get("processing_materials"):
+			reasons.append(label + "加工内容待核对")
+		uom = (service_uom or OUTSOURCE_SERVICE_UOM) if draft_policy else _text(trusted_rule.get("purchase_uom"))
+		if draft_policy and raw.get("uom") and contract.oa.normalized(raw["uom"]) not in SERVICE_COUNT_UNITS:
+			uom = raw["uom"]  # Never turn a measured service into one item at the full line amount.
+		if not draft_policy and raw.get("uom") and raw["uom"] != uom:
 			reasons.append(label + "原单单位与确认规则不一致")
 		refs = {
 			key: raw.get(key) for key in ("processor_name", "processing_materials", "odt", "sales_order_no")
@@ -414,15 +413,17 @@ def build_plan(source, rule=None, *, processors=None):
 		metadata = (
 			{"_dingtalk_row_number": raw["_dingtalk_row_number"]} if "_dingtalk_row_number" in raw else {}
 		)
+		if draft_policy:
+			metadata["original_billing"] = {key: raw.get(key) for key in ("qty", "uom", "rate", "amount")}
 		items.append(
 			{
-				"item_code": _text(trusted_rule.get("service_item_code")) or SERVICE_ITEM_CODE,
-				"item_name": _text(trusted_rule.get("service_item_name")) or SERVICE_ITEM_NAME,
+				"item_code": OUTSOURCE_SERVICE_CODE if draft_policy else _text(trusted_rule.get("service_item_code")) or SERVICE_ITEM_CODE,
+				"item_name": OUTSOURCE_SERVICE_NAME if draft_policy else _text(trusted_rule.get("service_item_name")) or SERVICE_ITEM_NAME,
 				**numbers,
 				"uom": uom,
 				"description": description,
 				"is_stock_item": 0,
-				"item_group": _text(trusted_rule.get("item_group")),
+				"item_group": (service_group or OUTSOURCE_SERVICE_GROUP) if draft_policy else _text(trusted_rule.get("item_group")),
 				"source_row_key": raw["source_row_key"],
 				**refs,
 				**metadata,
@@ -443,10 +444,11 @@ def build_plan(source, rule=None, *, processors=None):
 		)
 		total = str(sum(amounts, Decimal(0))) if items and len(amounts) == len(items) else None
 	requested = contract.oa.exact_amount(source.get("requested_amount"))
-	if requested is None:
-		reasons.append("原单申请金额缺失或无效，请核对")
-	elif total is not None and Decimal(requested) != Decimal(total):
-		reasons.append("采购明细与申请金额不一致，请核对原单")
+	if not draft_policy:
+		if requested is None:
+			reasons.append("原单申请金额缺失或无效，请核对")
+		elif total is not None and Decimal(requested) != Decimal(total):
+			reasons.append("采购明细与申请金额不一致，请核对原单")
 	plan = {
 		"scope": current_scope,
 		"items": items,
@@ -457,6 +459,10 @@ def build_plan(source, rule=None, *, processors=None):
 		"total_amount": total,
 		"blocking_reasons": list(dict.fromkeys(reasons)),
 	}
+	if draft_policy:
+		plan["amount_basis"] = "zero_price_draft" if any(row.get("price_defaulted") for row in items) else "detail_sum"
+		if plan["amount_basis"] == "detail_sum" and total is not None and (requested is None or Decimal(requested) != Decimal(total)):
+			plan["amount_adjustment"] = {"requested": requested, "detail_total": total}
 	if date_adjustment:
 		plan["date_adjustment"] = date_adjustment
 		for item in items:

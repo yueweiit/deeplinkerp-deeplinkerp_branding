@@ -1,4 +1,22 @@
 物料库存明细,Material Inventory Detail
+撤销暂存,Discard saved edits
+撤销本单已暂存的修改，恢复审批资料？,Discard your saved edits and restore the approval data?
+名称 / 规格说明,Name / specification
+编辑采购资料,Edit order details
+采购草稿,Purchase draft
+待补资料,Needs information
+保存资料,Save progress
+采购资料已保存,Purchase details saved
+可以先保存已有资料，稍后继续填写。,Save what you have and finish later.
+审批中，可先保存资料；通过后才能生成采购订单。,Approval is pending. Save your progress and create the order after approval.
+采购草稿已更新，请重新打开后再保存,The draft changed. Reopen it before saving.
+当前记录不可暂存，请刷新采购订单,This draft can no longer be edited. Refresh the order list.
+原审批已更新，请重新打开后再保存,The approval changed. Reopen it before saving.
+保存结果未确认，请重新打开采购订单,The save could not be confirmed. Reopen the purchase order.
+采购草稿格式无效,Invalid purchase draft format
+采购草稿最多可保存 500 行,A purchase draft can have up to 500 rows
+已保存采购草稿,Purchase draft saved
+编辑,Edit
 半成品库存明细,Semi-finished Inventory Detail
 成品库存明细,Finished Goods Inventory Detail
 模具库存明细,Mold Inventory Detail
@@ -54,6 +72,7 @@ ERP 实时库存（所有可访问公司） · {0} 个物料仓库组 · 当前 
 下级物料组,Child Item Group
 物料编码/名称,Item Code / Name
 只看有库存,Only Items in Stock
+只看常用物料,Frequent materials only
 每页行数,Rows per Page
 每页行数必须是 {0} 到 {1} 的整数。,Rows per page must be an integer from {0} to {1}.
 每页行数必须是 1 到 2500 的整数。,Rows per page must be an integer from 1 to 2500.
@@ -751,6 +770,7 @@ ai 助手,ai assistant
 差额（舍入后 - 精确）,Difference (after rounding - exact)
 已上传,Uploaded
 已交付,Delivered
+部分交付,Partially delivered
 已付,Paid
 已付 / 核销,Paid / Reconciliation
 已付款,paid
@@ -790,6 +810,11 @@ ai 助手,ai assistant
 已收货%,Received%
 已收齐,Already collected
 已放行生产,Released for production
+财务已放行,Approved by finance
+正在核对冲销状态，请稍候。,Checking reversal status. Please wait.
+已出库,Fully dispatched
+部分出库,Partially dispatched
+找不到这张单据。,Document not found.
 已暂停,Suspended
 已有付款历史尚未定位原出纳主单，请先同步并核对,There is already payment history and the original cashier master order has not been located. Please synchronize and check first.
 已有付款草稿，请核对金额、账户与采购引用后选择继续处理。,"There is a payment draft. Please check the amount, account and purchase reference before choosing to continue processing."
@@ -1031,7 +1056,14 @@ ai 助手,ai assistant
 数量 / 当前剩余,Quantity / Current Remaining
 数量单位（填写数量时必选）,Quantity unit (required when filling in quantity)
 数量及原生换算系数必须为有限正数,The quantity and native conversion factor must be finite positive numbers
-数量和单价须明确填写；缺失值保持空白。,Quantity and unit price must be filled in clearly; missing values remain blank.
+未填单价按 0.00 计。,A missing unit price defaults to 0.00.
+审批评论中的供应商,Supplier named in approval comments
+原值非零,Underlying value is nonzero
+审批收款单位（仅供核对）,Payee named in the approval (for reference only)
+审批未填单价，采购草稿按 0.00 计。,No unit price in the approval. The draft uses 0.00.
+更改审批供应商请填写核对说明,Explain why the supplier differs from the approval.
+请明确填写更换物料后的单价,Enter the unit price for the replacement item.
+审批中的供应商,Supplier named in the approval
 数量必须为有效数字,Quantity must be a valid figure
 数量必须大于零，单价必须明确且不小于零,"The quantity must be greater than zero, and the unit price must be clear and not less than zero."
 数量超过最新剩余数量或不是正数，请刷新,"The quantity exceeds the latest remaining quantity or is not a positive number, please refresh"
@@ -2991,7 +3023,289 @@ Configuration help,Configuration help,Permission assignment
 停用仓库仅允许范围未改变的已提交历史重算任务,Disabled warehouses only allow existing submitted reposting tasks with an unchanged scope.
 库存重算的总账子任务来源不一致,The parent of the stock reposting GL task does not match.
 库存重算的总账子任务未完整创建，请核查后重试,Not all GL reposting tasks were created. Please investigate before retrying.
-MES 已驳回,Rejected by MES
-待人工确认允许生产,Awaiting manual approval for production
-查看拦截原因,View blocking reasons
-其中 {0} 单金额为零,{0} of these orders have a zero total
+系统打印设置由管理员维护，请返回单据进行打印。,System print settings are managed by an administrator. Return to the document to print.
+型号待维护,Model not maintained
+库位待核,Location to verify
+库位待核 {0},Unconfirmed location balance: {0}
+查看 {0} 的库位,View locations for {0}
+{0} 个产品型号 · 当前 {1} 组,{0} models · {1} on this page
+按产品查用料,Materials by product
+手机型号 / SKU,Phone model / SKU
+产品 SKU,Product SKU
+物料清单版本,BOM version
+用料层级,Component level
+底层物料,Base materials
+直接用料,Direct components
+查找 SKU,Find SKU
+请选择产品 SKU。,Select a product SKU.
+没有匹配的产品 SKU。,No matching SKU.
+请选择产品系列，或输入手机型号或 SKU。,Select a series or search by model or SKU.
+请选择产品 SKU，或输入更具体的型号。,Select a SKU or enter a more specific model.
+墨西哥 BOM 待维护,Mexico BOM not maintained
+请选择物料清单版本。,Select a BOM version.
+子 BOM 待核对，当前显示直接用料。,A subassembly BOM needs review. Direct components are shown.
+BOM 产出量待维护。,Verify the BOM output quantity.
+没有可见的用料记录。,No visible components.
+每单位用量,Consumption per unit
+无可见库位,No visible locations
+{0} 个库位,{0} locations
+单位待核对,Unit to verify
+没有权限查看产品用料库存。,You do not have access to BOM inventory.
+没有权限查看所选产品。,You do not have access to the selected product.
+没有权限查看所选物料清单。,You do not have access to the selected BOM.
+不支持的物料清单视图。,Unsupported BOM view.
+是否打印,Printing required
+打印,With printing
+不打印,Without printing
+请选择是否打印。,Choose with or without printing.
+所选打印条件没有已确认的 BOM。,No confirmed BOM matches the printing option.
+工艺路线,Routing
+请选择是否打印或工艺路线。,Choose a printing option or routing.
+MES 路线用料,MES routing materials
+暂时无法读取 MES 用料，请稍后重试。,MES materials are temporarily unavailable. Try again shortly.
+ERP 无物料档案,No ERP item record
+MES 配方待核对。,MES recipes need review.
+编辑库位,Edit location
+编辑 {0} 的库位,Edit location for {0}
+查看库位库存,View location balance
+库位已保存,Location saved
+后续入库默认使用所选库位。,This location will be suggested for future receipts.
+库存余额已变化，请刷新后重试。,The balance changed. Refresh the page and try again.
+库存余额或库位已变化，请刷新后重试。,The balance or location changed. Refresh the page and try again.
+库存明细调整库位,Location change from inventory detail
+没有该库位的操作权限。,You do not have permission to operate in this location.
+物料不属于当前库存分类。,The item does not belong to this inventory category.
+请选择不同的目标库位。,Select a different destination location.
+来源库位的库存余额与库存流水不一致。,The source balance does not match the stock ledger.
+部分已发料,Partially issued
+已批准,Approved
+领料申请,Material issue request
+查看原始字段,View original fields
+收起原始字段,Hide original fields
+MES 生产订单,MES production order
+MES 生产单号,MES production order number
+这张生产订单的领料申请,Material requests for this production order
+尚未生成 ERP 单据,No ERP document yet
+生产订单待核对,Production order to verify
+通用补料,General replenishment
+MES 暂不可用,MES unavailable
+MES 生产订单暂时无法读取，请重试,Could not read the MES production order. Try again.
+产品系列编码,Product series code
+生产工序,Production process
+整单计划产量,Total planned output
+产量单位,Production unit
+计划完成日期,Planned finish date
+待发数量,Quantity to issue
+发料库位,Issue location
+生产单关联,Production order link
+本次发料明细,Materials on this request
+型号用途,Usage by model
+单据编号与来源,Document references and source
+库位库存,Location stock
+本次分摊用量,Allocated material
+用料单位,Material unit
+订单明细数量,Order line quantity
+手机型号,Phone model
+成品编码,Finished product code
+收起物料,Show fewer lines
+展开全部 {0} 行物料,Show all {0} material lines
+物料读取失败，重试,Material could not be loaded. Retry
+搜索 ODT、产品、物料或型号,"Search ODT, product, material or model"
+筛选本单物料、型号或库位,"Find material, model or location in this request"
+没有匹配的物料行,No matching material lines
+搜索失败，请重试,Search failed. Try again.
+注塑 ABS 部件前盖,ABS front cover injection
+注塑 ABS 部件后盖,ABS rear cover injection
+注塑 PC 部件,PC part injection
+注塑 TPU 部件,TPU part injection
+组装和打包,Assembly and packaging
+单位核对,Unit check
+请核对单位换算,Check unit conversion
+黑色,Black
+橙色,Orange
+原料TPU,TPU raw material
+备料清单,Picking list
+备料状态,Picking status
+库位账存充足,Sufficient stock
+库位库存不足,Insufficient stock
+待定位,Location pending
+超出负责范围,Outside assigned locations
+库存待核,Balance unverified
+已发完,Fully issued
+按物料,By material
+按库位,By location
+物料编码数,Distinct item codes
+待定位项,Lines to locate
+分摊,Allocation
+查看,View
+见明细,See details
+{0} 个编码,{0} item codes
+{0} 等 {1} 类,{0} and more ({1} types)
+{0} 项{1},{0} · {1}
+每类 {0},{0} per type
+共用 · {0} 个型号,Shared by {0} models
+{0} 种颜色,{0} colors
+其他有库存的库位,Other locations with stock
+第 {0} 行请选择实际发料库位。,Select a physical picking location on row {0}.
+覆盖型号,Included models
+需求类型,Request type
+按订单领料,Order picking
+消耗品补料,Consumable replenishment
+消耗品来源待核对,Replenishment source pending verification
+实际消耗数量,Actual consumption
+最近消耗时间,Last consumption
+暂无已记录的 ODT 实耗,No consumption recorded by work order
+消耗记录的公司待核对,Some consumption records have an unverified company
+读取消耗记录失败，重试,Could not load consumption. Retry
+该物料的 ODT 实耗记录,Work order consumption of this item
+确认发料库位,Confirm picking location
+核对单位换算,Check unit conversion
+联系库位负责人,Contact the person in charge of the location
+未查到库位库存,No visible stock record for this location
+核实可发数量,Check how much can be issued
+库存够发,Enough stock to issue
+发料提示,Picking instructions
+需确认库位的行数,Lines needing a location
+未显示发料库位,Picking location not shown
+未匹配到 MES 生产订单,No matching MES production order
+{0}（1 行）,{0} (1 line)
+{0}（{1} 行）,{0} ({1} lines)
+请确认对应的 MES 补料记录,Confirm the corresponding MES replenishment request
+请确认消耗记录的所属公司,Confirm which company recorded the consumption
+搜索库存,Search inventory
+不支持的库存筛选条件。,The inventory filter is not supported.
+Picking Request No,Picking request no.
+需求单号,Request no.
+领料清单,Picking list
+待领数量,Quantity to pick
+发料仓库,Source warehouse
+申请数量,Requested quantity
+已领数量,Issued quantity
+用量依据,Usage breakdown
+查看完整生产计划,View full production plan
+只看需生产,Only items to produce
+查找型号或原料,Find model or material
+原料明细,Raw materials
+待领物料,Materials to pick
+需求单数,Requests
+未发完单数,Open requests
+需核对行数,Lines to check
+本单未记录该物料的用量依据,No usage breakdown was recorded for this material.
+没有符合条件的需求单,No matching requests
+没有匹配的生产明细,No matching production lines
+损耗率 (%),Waste (%)
+配比 (%),Mix (%)
+单件用量,Usage per piece
+用量单位,Usage unit
+计划生产,Planned production
+生产单位,Production unit
+部件,Component
+可用半成品,Available semi-finished stock
+需求单位,Requirement unit
+计划用量,Planned usage
+订单单位,Order unit
+成品明细,Finished item details
+分组计划用量,Planned usage per group
+未分配,Unassigned
+查看依据,View breakdown,Material Request picking evidence
+钉钉审批号,DingTalk approval number
+打开钉钉原审批,Open original DingTalk approval
+缺少可核对的钉钉原审批关联,No verified DingTalk approval link
+采购内容,Purchased items
+待核对事项,Items to review
+去核对,Review
+订单 / 审批 / 供应商 / 物料,Order / approval / supplier / item
+应付进度,Billing progress
+按物流收货,Receive by shipment
+登记收货,Record receipt
+物流批次或审批号,Shipment or approval number
+查关联订单,Find linked orders
+追加采购订单,Add purchase orders
+查订单,Find orders
+核对本次收货,Review this receipt
+每次最多选择 100 张采购订单,Select up to 100 purchase orders
+请输入物流编号或采购订单号,Enter a shipment or purchase order number
+没有找到已关联订单，可以按订单号追加,No linked orders found. Search by order number.
+没有符合条件的订单,No matching orders
+只显示前 100 张，请缩小查询范围,Only the first 100 orders are shown. Narrow the search.
+请填写本次收货的物流编号,Enter the shipment number for this receipt
+这个审批号有多个物流批次，请按具体批次号查询,This approval has several shipments. Search by shipment number.
+按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。,Enter what arrived. Zero quantities are not received. Compatible orders are grouped.
+每张所选采购订单都必须有实收数量；未到货的订单请取消勾选,Each selected order needs a received quantity. Deselect orders that did not arrive.
+按物流收货时请逐行核对本次数量；不收的行填 0,Review each line. Enter 0 for items you did not receive.
+每张单据至少需要一行大于零的数量,Each document needs at least one positive quantity
+请填写有效数量；不收该行请填 0,Enter a valid quantity. Enter 0 for items you did not receive.
+本次数量小于此单位可记录的精度,The quantity is below the precision of this unit
+订购物料与服务,Ordered items and services
+订购数量,Ordered quantity
+入库明细,Receipt details
+应付明细,Invoice details
+查看原单,View original document
+返回业务明细,Back to details
+关联进度不可见，请核对权限或刷新,Progress is not visible. Check access or refresh.
+查看核对提示,View review notes
+待收货数量,Quantity to receive
+待收货,To receive
+部分已建应付,Partially billed
+已全额建应付,Fully billed
+待建应付,To bill
+应付草稿,Draft invoice
+应付进度不可见,Billing progress is not visible
+本次入库,Received quantity
+本次入库金额,Received amount
+本次计费数量,Quantity billed
+来源采购订单,Source purchase order
+关联采购入库,Linked receipts
+关联采购应付,Linked invoices
+来源单据,Source document
+创建采购应付,Create purchase invoice
+供应商发票号,Supplier invoice number
+到期日,Due date
+应付单号 / 发票号 / 来源单据,Payable / invoice / source document
+没有采购入库记录,No purchase receipts
+登记本票物流到货,Record shipment arrival
+暂无关联单据,No linked documents
+请填写有效的物流编号,Enter a valid shipment number
+已有入库草稿未关联本票物流，请先核对原草稿,An existing receipt draft belongs to a different or unverified shipment. Review it first.
+本票已有草稿,Existing draft for this shipment
+请先保存原单，再办理后续操作,Save the original document before continuing
+当前账号没有收料仓权限，请联系仓库管理员,You cannot access the receiving warehouse. Contact your warehouse administrator.
+本票物流已有入库，请先打开关联入库单核对,This shipment already has a receipt. Check the linked receipt before continuing.
+物流批次,Shipment reference
+运单号 / 批次号 / 审批号,Waybill / batch / approval number
+编号对应多个物流批次，请按具体批次号查询或手动选单,This number matches several shipments. Search for the batch number or select orders manually.
+正在加载页面…,Loading page…
+加载时间较长，请稍候…,This page is taking longer than usual…
+页面加载失败，可以重试。,Could not load the page. Try again.
+网络已断开，恢复连接后重试。,You are offline. Reconnect and try again.
+没有权限打开此页面。,You do not have permission to open this page.
+钉钉待补单,Approved requests to complete
+钉钉审批中,DingTalk approvals in progress
+补采购资料,Complete purchase details
+查看钉钉原始资料,View original DingTalk details
+补齐 ERP 的采购资料后，可创建草稿。钉钉原单不变。,Complete the purchase details in ERP to create a draft. This does not change the DingTalk request.
+钉钉审批尚未完成，只可查看原始资料。,DingTalk approval is in progress. You can only view the original details.
+来源：审批服务主体,Company named in the approval
+审批服务主体,Company named in the approval
+审批服务主体：{0},Company in the approval: {0}
+公司不符,Company mismatch
+已通过，待补单,Approved and awaiting details
+原审批的服务主体与采购公司不一致，请先核对,The company in the approval does not match the purchasing company. Check it before you continue.
+采购订单与钉钉审批的关联不一致，请先核对,The purchase order and DingTalk approval links do not match. Check the links before you continue.
+批量收货,Receive multiple orders
+批量选择,Select multiple
+退出多选,Exit selection
+正在读取采购明细…,Loading purchase items…
+规格 / 说明,Specification / description
+打开采购订单,Open purchase order
+展开订单明细,Expand order items
+加工明细格式无法读取，请查看原审批。,Processing lines could not be read. See the original approval.
+没有权限查看采购明细,You do not have permission to view purchase items.
+采购列表已更新，请刷新页面后查看明细。,Refresh the page to view purchase items in the updated list.
+业务状态,Order status
+发货设置,Delivery settings
+收起产品明细,Collapse order items
+委外加工,Subcontracting
+请通过委外加工收货。,Receive goods through Subcontracting.
+设备工程与研发,"Equipment, Construction and R&D"
+设备与工程,Equipment and construction

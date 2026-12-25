@@ -37,6 +37,7 @@ class CNCashJournalEntry(Document):
         except ValueError:
             frappe.throw(_("Amount must be greater than zero and have no more than two decimal places."))
         self.amount = format(amount, ".2f")
+        self.validate_approval_match(amount)
 
         company = frappe.get_doc("Company", self.company)
         company.check_permission("read")
@@ -52,3 +53,20 @@ class CNCashJournalEntry(Document):
             account = _account(self.account, self.company, {"Cash", "Bank"})
             if account.account_currency != self.currency:
                 frappe.throw(_("Journal currency must match the account currency."))
+
+    def validate_approval_match(self, amount):
+        from deeplinkerp_branding.services.cn_cash_book_matching import BANK_FACTS, MATCH_FIELDS, MATCH_WRITE
+
+        if self.flags.cash_book_match is MATCH_WRITE:
+            return
+        saved = self.get_doc_before_save()
+        for field in MATCH_FIELDS:
+            original = saved.get(field) if saved else None
+            if self.get(field) not in (None, "", original):
+                frappe.throw(_("Use the journal approval matching action to change the link."))
+            self.set(field, original)
+        if self.get("oa_match_source") and (
+            self.dingtalk_approval_number or Decimal(str(saved.amount)) != amount
+            or any(self.has_value_changed(field) for field in BANK_FACTS if field != "amount")
+        ):
+            frappe.throw(_("Unlink the approval before changing the matched bank details."))

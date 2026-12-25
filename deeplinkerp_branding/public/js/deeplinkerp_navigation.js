@@ -30,6 +30,7 @@
 		accounting: "landmark",
 		assets: "warehouse",
 		buying: "tag",
+		logistics: "truck",
 		manufacturing: "factory",
 		projects: "presentation",
 		quality: "shield-check",
@@ -40,8 +41,11 @@
 	const ROOT_NAVIGATION_ORDER = Object.freeze([
 		["organization", "组织"],
 		["buying", "采购"],
+		["logistics", "物流", "logística"],
 		["selling", "销售"],
 		["stock", "库存"],
+		["dlp operations", "运营", "operaciones"],
+		["finance center"],
 		["manufacturing", "生产"],
 		["assets", "资产"],
 		["china finance", "中国财务", "财务"],
@@ -363,8 +367,28 @@
 			.filter(Boolean);
 	}
 
+	// Scope these names to the framework folder. "System" is also a theme option.
+	const frameworkLabels = {
+		Automation: { zh: "自动化", es: "Automatización" },
+		Build: { zh: "开发工具", es: "Desarrollo" },
+		Data: { zh: "数据", es: "Datos" },
+		Email: { zh: "邮件", es: "Correo electrónico" },
+		Integrations: { zh: "集成", es: "Integraciones" },
+		Printing: { zh: "打印", es: "Impresión" },
+		System: { zh: "系统管理", es: "Administración del sistema" },
+		Users: { zh: "用户", es: "Usuarios" },
+		Website: { zh: "网站", es: "Sitio web" },
+	};
+
+	function getFrameworkLabel(icon, lang) {
+		if (icon?.parent_icon !== "DLP Framework") return;
+		return frameworkLabels[icon.label]?.[lang?.split(/[-_]/)[0]];
+	}
+
 	function getNavigationDisplayLabel(node) {
 		const aliases = nodeAliases(node);
+		if (aliases.includes("deeplinkerp settings") || aliases.includes("erpnext settings")) return "Settings";
+		if (aliases.includes("logistics")) return "Logistics";
 		if (aliases.includes("china finance") || aliases.includes("中国财务")) return "Finance";
 		return node?.translated_label || node?.label || node?.name || "";
 	}
@@ -645,6 +669,7 @@
 							hasRoutedNativeLeaf ||
 							(nativeLeafSelected && nativeOwnerKey === node.key))
 				);
+				node.isCurrentModule = isActive;
 				node.isSelfActive =
 					isActive &&
 					!hasSelectedNativeLeaf &&
@@ -682,6 +707,7 @@
 		cloneWorkspaceSidebars,
 		countWorkspaceSidebarItems,
 		collectDisclosureState,
+		getFrameworkLabel,
 		getNavigationDisplayLabel,
 		getNavigationIcon,
 		includeMexicoExpenseDesktopIcon,

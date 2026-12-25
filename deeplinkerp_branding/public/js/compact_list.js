@@ -11,7 +11,63 @@
   if(column.fieldname==='company')return Math.max(180,column.width);
   return density==='standard'?column.width:Math.min(column.width,compactWidths[column.fieldname] || column.width);
  }
- const engine = { create: config=>factory(config,engine), fitViewport, detailTable, invalidateExpandedDetails, mountRowDetails, businessDateFields, bindBusinessDateSort, installBusinessDateSort, columnWidth };
+ // Group only the standard projection. Never add a column removed by permissions or preferences.
+ const ledgers = {
+  receipt: [
+   [260,'materials','name'], [158,'supplier_name','company'], [105,'posting_date'], [118,'grand_total'],
+   [143,'status','per_billed'], [192,'orders','invoices'], [152,'payment_action'],
+  ],
+  payment: [
+   [224,'supplier','name'], [154,'company','payment_type'], [108,'posting_date'], [150,'amount'],
+   [176,'bank_account'], [151,'state'], [135,'action'],
+  ],
+  payable: [
+   [235,'supplier','name'], [160,'company','purchase_type'], [142,'outstanding'],
+   [154,'total','settled'], [205,'order_total','advance_paid','advance_open'], [225,'materials','orders','receipts'],
+  ],
+ };
+ function ledgerColumns(kind, cols, defaults) {
+  if (!ledgers[kind] || !defaults) return null;
+  const visible = new Map(cols.map(col => [col.fieldname, col]));
+  if (defaults.filter(key => visible.has(key)).join() !== [...visible.keys()].join()) return null;
+  const grouped = [];
+  for (const [width, ...fields] of ledgers[kind]) {
+   const parts = fields.map(key => visible.get(key)).filter(Boolean);
+   if (parts.length) grouped.push({ ...parts[0], parts, width });
+  }
+  return grouped.flatMap(col => col.parts).length === cols.length ? grouped : null;
+ }
+ function bindLedgerHeader(c,active,order=false) {
+  if(!c)return;
+  c.stopLedgerHeader?.();
+  const page=c.list.page?.wrapper?.[0],scroller=page?.closest?.('.main-section');
+  const result=c.list.$result?.[0];
+  const table=order?result?.querySelector?.('.dlp-purchase-table'):result;
+  const head=order?table?.tHead:table?.querySelector?.('.dlp-po-grid-header')?.parentElement;
+  if(!active || !scroller || !head)return;
+  // The horizontal scroller contains sticky cells. Move only the original header,
+  // keeping column widths, sorting, selection and frozen columns in sync.
+  const bar=page.querySelector('.page-head');
+  const update=()=>{
+   const top=Math.max(scroller.getBoundingClientRect().top,bar?.getBoundingClientRect().bottom || 0);
+   const box=table.getBoundingClientRect();
+   const offset=Math.max(0,Math.min(top-box.top,box.height-head.offsetHeight));
+   head.style.setProperty('--dlp-order-header-offset',offset+'px');
+  };
+  scroller.addEventListener('scroll',update,{passive:true});
+  c.root.addEventListener('resize',update);
+  const observer=c.root.ResizeObserver && new c.root.ResizeObserver(update);
+  observer?.observe(table);
+  if(bar)observer?.observe(bar);
+  c.stopLedgerHeader=()=>{
+   scroller.removeEventListener('scroll',update);
+   c.root.removeEventListener('resize',update);
+   observer?.disconnect();
+   c.stopLedgerHeader=null;
+  };
+  update();
+ }
+ const engine = { create: config=>factory(config,engine), ledgerColumns, bindLedgerHeader, fitViewport, detailTable, invalidateExpandedDetails, mountRowDetails, businessDateFields, bindBusinessDateSort, installBusinessDateSort, columnWidth };
  function businessRoute(root) {
   const route=root.frappe.get_route?.() || [];
   return String(route[0]).toLowerCase()==='list'?`List/${route[1]}/${route[2] || 'List'}`:String(route[0] || '');
@@ -58,15 +114,45 @@
    config.onload.dlpBusinessDateSort=true;
   }
  }
+ // Supplier type describes legal form. Only the internal flag describes the group relationship.
+ function installSupplierLabels(root) {
+  const {frappe}=root, settings=frappe.listview_settings;
+  if(!settings || Object.getOwnPropertyDescriptor(settings,"Supplier")?.set)return;
+  const label=value=>frappe.utils.escape_html(root.__(value,null,"Supplier") || "");
+  function configure(view) {
+   if(!view)return view;
+   const field=frappe.meta?.get_docfield("Supplier","supplier_type");
+   const masked=frappe.get_meta?.("Supplier")?.masked_fields || [];
+   if(field && !masked.includes("supplier_type"))field.formatter=label;
+   view.add_fields=[...new Set([...(view.add_fields || []),"is_internal_supplier"])];
+   view.formatters={...view.formatters,supplier_type(value,df,doc) {
+    const type=value && !masked.includes("supplier_type") ? `<span class="filterable text-muted" data-filter="supplier_type,=,${frappe.utils.escape_html(value)}">${label(value)}</span>` : "";
+    const flag=doc.is_internal_supplier;
+    if(masked.includes("is_internal_supplier") || ![0,1,"0","1",false,true].includes(flag))return type;
+    const internal=Number(flag);
+    const relation=label(internal ? "Internal Supplier" : "External Supplier");
+    return `<span class="filterable indicator-pill no-indicator-dot ${internal ? "blue" : "gray"}" data-filter="is_internal_supplier,=,${internal}">${relation}</span>`+
+     (type ? " · "+type : "");
+   }};
+   return view;
+  }
+  // ERPNext assigns its own settings when the Supplier metadata loads, including on a direct form visit.
+  let current=configure(settings.Supplier);
+  Object.defineProperty(settings,"Supplier",{
+   configurable:true,enumerable:true,get:()=>current,set(view){current=configure(view);},
+  });
+ }
  // One page index and a bounded version cache shared by procurement list adapters.
- function mountRowDetails(owner, {rows, load, active=()=>true, canExpand=()=>true, showExpandAll=true}) {
+ function mountRowDetails(owner, {rows, load, active=()=>true, canExpand=()=>true, canExpandAll=()=>true, keyOf=doc=>doc.name, revision, showExpandAll=true, expandLabel="展开"}) {
+  owner.rowDetailKey=keyOf;
   owner.expandedDetails=new Set(); owner.detailCache=new Map(); owner.detailPending=new Map(); owner.detailRows=new Map(); owner.detailVersions=new Map();
   const queue=[],dirty=new Set();let live=0,frame,detailElements=new Map(),previousScope,pumping=false,needsRender=false;
-  const version=doc=>String(doc?.modified || doc?.order_progress?.modified || '');
+  const modified=doc=>String(doc?.modified || doc?.order_progress?.modified || '');
+  const version=revision || modified;
   const scope=()=>JSON.stringify([owner.page,owner.pageSize,owner.providerScope,owner.quick,owner.querySignature]);
   const render=()=>{owner.list.render_list();owner.list.set_rows_as_checked?.();};
   const eligible=doc=>doc && active() && canExpand(doc);
-  const current=token=>eligible(owner.detailRows.get(token.doc.name)) && owner.expandedDetails.has(token.doc.name) && owner.detailPending.get(token.doc.name)===token && owner.requestId===token.requestId && scope()===token.scope && version(owner.detailRows.get(token.doc.name))===token.version;
+  const current=token=>eligible(owner.detailRows.get(token.key)) && owner.expandedDetails.has(token.key) && owner.detailPending.get(token.key)===token && owner.requestId===token.requestId && scope()===token.scope && version(owner.detailRows.get(token.key))===token.version;
   function cancel(name) {const token=owner.detailPending.get(name);owner.detailPending.delete(name);token?.done();}
   function flush() {
    frame=undefined;const names=[...dirty];dirty.clear();if(!active())return;
@@ -87,36 +173,36 @@
    frame=owner.root.requestAnimationFrame?owner.root.requestAnimationFrame(flush):setTimeout(flush,0);
   }
   function finish(token,detail,error,asynchronous) {
-   const accepted=current(token),name=token.doc.name;
-   if(accepted)owner.detailCache.set(name,error?{error:error.message || '明细读取失败，请重试。'}:detail?.header?.modified && token.version && String(detail.header.modified)!==token.version?{error:'明细已更新，请刷新列表后查看。'}:detail);
+   const accepted=current(token),name=token.key;
+   if(accepted)owner.detailCache.set(name,error?{error:error.message || '明细读取失败，请重试。'}:detail?.header?.modified && modified(token.doc) && String(detail.header.modified)!==modified(token.doc)?{error:'明细已更新，请刷新列表后查看。'}:detail);
    if(owner.detailPending.get(name)===token)owner.detailPending.delete(name);
    live--;token.done();pump();if(accepted && asynchronous)schedule(name);
   }
   function pump() {
    if(pumping)return;pumping=true;
    while(live<4 && queue.length){
-    const token=queue.shift();if(!current(token)){if(owner.detailPending.get(token.doc.name)===token)cancel(token.doc.name);else token.done();continue;}
+    const token=queue.shift();if(!current(token)){if(owner.detailPending.get(token.key)===token)cancel(token.key);else token.done();continue;}
     live++;
     try {const value=load(token.doc);if(value?.then)value.then(detail=>finish(token,detail,null,true),error=>finish(token,null,error,true));else finish(token,value,null,false);}
     catch(error){finish(token,null,error,false);}
    }pumping=false;
   }
   function open(doc,retry=false) {
-   const name=doc.name;if(owner.expandedDetails.has(name))return owner.detailPending.get(name)?.promise;
+   const name=keyOf(doc);if(owner.expandedDetails.has(name))return owner.detailPending.get(name)?.promise;
    owner.expandedDetails.add(name);if(retry && owner.detailCache.get(name)?.error)owner.detailCache.delete(name);
    if(owner.detailCache.has(name))return;
-   const token={doc,version:version(doc),requestId:owner.requestId,scope:scope()};
+   const token={doc,key:name,version:version(doc),requestId:owner.requestId,scope:scope()};
    token.promise=new Promise(resolve=>token.done=resolve);owner.detailPending.set(name,token);queue.push(token);pump();return token.promise;
   }
   function updateControls() {
    const available=[...owner.detailRows.values()].filter(eligible);
    owner.$rowDetailControls?.toggle(Boolean(available.length));
-   owner.$rowDetailControls?.find('[data-row-details="expand"]').prop('disabled',!available.some(doc=>!owner.expandedDetails.has(doc.name)));
+   owner.$rowDetailControls?.find('[data-row-details="expand"]').prop('disabled',!available.some(doc=>canExpandAll(doc) && !owner.expandedDetails.has(keyOf(doc))));
    owner.$rowDetailControls?.find('[data-row-details="collapse"]').prop('disabled',!owner.expandedDetails.size);
   }
   owner.reconcileRowDetails=()=>{
    const signature=scope();if(previousScope!==undefined && signature!==previousScope)owner.cancelPendingRowDetails();previousScope=signature;
-   const next=new Map(rows().map(doc=>[doc.name,doc]));
+   const next=new Map(rows().map(doc=>[keyOf(doc),doc]));
    for(const [name,previous] of owner.detailVersions)if(!next.has(name) || version(next.get(name))!==previous){owner.expandedDetails.delete(name);owner.detailCache.delete(name);cancel(name);}
    for(const [name,token] of owner.detailPending)if(token.requestId!==owner.requestId || !eligible(next.get(name))){owner.expandedDetails.delete(name);cancel(name);}
    for(const name of owner.expandedDetails)if(!eligible(next.get(name)))owner.expandedDetails.delete(name);
@@ -140,7 +226,7 @@
   owner.collapseAllRowDetails=()=>{owner.cancelPendingRowDetails();render();};
   owner.expandAllRowDetails=()=>{
    owner.reconcileRowDetails();const pending=[];let changed=false;
-   for(const doc of owner.detailRows.values())if(eligible(doc) && !owner.expandedDetails.has(doc.name)){changed=true;pending.push(open(doc));}
+   for(const doc of owner.detailRows.values())if(eligible(doc) && canExpandAll(doc) && !owner.expandedDetails.has(keyOf(doc))){changed=true;pending.push(open(doc));}
    if(changed)render();return Promise.all(pending);
   };
   owner.toggleRowDetails=name=>{
@@ -152,7 +238,7 @@
   if(setPage)owner.setPage=function(...args){const expanded=owner.expandedDetails.size;owner.cancelPendingRowDetails();const value=setPage.apply(this,args);if(expanded && active())render();return value;};
   owner.mountRowDetailControls=()=>{
    if(!owner.$rowDetailControls && owner.$toolbar){
-    owner.$rowDetailControls=owner.root.$(`<span class="dlp-purchase-detail-actions">${showExpandAll ? `<button type="button" class="btn btn-default btn-sm" data-row-details="expand">${translateText("展开")}</button>` : ""}<button type="button" class="btn btn-default btn-sm" data-row-details="collapse">${translateText("收起")}</button></span>`).appendTo(owner.$toolbar);
+    owner.$rowDetailControls=owner.root.$(`<span class="dlp-purchase-detail-actions">${showExpandAll ? `<button type="button" class="btn btn-default btn-sm" data-row-details="expand">${translateText(expandLabel)}</button>` : ""}<button type="button" class="btn btn-default btn-sm" data-row-details="collapse">${translateText("收起")}</button></span>`).appendTo(owner.$toolbar);
     owner.$rowDetailControls.on('click.dlpRowDetails','[data-row-details="expand"]',()=>owner.expandAllRowDetails()).on('click.dlpRowDetails','[data-row-details="collapse"]',()=>owner.collapseAllRowDetails());
    }updateControls();
   };
@@ -234,11 +320,26 @@
  if (typeof module === "object" && module.exports) module.exports = engine;
  root.DeepLinkERPCompactList = engine;
  if(root.document && root.frappe)installBusinessDateSort(root);
+ if(root.document && root.frappe)installSupplierLabels(root);
 })(typeof globalThis !== "undefined" ? globalThis : this, function (config, shared) {
  "use strict";
  const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
  const DOCTYPE = config.doctype;
+ const ledgerKind = config.purchaseChrome && (DOCTYPE === "Purchase Receipt" ? "receipt" : {
+  "purchase-payables": "payable",
+  "purchase-payment-records": "payment",
+ }[config.pageRoute]);
+ if (config.purchaseTypeField) {
+  const kinds = {Production:"生产性采购", Daily:"非生产性采购", Trade:"贸易商品", Service:"服务采购", Subcontract:"委外加工", Projects:"设备与工程", Mixed:"混合采购", Other:"其他采购"};
+  const options = ["", ...Object.keys(kinds).filter(key => key !== "Mixed" || DOCTYPE !== "Purchase Order")];
+  config = {...config, optionLabels: {...config.optionLabels, purchase_type:kinds},
+   controls: [...config.controls, {fieldname:"purchase_type",fieldtype:"Select",options:options.join("\n"),
+    emptyLabel:"全部采购类型",label:"采购类型",permission_field:config.purchaseTypeField}]};
+ }
 	const COLUMNS = config.columns;
+	const requiredColumn = config.requiredColumn ?? "name";
+	const actionColumn = config.actionColumn;
+	const actionWidth = actionColumn?.width || 0;
 	const NUMBERS = new Set(config.numbers || []);
 	const DATES = new Set(config.dates || []);
 	const callRequests = new WeakMap();
@@ -261,14 +362,17 @@
 		return ["dlp-list", site, user, DOCTYPE].map((part) => encodeURIComponent(String(part || ""))).join(":");
 	}
 
-	function normalizePreferences(value, allowed, definitions = COLUMNS) {
+	function normalizePreferences(value, allowed, definitions = COLUMNS, scopedDefaults) {
 		const migrate = definitions === COLUMNS ? config.migratePreferences : config.provider?.migratePreferences;
 		if (migrate) value = migrate(value, allowed);
 		const candidates = definitions.filter((col) => allowed.has(col.fieldname)).map((col) => col.fieldname);
-		const defaults = definitions === COLUMNS ? config.defaultColumns : config.provider?.defaultColumns;
+		const defaults = scopedDefaults || (definitions === COLUMNS ? config.defaultColumns : config.provider?.defaultColumns);
 		const selected = Array.isArray(value?.columns) ? value.columns : (defaults || candidates);
 		const columns = [...new Set(selected.filter((field) => candidates.includes(field)))];
-		if (!columns.includes("name") && candidates.includes("name")) columns.unshift("name");
+		if (!columns.includes(requiredColumn) && candidates.includes(requiredColumn)) {
+			if (requiredColumn === "name") columns.unshift(requiredColumn);
+			else columns.push(requiredColumn);
+		}
 		const version = definitions === COLUMNS ? config.preferenceVersion : config.provider?.preferenceVersion;
 		return { density: value?.density === "standard" ? "standard" : "tight", columns, ...(version ? { version } : {}) };
 	}
@@ -385,6 +489,16 @@
 		return list?.doctype === DOCTYPE && list.view_name === "List" && (!list.view || list.view === "List");
 	}
 
+	// Every grid route also carries one shared class so common list styling needs no per-route selector list.
+	function setRouteClass(root, active) {
+		const body = root.document?.body;
+		if (!body) return;
+		const routes = root.__dlpActiveGridRoutes || (root.__dlpActiveGridRoutes = new Set());
+		if (active) routes.add(config.routeClass); else routes.delete(config.routeClass);
+		body.classList.toggle(config.routeClass, active);
+		body.classList.toggle("dlp-grid-active", routes.size > 0);
+	}
+
 	function isListRoute(frappe) {
 		const route = frappe.get_route?.() || [];
 		return String(route[0]).toLowerCase() === "list" && route[1] === DOCTYPE && (!route[2] || String(route[2]).toLowerCase() === "list");
@@ -396,7 +510,7 @@
 
 	function providerActive(controller) { return Boolean(config.provider && (config.provider.alwaysActive || controller.pageSurface || controller.providerScope !== "orders")); }
 	function providerReadonly(controller) { return providerActive(controller) && (controller.pageSurface || typeof config.providerSelectable !== "function"); }
-	function rowSelectable(controller, doc) { return !providerActive(controller) || (!providerReadonly(controller) && config.providerSelectable(doc)); }
+	function rowSelectable(controller, doc) { return providerActive(controller) ? !providerReadonly(controller) && config.providerSelectable(doc) : config.nativeRowSelectable?.(doc) !== false; }
 	function displayColumns(controller) { return providerActive(controller) ? config.provider.columns : COLUMNS; }
 	function displayPermissions(controller) { return providerActive(controller) ? controller.providerAllowed : controller.displayAllowed; }
 	function visibleColumns(controller) {
@@ -457,6 +571,7 @@
 			translate: root.__ || ((label) => label),
 			setPage(page) {
 				config.onPageChange?.(this);
+				if (ledgerKind && isListRoute(frappe)) scrollLedgerToTop(this);
 				this.page = Math.max(0, Number(page) || 0);
 				list.start = this.page * this.pageSize;
 				list.page_length = this.pageSize;
@@ -465,7 +580,7 @@
 			activate() {
 				list.dlpBusinessDateSort?.enter();
 				this.syncDisclosureRowGuard?.(isListRoute(frappe));
-				root.document?.body?.classList.toggle(config.routeClass, isListRoute(frappe));
+				setRouteClass(root, isListRoute(frappe));
 				root.document?.body?.classList.toggle(`${config.routeClass}-readonly`, isListRoute(frappe) && providerReadonly(this));
 				if (isListRoute(frappe) && providerActive(this)) config.provider.onActivate?.(this);
 				this.restoreRowDetails?.();
@@ -488,9 +603,16 @@
 				list.render_list();
 				if (refresh) return this.refresh();
 			},
+			useColumnScope(scope, defaults) {
+				this.columnScope = scope;
+				let saved;
+				try { saved = JSON.parse(root.localStorage?.getItem(scope ? `${key}:${scope}` : key) || "null"); } catch (_) { /* Local storage is optional. */ }
+				this.preferences = normalizePreferences(saved || { ...this.preferences, columns: defaults }, displayAllowed, COLUMNS, defaults);
+			},
 			savePreferences() {
 				this.preferences = normalizePreferences(this.preferences, displayPermissions(this), displayColumns(this));
-				try { root.localStorage?.setItem(providerActive(this) ? `${key}:unified` : key, JSON.stringify(this.preferences)); } catch (_) { /* Rendering must work without storage. */ }
+				const suffix = providerActive(this) ? "unified" : this.columnScope;
+				try { root.localStorage?.setItem(suffix ? `${key}:${suffix}` : key, JSON.stringify(this.preferences)); } catch (_) { /* Rendering must work without storage. */ }
 				list.$frappe_list?.toggleClass("dlp-po-standard", this.preferences.density === "standard");
 			},
 			setColumns(columns, notify=true) {
@@ -504,6 +626,7 @@
 				if(notify)return config.onColumnsChange?.(this);
 			},
 			...filterActions(),
+			columnTemplate() { return template(this); },
 			async exportCurrent() {
 				if (providerActive(this)) return config.provider.exportCurrent(this);
 				if (!frappe.model.can_export?.(DOCTYPE)) throw new Error(translateText("当前用户没有导出权限。"));
@@ -608,16 +731,29 @@
 			return call;
 		};
 		list.no_change = function (call) {
-			const unchanged = originals.no_change.call(this, call);
 			const request = callRequests.get(call), pending = controller.pendingFilterRefresh;
+			const previous = controller.lastDispatchedRequest;
+			if (request && previous?.key === request.key && previous.complete && !previous.accepted && !previous.error) {
+				this.last_args = null;
+			}
+			const unchanged = originals.no_change.call(this, call);
+			const dispatched = unchanged ? previous : request;
 			// Only the native dispatch gate can distinguish duplicate checks from forced refreshes.
 			if (!unchanged && request) {
 				request.id = ++controller.requestId;
 				controller.lastDispatchedRequest = request;
 				config.onRequestStart?.(controller);
 			}
+			if (request && dispatched?.key === request.key) {
+				const load = root.DLPDeskFirstLoad?.track(DOCTYPE, () => {
+					list.last_args = null;
+					return list.refresh();
+				});
+				if (load && dispatched.complete && dispatched.error) load.fail(dispatched.error);
+				else if (load && dispatched.complete && dispatched.accepted) load.ready();
+				else if (load) dispatched.firstLoad = load;
+			}
 			if (pending && !pending.request && request) {
-				const dispatched = unchanged ? controller.lastDispatchedRequest : request;
 				if (dispatched?.key === request.key) {
 					pending.request = dispatched; dispatched.filterRefresh = pending;
 					if (dispatched.complete) finishFilterRequest(dispatched, dispatched.error);
@@ -631,6 +767,7 @@
 			// Compare the current filters too: a pending throttled refresh may not have issued its new request yet.
 			const current = this.get_args();
 			if (request && (request.id !== controller.requestId || request.key !== requestKey(current))) return;
+			if (request) request.accepted = true;
 			if (providerActive(controller)) {
 				controller.providerPayload = response.message || {};
 				controller.providerRows = controller.providerPayload.rows || [];
@@ -647,7 +784,7 @@
 			originals.prepare_data.call(this, response);
 			this.start = start;
 			controller.reconcileRowDetails?.();
-			config.onRows?.(controller);
+			config.onRows?.(controller, response);
 		};
 		list.reset_defaults = function () {
 			originals.reset_defaults.call(this);
@@ -664,8 +801,8 @@
 		list.get_checked_items = function (...args) {
 			if (providerReadonly(controller)) return [];
 			const checked = originals.get_checked_items?.apply(this, args) || [];
-			if (!providerActive(controller)) return checked;
-			const names = new Set(this.data.map(doc => doc.name));
+			if (!providerActive(controller) && !config.nativeRowSelectable) return checked;
+			const names = new Set(this.data.filter(doc => rowSelectable(controller, doc)).map(doc => doc.name));
 			return checked.filter(doc => names.has(typeof doc === "string" ? doc : doc.name));
 		};
 		list.set_rows_as_checked = function (...args) { if (!providerReadonly(controller)) return originals.set_rows_as_checked?.apply(this, args); };
@@ -719,7 +856,8 @@
 			}
 			movePurchaseNativeFilterSection(controller);
 			config.afterRender?.(controller);controller.afterRowDetailsRender?.();
-			if (providerActive(controller) && !currentRows(controller).length) this.$result?.append(`<div class="list-row-container dlp-provider-empty text-muted text-center" role="status">${translateText("没有符合条件的采购记录")}</div>`);
+			if (ledgerKind) shared.bindLedgerHeader(controller, isListRoute(frappe));
+			if (providerActive(controller) && !currentRows(controller).length) this.$result?.append(`<div class="list-row-container dlp-provider-empty text-muted text-center" role="status">${escapeHTML(translateText(config.provider.emptyLabel || "没有符合条件的采购记录"))}</div>`);
 		};
 		list.toggle_result_area = function () {
 			if (!providerReadonly(controller)) originals.toggle_result_area.call(this);
@@ -800,11 +938,24 @@
 		controller.restoreSavedFilterLabel = () => page.get_inner_group_button(canonical);
 	}
 
+	function scrollLedgerToTop(c) {
+		if (c.list.$result?.[0]?.getBoundingClientRect?.().top < 0) c.root.frappe.utils?.scroll_page_to_top?.();
+	}
+
 	function layout(controller) {
 		const cols = visibleColumns(controller).map((field) => displayColumns(controller).find((col) => col.fieldname === field)).filter(Boolean);
+		if (ledgerKind && providerActive(controller)) {
+			const defaults = config.provider.defaultColumns;
+			const allowed = displayPermissions(controller);
+			const projected = defaults?.filter(key => (!allowed || allowed.has(key)) && (!config.visibleColumns || config.visibleColumns(controller, key)));
+			if (projected?.join() === cols.map(col => col.fieldname).join()) {
+				const grouped = shared.ledgerColumns(ledgerKind, cols, defaults);
+				if (grouped) return grouped.map((col, index) => ({ ...col, left: actionWidth + (config.hideSequence ? 36 : 76), frozen: index === 0 }));
+			}
+		}
 		const lastFrozen = cols.findIndex((col) => col.fieldname === (providerActive(controller) ? config.provider.freezeUntil : config.freezeUntil));
 		const frozenFields = providerActive(controller) ? config.provider.freezeFields : config.freezeFields;
-		let left = config.freezeSelection === false ? 0 : config.hideSequence ? 36 : 76;
+		let left = actionWidth + (config.freezeSelection === false ? 0 : config.hideSequence ? 36 : 76);
 		return cols.map((col, index) => {
 			const frozen = frozenFields ? frozenFields.includes(col.fieldname) : lastFrozen >= 0 && index <= lastFrozen;
 			const width=shared.columnWidth(col,controller.preferences.density,DOCTYPE);
@@ -816,16 +967,22 @@
 
 	function cellHTML(col, value, title = "", header = false, readonly = false) {
 		const classes = ["dlp-po-grid-cell", col.fieldname==='company'?"":"ellipsis", col.frozen ? "dlp-po-frozen" : "", NUMBERS.has(col.fieldname) ? "dlp-po-number" : "", DATES.has(col.fieldname) ? "dlp-po-date" : "", col.fieldname === "status" ? "dlp-po-status" : "", col.fieldname === "name" ? "list-subject" : ""].filter(Boolean).join(" ");
-		return `<div class="${classes}" data-fieldname="${col.fieldname}" style="--dlp-po-left:${col.left}px;width:${col.width}px" title="${escapeHTML(title)}"${header ? ` data-${readonly ? "provider-sort" : "sort-by"}="${col.fieldname}"` : ""}>${value}</div>`;
+		return `<div class="${classes}" data-fieldname="${col.fieldname}" style="--dlp-po-left:${col.left}px;width:${col.parts ? "auto" : col.width + "px"}" title="${escapeHTML(title)}"${header ? ` data-${readonly ? "provider-sort" : "sort-by"}="${col.fieldname}"` : ""}>${value}</div>`;
 	}
 
 	function template(controller) {
-		return `36px ${config.hideSequence ? "" : "40px "}${layout(controller).map((col) => `${col.width}px`).join(" ")}`;
+		const columns = layout(controller);
+		const fixed = actionWidth + (config.hideSequence ? 36 : 76);
+		const minimum = columns.reduce((sum, col) => sum + col.width, 0);
+		const tracks = config.columnTracks ? config.columnTracks(columns) : columns.map(col =>
+			col.parts ? `max(${col.width}px, (100cqi - ${fixed}px) * ${col.width / minimum})` : `${col.width}px`);
+		return `${actionColumn ? actionWidth + "px " : ""}${config.selectionTrack || "36px"} ${config.hideSequence ? "" : "40px "}${tracks.join(" ")}`;
 	}
 
-	function selectionCell(html, sequence) {
+	function selectionCell(html, sequence, actionValue = "", header = false) {
 		const frozen = config.freezeSelection === false ? "" : " dlp-po-frozen";
-		return `<div class="dlp-po-grid-cell${frozen} select-like" data-fieldname="_select" style="--dlp-po-left:0px;width:36px">${html}</div>` + (config.hideSequence ? "" : `<div class="dlp-po-grid-cell${frozen} dlp-po-number" data-fieldname="_sequence" style="--dlp-po-left:36px;width:40px">${sequence}</div>`);
+		const action = actionColumn ? cellHTML({...actionColumn, frozen:true, left:0}, actionValue, "", header && config.provider?.sortFields?.includes(actionColumn.fieldname), true) : "";
+		return action + `<div class="dlp-po-grid-cell${frozen} select-like" data-fieldname="_select" style="--dlp-po-left:${actionWidth}px;width:36px">${html}</div>` + (config.hideSequence ? "" : `<div class="dlp-po-grid-cell${frozen} dlp-po-number" data-fieldname="_sequence" style="--dlp-po-left:${actionWidth + 36}px;width:40px">${sequence}</div>`);
 	}
 	function readonlyCheckbox(translate) {
 		return config.disabledSelectionLabel ? `<input type="checkbox" disabled aria-label="${escapeHTML(translate(config.disabledSelectionLabel))}" title="${escapeHTML(translate(config.disabledSelectionLabel))}">` : "";
@@ -835,15 +992,24 @@
 		if (config.renderHeader) return `<div class="list-row-container dlp-custom-list-header">${config.renderHeader(controller)}</div>`;
 		const { translate: t, list } = controller;
 		const provider = providerActive(controller), readonly = providerReadonly(controller);
-		const checkbox = readonly ? readonlyCheckbox(t) : `<input class="list-header-checkbox list-check-all" type="checkbox" title="${escapeHTML(t("Select All"))}">`;
+		const checkbox = config.selectionEnabled?.(controller) === false ? "" : readonly ? (config.pageCheckbox?.(controller, null) ?? readonlyCheckbox(t)) : `<input class="list-header-checkbox list-check-all" type="checkbox" title="${escapeHTML(t("Select All"))}">`;
 		const columns = layout(controller).map((col) => {
+			if (col.parts) {
+				const titles = col.parts.filter((part, i) => i === 0 || ["name", "purchase_type", "payment_type", "per_billed", "invoices", "settled"].includes(part.fieldname));
+				const sortable = part => config.provider.sortFields?.includes(part.fieldname);
+				if (titles.length === 1) return cellHTML(col, escapeHTML(t(col.label)), "", sortable(col), true);
+				return cellHTML(col, titles.map(part => sortable(part)
+					? `<button type="button" class="dlp-ledger-sort" data-provider-sort="${part.fieldname}">${escapeHTML(t(part.label))}</button>`
+					: escapeHTML(t(part.label))
+				).join(" / "));
+			}
 			const label = t(col.label);
 			return cellHTML(col, escapeHTML(label) + (config.headerCellExtra?.(controller, col) || ""), label, provider ? (config.provider.sortFields || []).includes(col.fieldname) : controller.allowed.has(col.fieldname), provider);
 		}).join("");
-		return `<div class="list-row-container"><header class="list-row-head dlp-po-grid-header" style="--dlp-po-columns:${template(controller)}"><div class="list-header-subject dlp-po-grid-header-columns">${selectionCell(checkbox, "#")}${columns}</div><div class="checkbox-actions" style="display:none"><span class="select-like">${checkbox}</span><span class="list-header-meta"></span></div></header></div>`;
+		return `<div class="list-row-container"><header class="list-row-head dlp-po-grid-header" style="--dlp-po-columns:${template(controller)}"><div class="list-header-subject dlp-po-grid-header-columns">${selectionCell(checkbox, "#", actionColumn ? escapeHTML(t(actionColumn.label)) : "", true)}${columns}</div><div class="checkbox-actions" style="display:none"><span class="select-like">${checkbox}</span><span class="list-header-meta"></span></div></header></div>`;
 	}
 
-	function rowHTML(controller, doc) {
+	function rowHTML(controller, doc, continuation = false) {
 		if (config.renderRow) return config.renderRow(controller, doc);
 		const { list, root } = controller;
 		const provider = providerActive(controller), readonly = !rowSelectable(controller, doc);
@@ -853,24 +1019,54 @@
 			number: (value, field) => formatNumber(root, value, field),
 			date: (value) => root.frappe.datetime?.str_to_user ? root.frappe.datetime.str_to_user(value) : value,
 		};
-		const checkbox = readonly ? readonlyCheckbox(controller.translate) : `<input type="checkbox" class="list-row-checkbox" data-doctype="${DOCTYPE}" data-name="${escapeHTML(doc.name)}">`;
-		const cells = layout(controller).map((col) => {
+		const checkbox = config.selectionEnabled?.(controller) === false ? "" : readonly ? (config.pageCheckbox?.(controller, doc) ?? readonlyCheckbox(controller.translate)) : `<input type="checkbox" class="list-row-checkbox" data-doctype="${DOCTYPE}" data-name="${escapeHTML(doc.name)}">`;
+		const fieldHTML = col => {
 			let value = (provider ? config.provider.renderValue?.(col.fieldname, doc, formatters, escapeHTML) : undefined) ?? renderValue(col.fieldname, doc, formatters);
 			if (col.fieldname === "name") value = config.renderLink?.(controller, doc, value) ?? (provider ? config.provider.renderLink?.(controller, doc, value, escapeHTML) : undefined) ?? `<a href="${escapeHTML(provider ? config.provider.formLink(doc) : list.get_form_link(doc))}" data-name="${escapeHTML(doc.name)}">${value}</a>`;
+			if (col.fieldname === "name" && config.purchaseChrome && doc.row_type !== "oa_request" && root.DeepLinkProcurementProofs) {
+				const proof = root.DeepLinkProcurementProofs.button(doc.doctype || DOCTYPE, doc.name);
+				if (proof) value = proof + value;
+			}
 			if (col.fieldname === "supplier_name" && doc.supplier) value = `<a href="/desk/supplier/${encodeURIComponent(doc.supplier)}">${value}</a>`;
 			if (col.fieldname === "status" && (!provider || config.provider.useNativeIndicator?.(doc))) value = list.get_indicator_html?.(doc, Boolean(list.workflow_state_fieldname)) || value;
+			return value;
+		};
+		const cells = layout(controller).map((col) => {
+			if (continuation && !config.lineFields.includes(col.fieldname)) return cellHTML(col, "");
+			if (col.parts) {
+				const lines = col.parts.map((part, index) => {
+					const field = part.fieldname;
+					let content = fieldHTML(part);
+					if (index && (!content || content === "—")) return "";
+					if (index && ["per_billed", "settled", "advance_paid", "advance_open"].includes(field)) {
+						content = `${escapeHTML(controller.translate(part.label))}: ${content}`;
+					}
+					const state = (field === "status" || field === "state") ? ` data-state="${doc.docstatus === 0 ? "draft" : doc.docstatus === 1 && !doc.is_return ? "posted" : "other"}"` : "";
+					return `<div class="dlp-ledger-line" data-part="${field}"${state}>${content}</div>`;
+				});
+				return cellHTML(col, `<div class="dlp-ledger-stack">${lines.join("")}</div>`);
+			}
+			const value = fieldHTML(col);
 			const raw = doc[col.fieldname];
 			return cellHTML(col, value, controller.allowed.has(col.fieldname) && (raw === null || typeof raw !== 'object') ? raw ?? "—" : "");
 		}).join("");
+		if (continuation) return `<div class="dlp-po-grid-row dlp-line-continuation" style="--dlp-po-columns:${template(controller)}">${selectionCell("", "")}${cells}</div>`;
+		const lines = (config.continuationRows?.(controller, doc) || []).map(line => rowHTML(controller, line, true)).join("");
 		const sequence = controller.page * controller.pageSize + (doc._idx || 0) + 1;
-		return `<div class="list-row-container"${config.rowExtra?` data-dlp-detail-name="${escapeHTML(doc.name)}"`:''} tabindex="0"><div class="level ${readonly ? "dlp-po-readonly-row" : "list-row"} dlp-po-grid-row" style="--dlp-po-columns:${template(controller)}">${selectionCell(checkbox, config.renderSequence?.(controller, doc, sequence) ?? sequence)}${cells}</div>${config.rowExtra?.(controller, doc) || ""}</div>`;
+		return `<div class="list-row-container"${config.rowExtra?` data-dlp-detail-name="${escapeHTML(doc.name)}"`:''} tabindex="0"><div class="level ${readonly ? "dlp-po-readonly-row" : "list-row"} dlp-po-grid-row" style="--dlp-po-columns:${template(controller)}">${selectionCell(checkbox, config.renderSequence?.(controller, doc, sequence) ?? sequence, actionColumn?.render(doc))}${cells}</div>${lines}${config.rowExtra?.(controller, doc) || ""}</div>`;
 	}
 
 	const filterKey = filter => JSON.stringify(filter.slice(0, 4));
 	function finishFilterRequest(request, error) {
 		if (!request) return;
 		request.complete = true; request.error = error;
-		if (error) request.filterRefresh?.reject(error); else request.filterRefresh?.resolve();
+		if (error) {
+			request.firstLoad?.fail(error);
+			request.filterRefresh?.reject(error);
+		} else {
+			if (request.accepted) request.firstLoad?.ready();
+			request.filterRefresh?.resolve();
+		}
 	}
 	function appliedFilters(controller) {
 		const t = controller.translate, definitions = controller.filterDefinitions ||= new Map([...controller.list.meta.fields, ...(config.controls || [])].map(df => [df.fieldname, df]));
@@ -948,12 +1144,15 @@
 					this.restoreSavedFilterLabel?.();
 				});
 			},
+			async resetQuickInputs() {
+				this.quick = config.defaultQuickFilters?.() || {};
+				await Promise.all(Object.entries(this.controls).filter(([field]) => !this.nativeControlFields.has(field)).map(([field,control]) => control.set_value(this.quick[field] ?? '')));
+			},
 			async clearQuickFilters() {
 				return this.mutateFilters(async () => {
-					this.quick = config.defaultQuickFilters?.() || {};
 					this.resetAdvancedFilters?.();
 					await this.list.filter_area?.clear(false);
-					await Promise.all(Object.entries(this.controls).filter(([field]) => !this.nativeControlFields.has(field)).map(([field,control]) => control.set_value(this.quick[field] ?? '')));
+					await this.resetQuickInputs();
 					this.$providerControls?.find('input, select').val('').prop('checked', false);
 					this.restoreSavedFilterLabel?.();
 				});
@@ -1145,13 +1344,15 @@
 		const visible = new Set(visibleColumns(controller));
 		const order = [...visibleColumns(controller), ...columns.map((col) => col.fieldname).filter((field) => displayPermissions(controller).has(field) && !visible.has(field))];
 		const dialog = new root.frappe.ui.Dialog({ title: t("列设置"), fields: [{ fieldtype: "HTML", fieldname: "columns" }], primary_action_label: t("保存"), primary_action: () => {
-			controller.setColumns([...order.filter((field) => visible.has(field)), ...hidden]);
+			const selected = order.filter(field => visible.has(field));
+			// Saving the same view must not move fields hidden in this scope.
+			if (!ledgerKind || selected.join() !== visibleColumns(controller).join()) controller.setColumns([...selected, ...hidden]);
 			dialog.hide();
 		} });
 		const wrapper = dialog.fields_dict.columns.$wrapper;
 		const draw = () => wrapper.html(`<div class="dlp-po-column-options">${order.map((field) => {
 				const col = columns.find((col) => col.fieldname === field);
-			return `<div class="dlp-po-column-option" data-field="${field}"><label><input type="checkbox"${visible.has(field) ? " checked" : ""}${field === "name" ? " disabled" : ""}> ${escapeHTML(t(col.label))}</label><button type="button" class="btn btn-xs btn-default" data-move="-1" aria-label="${escapeHTML(t("Move Up"))}">↑</button><button type="button" class="btn btn-xs btn-default" data-move="1" aria-label="${escapeHTML(t("Move Down"))}">↓</button></div>`;
+			return `<div class="dlp-po-column-option" data-field="${field}"><label><input type="checkbox"${visible.has(field) ? " checked" : ""}${field === requiredColumn ? " disabled" : ""}> ${escapeHTML(t(col.label))}</label><button type="button" class="btn btn-xs btn-default" data-move="-1" aria-label="${escapeHTML(t("Move Up"))}">↑</button><button type="button" class="btn btn-xs btn-default" data-move="1" aria-label="${escapeHTML(t("Move Down"))}">↓</button></div>`;
 		}).join("")}</div>`);
 		wrapper.off(".dlpPO").on("change.dlpPO", "input", (event) => {
 			const field = root.$(event.target).closest("[data-field]").attr("data-field");
@@ -1189,13 +1390,14 @@
 			return result;
 		};
 		frappe.router?.on("change", () => {
-			root.document?.body?.classList.toggle(config.routeClass, isListRoute(frappe));
+			setRouteClass(root, isListRoute(frappe));
 			// Native ListFactory caches by route; its doctype key may be an empty namespace.
 			const list = [frappe.get_list_view?.(DOCTYPE), frappe.views?.list_view?.[`List/${DOCTYPE}/List`], frappe.views?.list_view?.[DOCTYPE], root.cur_list].find(isNativeList);
 			list?.dlpBusinessDateSort?.enter();
 			root.document?.body?.classList.toggle(`${config.routeClass}-readonly`, isListRoute(frappe) && Boolean(list?.[config.controllerKey] && providerReadonly(list[config.controllerKey])));
 			list?.[config.controllerKey]?.syncDisclosureRowGuard?.(isListRoute(frappe));
 			config.onRouteChange?.(list?.[config.controllerKey], isListRoute(frappe));
+			if (ledgerKind) shared.bindLedgerHeader(list?.[config.controllerKey], isListRoute(frappe));
 			if (!isListRoute(frappe)) { list?.[config.controllerKey]?.stopInitialOnboarding?.(); list?.[config.controllerKey]?.cancelPendingRowDetails?.(); }
 			if (isListRoute(frappe)) list?.[config.controllerKey]?.activate();
 		});
@@ -1229,8 +1431,11 @@
 			preferences, controls: {}, quick: config.defaultQuickFilters?.() || {}, resetting: false,
 			providerRows: [], providerPayload: null, providerOrderBy: config.defaultSort, page: 0, pageSize: 100, total: null, requestId: 0, querySignature: null,
 			translate: root.__ || (x => x),
-			setPage(value) { this.page = Math.max(0, Number(value) || 0); },
-			activate() { surface.dlpBusinessDateSort?.enter(); root.document.body.classList.toggle(config.routeClass, active()); this.restoreRowDetails?.(); },
+			setPage(value) {
+				if (ledgerKind && active()) scrollLedgerToTop(this);
+				this.page = Math.max(0, Number(value) || 0);
+			},
+			activate() { surface.dlpBusinessDateSort?.enter(); setRouteClass(root, active()); this.restoreRowDetails?.(); },
 			savePreferences() { this.preferences = normalizePreferences(this.preferences, permitted, config.provider.columns); try { root.localStorage?.setItem(key, JSON.stringify(this.preferences)); } catch (_) { /* Rendering must work without storage. */ } surface.$frappe_list.toggleClass('dlp-po-standard', this.preferences.density === 'standard'); },
 			setColumns(columns) { this.preferences.columns = columns; this.savePreferences(); render(); },
 			nativeControlFields: new Set(), ...filterActions(),
@@ -1242,16 +1447,51 @@
 				if (this.querySignature !== null && signature !== this.querySignature) this.setPage(0);
 				this.querySignature = signature; request.args.start = this.page * this.pageSize; request.args.page_length = this.pageSize;
 				const generation = ++this.requestId;
+				const load = root.DLPDeskFirstLoad?.track(config.pageRoute, () => this.refresh());
 				try {
 					const response = await frappe.call(request);
 					if (generation !== this.requestId || !active() || requestKey(config.provider.request(this).args) !== requestKey(request.args)) return;
 					this.providerPayload = response.message || {}; this.providerRows = this.providerPayload.rows || []; this.total = Number(this.providerPayload.total_count || 0);
+					if (ledgerKind === "payable" && this.page > 0 && !this.providerRows.length && this.page * this.pageSize >= this.total) {
+						this.setPage(Math.max(0, Math.ceil(this.total / this.pageSize) - 1));
+						return this.refresh();
+					}
 					render(); config.provider.onPayload?.(this); paintSummary(this);
-				} catch (error) { if (generation === this.requestId && active()) this.$summary.text(translateText("无权读取或加载失败，请核对系统提示。")); }
+					load?.ready();
+				} catch (error) {
+					if (generation !== this.requestId || !active()) return;
+					this.$summary.text(translateText("无权读取或加载失败，请核对系统提示。"));
+					load?.fail(error);
+				}
 			},
 		};
 		function active() { return (frappe.get_route?.() || [])[0] === config.pageRoute; }
-		function render() { surface.$result.html(headerHTML(c) + c.providerRows.map((row, index) => { row._idx = index; return rowHTML(c, row); }).join('')); if (!c.providerRows.length) surface.$result.append(`<div class="dlp-provider-empty text-muted" role="status">${escapeHTML(c.translate(config.emptyLabel || '没有符合条件的采购付款记录'))}</div>`); movePurchaseNativeFilterSection(c); config.afterRender?.(c); c.afterRowDetailsRender?.(); paintSummary(c); }
+		function render() {
+			surface.$result.html(headerHTML(c) + c.providerRows.map((row, index) => {
+				row._idx = index;
+				return rowHTML(c, row);
+			}).join(""));
+			if (!c.providerRows.length) {
+				const all = Number(c.providerPayload?.counts?.all);
+				const todo = ledgerKind === "payable" && c.total === 0 && c.providerPayload?.counts?.todo === 0 &&
+					all > 0 && config.provider.request(c).args.scope === "todo";
+				const spanish = frappe.boot?.lang?.startsWith("es");
+				const message = todo ? (spanish ? "No hay pagos pendientes de trámite." : "暂无待办理的采购应付")
+					: c.translate(config.emptyLabel || "没有符合条件的采购付款记录");
+				surface.$result.append(`<div class="dlp-provider-empty text-muted" role="status">${escapeHTML(message)}</div>`);
+				if (todo) {
+					$('<button type="button" class="btn btn-default btn-sm"></button>')
+						.text((spanish ? "Ver todos" : "查看全部") + " (" + all + ")")
+						.on("click", () => c.$scope.find('[data-scope="all"]').trigger("click"))
+						.appendTo(surface.$result.find(".dlp-provider-empty"));
+				}
+			}
+			movePurchaseNativeFilterSection(c);
+			config.afterRender?.(c);
+			c.afterRowDetailsRender?.();
+			if (ledgerKind) shared.bindLedgerHeader(c, active());
+			paintSummary(c);
+		}
 		surface.render_list = render; surface.refresh = () => c.refresh();
 		shared.bindBusinessDateSort(surface, root, c, config.pageRoute, false);
 		if(shared.businessDateFields[DOCTYPE])surface.$result.on('click.dlpPageSort','[data-provider-sort]',event=>{
@@ -1264,7 +1504,7 @@
 		config.onMount?.(c);
 		mountControls(c); render(); c.activate();
 		if (config.dismissInitialOnboarding) dismissAutomaticOnboarding(c, root);
-		frappe.router?.on('change', () => { c.activate(); if (!active()) { c.requestId++; c.stopInitialOnboarding?.(); c.cancelPendingRowDetails?.(); } });
+		frappe.router?.on('change', () => { c.activate(); if (ledgerKind) shared.bindLedgerHeader(c, active()); if (!active()) { c.requestId++; c.stopInitialOnboarding?.(); c.cancelPendingRowDetails?.(); } });
 		return c;
 	}
 	return { COLUMNS, escapeHTML, allowedFields, preferenceKey, normalizePreferences, selectOptions, buildQuery, buildRequests, currencyTotals, formatNumber, renderValue, mount, mountPage, install, dismissAutomaticOnboarding };

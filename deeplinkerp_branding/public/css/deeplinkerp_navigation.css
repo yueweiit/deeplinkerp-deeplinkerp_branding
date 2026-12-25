@@ -13,24 +13,6 @@ html.dlp-interface-mode-dl-pending body::before {
 	pointer-events: none;
 }
 
-html.dlp-interface-mode-dl-pending body::after {
-	position: fixed;
-	top: 14px;
-	left: 12px;
-	z-index: 1101;
-	display: flex;
-	align-items: center;
-	height: 28px;
-	padding-left: 38px;
-	background: url("/assets/deeplinkerp_branding/logo/erp_logo_rounded_192.png?v=0.0.9") left center / 28px 28px no-repeat;
-	color: #fff;
-	content: "DeepLinkERP";
-	font-size: 15px;
-	font-weight: 600;
-	line-height: 28px;
-	pointer-events: none;
-}
-
 html.dlp-interface-mode-dl-pending body .desktop-container {
 	visibility: hidden !important;
 }
@@ -545,4 +527,84 @@ body.dlp-mes-navigation-enabled .body-sidebar-container:not(.expanded) .dlp-mes-
 	body.dlp-mes-navigation-enabled .desktop-container > .icons-container > .icons {
 		grid-template-columns: 1fr !important;
 	}
+}
+
+/* Keep module selection distinct from keyboard focus and expanded groups. */
+body .custom-filters-right-sidebar-item.active,
+body .custom-filters-right-sidebar-item.active:hover {
+	background: #1265d5;
+	color: #fff;
+	box-shadow: none;
+	border: none;
+	outline: none;
+}
+body .custom-filters-right-sidebar-item.active .custom-filters-right-sidebar-item-label {
+	color: inherit;
+	font-weight: 600;
+}
+body .custom-filters-right-sidebar-item.active .custom-filters-right-sidebar-item-icon svg {
+	color: inherit;
+	stroke: currentColor;
+	filter: brightness(0) invert(1);
+}
+body .custom-filters-right-sidebar-item.active .custom-filters-right-sidebar-item-icon img,
+body.dlp-mes-navigation-enabled .dlp-current-module > .dlp-mes-navigation__row .dlp-module-mark {
+	filter: url("#dlp-white-mark");
+}
+body .custom-filters-right-sidebar-item.active img[src*="/subtle/"] {
+	filter: brightness(0) invert(1);
+}
+body .custom-filters-right-sidebar-item.active:focus-visible {
+	outline: 2px solid var(--blue-500, #2490ef);
+	outline-offset: 1px;
+}
+body.dlp-mes-navigation-enabled .body-sidebar.dlp-mes-navigation-sidebar .dlp-mes-navigation .dlp-mes-navigation__group.dlp-current-module > .dlp-mes-navigation__row,
+body.dlp-mes-navigation-enabled .body-sidebar.dlp-mes-navigation-sidebar .dlp-mes-navigation .dlp-mes-navigation__group.dlp-current-module > .dlp-mes-navigation__row:hover {
+	color: #fff;
+	background: #1265d5;
+	box-shadow: none;
+}
+body.dlp-mes-navigation-enabled .dlp-current-module > .dlp-mes-navigation__row svg {
+	filter: brightness(0) invert(1);
+}
+body.dlp-mes-navigation-enabled .body-sidebar .dlp-current-module > .dlp-mes-navigation__row :is(.dlp-mes-navigation__label, .dlp-mes-navigation__chevron) {
+	color: inherit !important;
+}
+.dlp-module-mark { display: block; width: 100%; height: 100%; object-fit: contain; }
+body .desktop-icon .icon-container:has(> .dlp-module-mark) { background: transparent !important; padding: 0; }
+@media (prefers-contrast: more) {
+	body .custom-filters-right-sidebar-item.active { font-weight: 700; }
+}
+
+/* Keep badges out of menu text: Desk uses the original labels to resolve routes. */
+[data-dlp-pending]::after {
+	content: attr(data-dlp-pending);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	box-sizing: border-box;
+	min-width: 18px;
+	height: 18px;
+	padding-inline: 4px;
+	background: #d92336;
+	color: #fff;
+	border: 1px solid white;
+	border-radius: 10px;
+	font: 600 11px/1 system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+.item-anchor[data-dlp-pending]::after {
+	margin-inline-start: auto;
+}
+:is(.custom-filters-right-sidebar-item-icon, .dlp-mes-navigation__icon, .icon-container)[data-dlp-pending] {
+	position: relative;
+	overflow: visible;
+}
+:is(.custom-filters-right-sidebar-item-icon, .dlp-mes-navigation__icon, .icon-container)[data-dlp-pending]::after {
+	position: absolute;
+	top: -6px;
+	inset-inline-end: -10px;
+	z-index: 1;
 }

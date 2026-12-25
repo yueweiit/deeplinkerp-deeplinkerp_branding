@@ -10,10 +10,11 @@ import re
 
 import frappe
 from frappe.model import get_permitted_fields
-from frappe.utils import getdate
+from frappe.utils import flt, getdate
 
 from deeplinkerp_branding.services import purchase_operation
 from deeplinkerp_branding.services import purchase_payment_service as service
+from deeplinkerp_branding.services.unified_purchase_service import contains_pattern
 
 from .purchase_repost_boundary import procurement_entry
 
@@ -26,6 +27,9 @@ ITEM_FIELDS = {"item_code", "item_name", "qty", "uom", "rate", "warehouse"}
 HEADER_FIELDS = {"company", "supplier", "currency", "posting_date", "remarks", "items", "taxes", "net_total", "grand_total"}
 TAX_FIELDS = {"charge_type", "account_head", "description", "rate", "tax_amount", "total"}
 ADVANCED = "此单据包含共享来源或高级原生设置，请打开原生单据处理"
+SHIPMENT_PREFIX = "International shipment / Embarque internacional: "
+SHIPMENT_WAREHOUSE_PERMISSION = "当前账号没有收料仓权限，请联系仓库管理员"
+SHIPMENT_ALREADY_RECEIVED = "本票物流已有入库，请先打开关联入库单核对"
 
 
 def _fields(doctype, fields, permission="read", parenttype=None):
@@ -118,6 +122,19 @@ def _mapping_fields(source, target):
 
 def _invoice_source_reason(source, check_fields=True):
     """Source/settings capability only; do not run a native mapper to probe a button."""
+    from .procurement_source_kind import GENERAL_SERVICE
+
+    if frappe.conf.get("procurement_settlement_start"):
+        from .procurement_settlement import ACCEPTANCE, enrolled
+        if (source.doctype == "Purchase Order" and enrolled(source)
+                or frappe.db.exists(ACCEPTANCE, {"receipt" if source.doctype == "Purchase Receipt" else "purchase_order":source.name})):
+            return _i18n("请从入库或验收批次的 BU 审批生成应付。")
+    if source.doctype == "Purchase Order" and source.get("custom_project_purchase"):
+        from .procurement_project_control import controlled
+        if controlled(source):
+            return _i18n("Use project acceptance for this order.")
+    if source.doctype == "Purchase Order" and any(line.item_code == GENERAL_SERVICE for line in source.get("items") or []):
+        return _i18n("Confirm service acceptance before invoicing.")
     if check_fields:
         _mapping_fields(source, "Purchase Invoice")
     if source.docstatus != 1 or source.get("is_return"):
@@ -191,6 +208,15 @@ def _native(source, target, target_doc=None):
             from erpnext.stock.doctype.purchase_receipt.purchase_receipt import make_purchase_invoice
         doc = make_purchase_invoice(source.name)
         doc.update_stock = 0
+        orders = {row.purchase_order for row in doc.items if row.purchase_order}
+        if orders and frappe.db.exists("Purchase Order", {"name": ["in", sorted(orders)], "advance_paid": [">", 0]}):
+            doc.only_include_allocated_payments = 1
+            doc.allocate_advances_automatically = 1
+            doc.set_advances()
+            if len(orders) == 1:
+                from .procurement_project_control import reserve_warranty
+
+                reserve_warranty(doc, next(iter(orders)))
         return doc
     from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
     return make_purchase_receipt(source.name, target_doc=target_doc) if target_doc else make_purchase_receipt(source.name)
@@ -435,19 +461,23 @@ def _changes(value):
     return value
 
 
-def _edit_document(doc, changes, maximum, source=None):
+def _edit_document(doc, changes, maximum, source=None, *, allow_partial_draft=False):
     allowed = HEADERS[doc.doctype] | {"items"}
+    if "custom_service_month" in changes and doc.doctype == "Purchase Receipt":
+        from .procurement_source_kind import GENERAL_SERVICE
+        if len(doc.items) == 1 and doc.items[0].item_code == GENERAL_SERVICE:
+            allowed.add("custom_service_month")
     if set(changes) - allowed:
         frappe.throw(_i18n("包含不支持的字段，请在原生单据处理"))
     _fields(doc.doctype, set(changes), "write")
-    for field in HEADERS[doc.doctype] & changes.keys():
+    for field in (allowed - {"items"}) & changes.keys():
         value = changes[field]
         doc.set(field, getdate(value) if field.endswith("date") and value else value)
     edits = changes.get("items", [])
     if not isinstance(edits, list):
         frappe.throw(_i18n("明细修改必须为列表"))
     by_key = {_key(row, doc.doctype, source): row for row in doc.items}
-    seen = set()
+    seen, skipped = set(), []
     for edit in edits:
         if not isinstance(edit, dict) or set(edit) - (ITEM_EDITS[doc.doctype] | {"key"}):
             frappe.throw(_i18n("包含不支持的明细字段"))
@@ -457,12 +487,27 @@ def _edit_document(doc, changes, maximum, source=None):
         seen.add(key)
         _fields(doc.doctype + " Item", set(edit) - {"key"}, "write", doc.doctype)
         row = by_key[key]
-        for field in ITEM_EDITS[doc.doctype] & edit.keys():
-            row.set(field, float(service.amount(edit[field])) if field in ("qty", "rate") else edit[field])
+        if "qty" in edit:
+            raw = edit["qty"]
+            if isinstance(raw, bool) or raw is None or (isinstance(raw, str) and not raw.strip()):
+                frappe.throw(_i18n("请填写有效数量；不收该行请填 0"))
+            qty = service.amount(raw)
+            if not qty and (doc.is_new() or allow_partial_draft):
+                skipped.append(row)
+                continue
+            if qty > 0 and not flt(qty, row.precision("qty")):
+                frappe.throw(_i18n("本次数量小于此单位可记录的精度"))
+            row.qty = float(qty)
+        for field in (ITEM_EDITS[doc.doctype] - {"qty"}) & edit.keys():
+            row.set(field, float(service.amount(edit[field])) if field == "rate" else edit[field])
         if doc.doctype == "Purchase Receipt" and "qty" in edit:
             _fields("Purchase Receipt Item", {"received_qty"}, "write", doc.doctype)
             # Native validate_accepted_rejected_qty owns accepted + rejected totals.
             row.received_qty = 0
+    for row in skipped:
+        doc.remove(row)
+    if not doc.items:
+        frappe.throw(_i18n("每张单据至少需要一行大于零的数量"))
     for row in doc.items:
         if service.amount(row.qty) <= 0 or service.amount(row.qty) > service.amount(maximum.get(_key(row, doc.doctype, source), 0)):
             frappe.throw(_i18n("数量超过最新剩余数量或不是正数，请刷新"))
@@ -501,7 +546,8 @@ def save_document_draft(source_doctype, source_name, target_doctype, changes, re
 
 
 def _save_document_draft(source_doctype, source_name, target_doctype, changes, target_name=None,
-                         expected_modified=None, allow_another_draft=False, expected_source_modified=None):
+                         expected_modified=None, allow_another_draft=False, expected_source_modified=None,
+                         *, shipment_reference=None):
     locked_orders = {}
     source = _locked_source(source_doctype, source_name, target_doctype, locked_orders)
     _source(source_doctype, source_name)
@@ -526,7 +572,11 @@ def _save_document_draft(source_doctype, source_name, target_doctype, changes, t
                for row in native.items}
     doc = doc or native
     doc.check_permission("write" if target_name else "create")
-    _edit_document(doc, changes, maximum, source)
+    if shipment_reference:
+        reference = _shipment_reference("shipment", shipment_reference)
+        _check_shipment_not_received([source], reference)
+        doc.remarks = "\n".join(filter(None, [doc.get("remarks"), SHIPMENT_PREFIX + reference]))
+    _edit_document(doc, changes, maximum, source, allow_partial_draft=bool(shipment_reference))
     doc.save() if target_name else doc.insert()
     if doc.docstatus != 0 or (target_doctype == "Purchase Invoice" and doc.update_stock):
         frappe.throw(_i18n("保存必须保持草稿状态"))
@@ -544,7 +594,7 @@ def _payment(doc):
     warnings = []
     references = service._procurement_references(doc, warnings)
     kinds = {row.reference_doctype for row in doc.references}
-    simple_references = kinds == {"Purchase Invoice"}
+    simple_references = kinds in ({"Purchase Invoice"}, {"Purchase Order"})
     advanced = bool(warnings or doc.payment_type != "Pay" or doc.party_type != "Supplier" or doc.get("deductions")
                     or doc.paid_from_account_currency != doc.paid_to_account_currency or doc.unallocated_amount
                     or not doc.references or not simple_references)
@@ -585,7 +635,12 @@ def _payment_balance(doc, validate_allocations=True):
     balances = {}
     for row in doc.references:
         if row.reference_doctype == "Purchase Order":
-            frappe.throw(_i18n("采购订单预付款请在原生财务付款单处理；采购付款记录可继续查看"))
+            from .procurement_payables import payment_targets
+            order, balance = payment_targets("Purchase Order", [{"name":row.reference_name}], False, require_create=False)["targets"][0]
+            if (order.company, order.supplier, balance["currency"]) != (doc.company, doc.party, doc.paid_from_account_currency):
+                frappe.throw(_i18n("付款公司和供应商必须与来源一致"))
+            balances[order.name] = balance
+            continue
         if row.reference_doctype != "Purchase Invoice":
             frappe.throw(ADVANCED)
         invoice = _locked("Purchase Invoice", row.reference_name)
@@ -598,7 +653,11 @@ def _payment_balance(doc, validate_allocations=True):
             service._source_links(invoice, source_type, linkfield, warnings)
             if warnings:
                 frappe.throw(service.LINK_WARNING)
-        balance = service.invoice_balance(invoice)
+        if any(r.purchase_order or r.purchase_receipt for r in invoice.items):
+            from .procurement_payables import payment_targets
+            balance = payment_targets("Purchase Invoice", [{"name":invoice.name}], False, require_create=False)["targets"][0][1]
+        else:
+            balance = service.invoice_balance(invoice)
         if balance["currency"] != doc.paid_from_account_currency:
             frappe.throw(_i18n("跨币种付款请在原生单据处理"))
         balances[invoice.name] = balance
@@ -637,7 +696,7 @@ def update_payment_draft(name, changes, expected_modified):
         for invoice, balance in balances.items():
             native = get_payment_entry(balance.get("reference_doctype", "Purchase Invoice"), invoice, bank_account=account.name)
             for row in native.references:
-                plans[(row.reference_name, row.payment_term or "")] = service.amount(row.outstanding_amount)
+                plans[(row.reference_name, row.payment_term or "")] = service.amount(row.payment_term_outstanding if row.payment_term and row.payment_term_outstanding is not None else row.outstanding_amount)
         remaining = value
         service._require_fields("Payment Entry Reference", {"payment_term", "outstanding_amount"}, "Payment Entry")
         _fields("Payment Entry Reference", {"allocated_amount"}, "write", "Payment Entry")
@@ -705,24 +764,73 @@ def _batch_sources(sources):
     return sorted(sources, key=lambda row: row["name"])
 
 
-def _merge_compatible(sources):
+def _merge_signature(source):
     fields = {"company", "supplier", "currency", "conversion_rate", "buying_price_list", "price_list_currency",
         "plc_conversion_rate", "taxes_and_charges", "apply_discount_on", "additional_discount_percentage", "discount_amount",
         "payment_terms_template", "supplier_address", "shipping_address", "billing_address", "incoterm", "named_place",
         "is_subcontracted", "is_internal_supplier", "represents_company", "tax_category", "shipping_rule",
         "disable_rounded_total", "ignore_pricing_rule", "letter_head", "tc_name", "terms", "contact_person", "contact_email",
-        "contact_mobile", "supplier_warehouse", "set_warehouse", "project"}
+        "contact_mobile", "supplier_warehouse", "set_warehouse", "project", "cost_center", "set_from_warehouse", "dispatch_address"}
+    target_meta = frappe.get_meta("Purchase Receipt")
+    # The mapper copies common persisted fields. Compare link fields too, including installed dimensions.
+    fields.update(df.fieldname for df in source.meta.fields if df.fieldtype in ("Link", "Dynamic Link")
+        and not df.no_copy and target_meta.has_field(df.fieldname))
     tax_fields = TAX_FIELDS | {"category", "add_deduct_tax", "included_in_print_rate", "included_in_paid_amount", "row_id", "cost_center", "account_currency"}
-    facts = []
-    for source in sources:
-        readable = _fields(source.doctype, fields)
-        tax_readable = _fields("Purchase Taxes and Charges", tax_fields, parenttype=source.doctype)
-        if source.get("discount_amount") or source.get("additional_discount_percentage") or source.get("payment_terms_template") or any(row.charge_type == "Actual" for row in source.get("taxes", [])):
-            frappe.throw(_i18n("固定税费、整单折扣或付款计划需在原生入库单核对；可选择逐单入库"))
-        facts.append(({field: source.get(field) for field in readable},
-            [{field: row.get(field) for field in tax_readable - {"tax_amount", "total"}} for row in source.get("taxes", [])]))
+    readable = _fields(source.doctype, fields)
+    tax_readable = _fields("Purchase Taxes and Charges", tax_fields, parenttype=source.doctype)
+    if source.get("discount_amount") or source.get("additional_discount_percentage") or source.get("payment_terms_template") or any(row.charge_type == "Actual" for row in source.get("taxes", [])):
+        return None
+    return ({field: source.get(field) for field in readable},
+        [{field: row.get(field) for field in tax_readable - {"tax_amount", "total"}} for row in source.get("taxes", [])])
+
+
+def _merge_compatible(sources):
+    facts = [_merge_signature(source) for source in sources]
+    if any(fact is None for fact in facts):
+        frappe.throw(_i18n("固定税费、整单折扣或付款计划需在原生入库单核对；可选择逐单入库"))
     if any(fact != facts[0] for fact in facts[1:]):
         frappe.throw(_i18n("合并入库要求公司、供应商、币种及原生税费/表头设置一致；请逐单或在原生单据处理"))
+
+
+def _batch_merge_mode(value):
+    return "shipment" if value == "shipment" else value in (True, 1, "1", "true")
+
+
+def _shipment_reference(mode, reference):
+    if mode != "shipment" and reference is None:
+        return None
+    if mode != "shipment" or not isinstance(reference, str) or not re.fullmatch(r"[^\x00-\x1f<>]{1,140}", reference.strip()):
+        frappe.throw(_i18n("请填写有效的物流编号"))
+    if not can_use_receiving_warehouse():
+        frappe.throw(_i18n(SHIPMENT_WAREHOUSE_PERMISSION), frappe.PermissionError)
+    return reference.strip()
+
+
+def can_use_receiving_warehouse():
+    return frappe.has_permission("Warehouse", "read") and service.can_read_fields("Warehouse", {"company", "is_group"})
+
+
+def receipt_shipment_references(remarks):
+    return {line.removeprefix(SHIPMENT_PREFIX) for line in (remarks or "").splitlines()
+        if line.startswith(SHIPMENT_PREFIX)}
+
+
+def _check_shipment_draft(draft, reference):
+    if draft and reference and receipt_shipment_references(draft.get("remarks")) != {reference}:
+        frappe.throw(_i18n("已有入库草稿未关联本票物流，请先核对原草稿"))
+
+
+def _check_shipment_not_received(originals, reference):
+    if not reference:
+        return
+    receipt, item = frappe.qb.DocType("Purchase Receipt"), frappe.qb.DocType("Purchase Receipt Item")
+    # The PO locks are already held; read the latest receipts, not an older transaction snapshot.
+    rows = (frappe.qb.from_(item).join(receipt).on(item.parent == receipt.name).select(receipt.remarks)
+        .where((item.parenttype == "Purchase Receipt") & item.purchase_order.isin([doc.name for doc in originals]))
+        .where((receipt.docstatus == 1) & (receipt.is_return == 0))
+        .where(receipt.remarks.like(contains_pattern(SHIPMENT_PREFIX + reference))).for_update().run(pluck=True))
+    if any(reference in receipt_shipment_references(remarks) for remarks in rows):
+        frappe.throw(_i18n(SHIPMENT_ALREADY_RECEIVED))
 
 
 def _batch_context(sources, source_doctype, target_doctype, merge, check_versions=False):
@@ -734,7 +842,7 @@ def _batch_context(sources, source_doctype, target_doctype, merge, check_version
         _source(source_doctype, original.name)
         if check_versions:
             _version(original, selected.get("modified"))
-    if merge:
+    if merge is True:
         _merge_compatible(originals)
     return originals, locked_orders
 
@@ -759,7 +867,26 @@ def _batch_groups(originals, target_doctype, merge):
         else:
             group = [original]
         groups.append((group, draft))
-    if merge:
+    if merge == "shipment":
+        # Keep existing drafts intact. Merge only new orders with identical native header and taxes.
+        compatible, result = [], []
+        for group, draft in groups:
+            signature = None
+            if not draft:
+                try:
+                    with service._quiet_link_errors():
+                        signature = _merge_signature(group[0])
+                except frappe.PermissionError:
+                    pass
+            match = next((existing for key, existing in compatible if key == signature), None) if signature is not None else None
+            if match is not None:
+                match.extend(group)
+            else:
+                result.append((group, draft))
+                if signature is not None:
+                    compatible.append((signature, group))
+        return result
+    if merge is True:
         if any(draft for _, draft in groups):
             if len(groups) != 1 or len(groups[0][0]) != len(originals):
                 frappe.throw(_i18n("已有独立入库草稿包含人工值，请选择逐单继续；合并需在原生单据处理，整批未修改"))
@@ -781,13 +908,16 @@ def _batch_native(originals, target_doctype, locked_orders):
 
 @frappe.whitelist()
 @procurement_entry
-def preview_document_batch(sources, source_doctype="Purchase Order", target_doctype="Purchase Receipt", merge=0):
+def preview_document_batch(sources, source_doctype="Purchase Order", target_doctype="Purchase Receipt", merge=0, shipment_reference=None):
     sources = _batch_sources(sources)
-    merge = merge in (True, 1, "1", "true")
+    merge = _batch_merge_mode(merge)
+    reference = _shipment_reference(merge, shipment_reference)
     originals, locked_orders = _batch_context(sources, source_doctype, target_doctype, merge)
+    _check_shipment_not_received(originals, reference)
     documents = []
     for group, draft in _batch_groups(originals, target_doctype, merge):
         if draft:
+            _check_shipment_draft(draft, reference)
             if _advanced(draft, group):
                 frappe.throw(ADVANCED)
             maximum = _current_maximum(group, target_doctype, locked_orders=locked_orders)
@@ -800,10 +930,11 @@ def preview_document_batch(sources, source_doctype="Purchase Order", target_doct
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def record_document_batch(sources, changes, request_id, source_doctype="Purchase Order", target_doctype="Purchase Receipt", merge=0, confirm=0, workflow_action=None, documents=None):
+def record_document_batch(sources, changes, request_id, source_doctype="Purchase Order", target_doctype="Purchase Receipt", merge=0, confirm=0, workflow_action=None, documents=None, shipment_reference=None):
     sources = _batch_sources(sources)
     changes = frappe.parse_json(changes) if isinstance(changes, str) else changes
-    merge, confirm = (value in (True, 1, "1", "true") for value in (merge, confirm))
+    merge, confirm = _batch_merge_mode(merge), confirm in (True, 1, "1", "true")
+    reference = _shipment_reference(merge, shipment_reference)
     if not isinstance(changes, list) or not changes:
         frappe.throw(_i18n("请核对每张目标单据的明细修改"))
     changes = [_changes(row) for row in changes]
@@ -812,6 +943,7 @@ def record_document_batch(sources, changes, request_id, source_doctype="Purchase
         frappe.throw(_i18n("草稿确认范围已改变，请刷新"))
     def operation():
         originals, locked_orders = _batch_context(sources, source_doctype, target_doctype, merge, check_versions=True)
+        _check_shipment_not_received(originals, reference)
         groups = _batch_groups(originals, target_doctype, merge)
         if len(groups) != len(changes):
             frappe.throw(_i18n("草稿或来源范围已改变，请刷新"))
@@ -821,6 +953,7 @@ def record_document_batch(sources, changes, request_id, source_doctype="Purchase
             if not isinstance(expected, dict) or expected.get("name") != (draft.name if draft else None):
                 frappe.throw(_i18n("所选来源已有入库或应付草稿，请先预览并明确继续已有草稿；整批未修改"))
             if draft:
+                _check_shipment_draft(draft, reference)
                 _version(draft, expected.get("modified"))
                 if _advanced(draft, group):
                     frappe.throw(ADVANCED)
@@ -829,7 +962,20 @@ def record_document_batch(sources, changes, request_id, source_doctype="Purchase
             else:
                 native, maximum = _batch_native(group, target_doctype, locked_orders)
                 native.check_permission("create")
+                if merge == "shipment":
+                    rows = edits.get("items")
+                    entered = {row["key"] for row in rows if isinstance(row, dict) and isinstance(row.get("key"), str) and "qty" in row} if isinstance(rows, list) else set()
+                    if entered != {_key(row, target_doctype, group) for row in native.items}:
+                        frappe.throw(_i18n("按物流收货时请逐行核对本次数量；不收的行填 0"))
             _edit_document(native, edits, maximum, group)
+            if len(group) > 1:
+                _, linked = _document_source_link(native)
+                if set(linked if isinstance(linked, list) else [linked]) != {row.name for row in group}:
+                    frappe.throw(_i18n("每张所选采购订单都必须有实收数量；未到货的订单请取消勾选"))
+            if reference and (not draft or "remarks" in edits):
+                _fields(target_doctype, {"remarks"}, "write")
+                notes = [line for line in (native.get("remarks") or "").splitlines() if not line.startswith(SHIPMENT_PREFIX)]
+                native.remarks = "\n".join([*notes, SHIPMENT_PREFIX + reference])
             native.save() if draft else native.insert()
             if native.docstatus != 0:
                 frappe.throw(_i18n("原生保存必须保持草稿状态"))
@@ -840,7 +986,8 @@ def record_document_batch(sources, changes, request_id, source_doctype="Purchase
                     continue
             results.append(_projection(native, maximum, group))
         return {"documents": results, "reused": False}
-    return _native_request(request_id, [sources, changes, source_doctype, target_doctype, merge, confirm, workflow_action, documents], operation)
+    payload = [sources, changes, source_doctype, target_doctype, merge, confirm, workflow_action, documents]
+    return _native_request(request_id, [*payload, reference] if reference else payload, operation)
 
 
 def _payment_request(request_id, payload, operation):
@@ -876,12 +1023,18 @@ def _confirm_payment(doc, workflow_action=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def complete_payment(name, changes, expected_modified, request_id, workflow_action=None, attachment_session=None, attachments=None):
+def complete_payment(name, changes, expected_modified, request_id, workflow_action=None, attachment_session=None, attachments=None, selection=None):
     changes = _changes(changes)
+    selection = frappe.parse_json(selection) if isinstance(selection, str) else selection
+    if selection is not None and (not isinstance(selection, dict) or selection.get("doctype") not in ("Purchase Order","Purchase Invoice")
+            or not isinstance(selection.get("names"),list) or not 1 <= len(selection["names"]) <= 100):
+        frappe.throw(_i18n("请选择办理单据"))
 
     def operation():
         doc = _locked("Payment Entry", name)
         _version(doc, expected_modified)
+        if selection and any(r.reference_doctype != selection["doctype"] or r.reference_name not in selection["names"] for r in doc.references if r.allocated_amount):
+            frappe.throw(_i18n("付款引用已改变，请刷新并重新选择。"))
         if changes:
             update_payment_draft(name, changes, expected_modified)
             doc = _locked("Payment Entry", name)
@@ -890,6 +1043,8 @@ def complete_payment(name, changes, expected_modified, request_id, workflow_acti
         return _confirm_payment(doc, workflow_action)
 
     payload = [name, changes, expected_modified, workflow_action]
+    if selection:
+        payload.append(selection)
     if attachments:
         payload += [attachment_session, attachments]
     return _payment_request(request_id, payload, operation)
@@ -897,11 +1052,16 @@ def complete_payment(name, changes, expected_modified, request_id, workflow_acti
 
 @frappe.whitelist(methods=["POST"])
 def record_payment(source_doctype, source_name, purchase_invoice=None, amount_to_pay=None, bank_account=None,
-                   request_id=None, posting_date=None, remarks=None, reference_no=None, confirm=1, attachment_session=None, attachments=None, sources=None, allocations=None):
+                   request_id=None, posting_date=None, remarks=None, reference_no=None, confirm=1, attachment_session=None, attachments=None, sources=None, allocations=None, worklist=0):
     """Save/submit the existing native PE flow; a discovered draft requires review first."""
     args = dict(source_doctype=source_doctype, source_name=source_name, purchase_invoice=purchase_invoice,
                 amount_to_pay=amount_to_pay, bank_account=bank_account, posting_date=posting_date,
                 remarks=remarks, reference_no=reference_no, request_id=request_id)
+    worklist = worklist in (True, 1, "1")
+    if worklist:
+        if not sources or source_doctype not in ("Purchase Order", "Purchase Invoice"):
+            frappe.throw(_i18n("请选择办理单据"))
+        args["worklist"] = 1
     if sources is not None:
         args.update(sources=_batch_sources(sources), allocations=service._payment_allocations(allocations))
     confirm = confirm in (True, 1, "1", "true")
@@ -913,28 +1073,34 @@ def record_payment(source_doctype, source_name, purchase_invoice=None, amount_to
             source, target, _ = service.payment_target(source_doctype, source_name, purchase_invoice)
             target_type, target_names = target.doctype, [target.name]
         else:
-            context = service._payment_batch_targets(source_doctype, args["sources"], check_versions=True)
+            context = service._payment_batch_targets(source_doctype, args["sources"], check_versions=True, worklist=worklist)
             source = context["sources"][0]
             available = {doc.name for doc, balance in context["targets"]}
             target_names = [row["name"] for row in args["allocations"]]
             if not set(target_names) <= available:
                 frappe.throw(_i18n("应付单不属于所选真实采购链或当前不可付款"))
-            target_type = "Purchase Invoice"
+            target_type = source_doctype if worklist else "Purchase Invoice"
         # Current DB lock serializes different request IDs and overlapping PO/PR sources.
         # Permission-checked discovery does not select or mutate an unseen business draft.
-        candidates = frappe.get_list("Payment Entry", filters=[
-            ["Payment Entry", "docstatus", "=", 0],
-            ["Payment Entry", "payment_type", "=", "Pay"],
-            ["Payment Entry", "company", "=", source.company],
-            ["Payment Entry", "party_type", "=", "Supplier"],
-            ["Payment Entry", "party", "=", source.supplier],
-            ["Payment Entry Reference", "reference_doctype", "=", target_type],
-            ["Payment Entry Reference", "reference_name", "in", target_names]],
-            fields=["name"], order_by="modified desc", limit_page_length=0)
-        if candidates:
-            result = _payment(service._read("Payment Entry", candidates[0].name))
-            result.update(needs_review=True, reused=True)
-            return result
+        if worklist:
+            candidates = frappe.db.get_values("Payment Entry Reference", {"parenttype":"Payment Entry","docstatus":0,
+                "reference_doctype":target_type,"reference_name":["in",target_names]}, ["parent"], for_update=True)
+            if any(frappe.db.get_value("Payment Entry", parent, "docstatus", for_update=True) == 0 for (parent,) in candidates):
+                frappe.throw(_i18n("已有付款草稿，请刷新并选择要继续办理的草稿。"))
+        else:
+            candidates = frappe.get_list("Payment Entry", filters=[
+                ["Payment Entry", "docstatus", "=", 0],
+                ["Payment Entry", "payment_type", "=", "Pay"],
+                ["Payment Entry", "company", "=", source.company],
+                ["Payment Entry", "party_type", "=", "Supplier"],
+                ["Payment Entry", "party", "=", source.supplier],
+                ["Payment Entry Reference", "reference_doctype", "=", target_type],
+                ["Payment Entry Reference", "reference_name", "in", target_names]],
+                fields=["name"], order_by="modified desc", limit_page_length=0)
+            if candidates:
+                result = _payment(service._read("Payment Entry", candidates[0].name))
+                result.update(needs_review=True, reused=True)
+                return result
         saved = service.create_payment_draft(**args)
         doc = _locked("Payment Entry", saved["name"])
         from deeplinkerp_branding.services.purchase_payment_attachments import bind

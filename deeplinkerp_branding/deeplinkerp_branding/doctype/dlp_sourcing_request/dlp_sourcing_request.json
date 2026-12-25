@@ -1,0 +1,23 @@
+{
+ "doctype": "DocType", "name": "DLP Sourcing Request", "module": "Deeplinkerp Branding",
+ "engine": "InnoDB", "autoname": "field:request_key", "allow_rename": 0,
+ "field_order": ["request_key", "title", "source_type", "source_name", "source_version", "company", "group_request", "beneficiary_company", "currency", "due_date", "eligible", "status", "payload", "quotes", "orders"],
+ "fields": [
+  {"fieldname":"request_key","fieldtype":"Data","label":"Request Key","reqd":1,"read_only":1,"unique":1},
+  {"fieldname":"title","fieldtype":"Data","label":"Title","read_only":1},
+  {"fieldname":"source_type","fieldtype":"Select","label":"Source Type","options":"OA\nManual\nMaterial Request","reqd":1,"read_only":1,"in_standard_filter":1},
+  {"fieldname":"source_name","fieldtype":"Data","label":"Source Document","read_only":1,"search_index":1},
+  {"fieldname":"source_version","fieldtype":"Data","label":"Source Version","read_only":1},
+  {"fieldname":"company","fieldtype":"Link","options":"Company","label":"Company","read_only":1,"search_index":1},
+  {"fieldname":"group_request","fieldtype":"Data","label":"Group Requisition","read_only":1,"search_index":1},
+  {"fieldname":"beneficiary_company","fieldtype":"Link","label":"Beneficiary Company","read_only":1,"options":"Company","search_index":1},
+  {"fieldname":"currency","fieldtype":"Data","label":"Requested Currency","read_only":1},
+  {"fieldname":"due_date","fieldtype":"Date","label":"Required By","read_only":1},
+  {"fieldname":"eligible","fieldtype":"Check","label":"Eligible","read_only":1},
+  {"fieldname":"status","fieldtype":"Select","label":"Status","options":"Sourcing\nPending Approval\nApproved\nRejected\nOrdered","reqd":1,"read_only":1,"search_index":1},
+  {"fieldname":"payload","fieldtype":"Long Text","label":"Sourcing Evidence and Decisions","reqd":1,"read_only":1},
+  {"fieldname":"quotes","fieldtype":"Table","options":"DLP Sourcing Quote","label":"Native Quotes","read_only":1},
+  {"fieldname":"orders","fieldtype":"Table","options":"DLP Sourcing Order","label":"Purchase Orders","read_only":1}
+ ],
+ "permissions": [], "sort_field":"modified","sort_order":"DESC"
+}

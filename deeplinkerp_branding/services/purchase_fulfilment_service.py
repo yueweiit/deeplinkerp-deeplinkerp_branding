@@ -150,6 +150,11 @@ def authorize_link(doc, *, write=False, external=None, internal=None, require_co
         _company(name)
     if doc.purchasing_company != external.company:
         frappe.throw(_i18n("采购关联公司与原生订单已变化"))
+    source = frappe.db.get_value("DLP Sourcing Order", {"purchase_order": external.name}, "parent") if frappe.db.exists("DocType", "DLP Sourcing Order") else None
+    if source and frappe.get_meta("DLP Sourcing Request").has_field("beneficiary_company"):
+        beneficiary = frappe.db.get_value("DLP Sourcing Request", source, "beneficiary_company")
+        if beneficiary and beneficiary != doc.beneficiary_company:
+            frappe.throw(_i18n("The settlement company must match the approved beneficiary."))
     flow = doc.flow_kind
     seller_company = external.company
     if flow in ("external_internal", "internal_local"):

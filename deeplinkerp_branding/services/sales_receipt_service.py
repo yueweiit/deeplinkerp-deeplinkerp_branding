@@ -49,7 +49,7 @@ def _payment(name, order, *, for_update=False):
 	doc = service._current("Payment Entry", name) if for_update else service._read("Payment Entry", name, PAYMENT_FIELDS)
 	service._require_fields("Payment Entry", PAYMENT_FIELDS)
 	service._require_fields("Payment Entry Reference", REFERENCE_FIELDS, "Payment Entry")
-	if (doc.company != order.company or doc.party_type != "Customer" or doc.payment_type != "Receive"
+	if (doc.company != (order.get("custom_production_company") or order.company) or doc.party_type != "Customer" or doc.payment_type != "Receive"
 		or doc.party != order.customer or not any(
 			row.reference_doctype == "Sales Order" and row.reference_name == order.name for row in doc.references
 		)):
@@ -61,7 +61,7 @@ def _drafts(order, *, for_update=False):
 	if not frappe.has_permission("Payment Entry", "read"):
 		return []
 	query = frappe.get_list("Payment Entry", filters=[
-		["Payment Entry", "docstatus", "=", 0], ["Payment Entry", "company", "=", order.company],
+		["Payment Entry", "docstatus", "=", 0], ["Payment Entry", "company", "=", order.get("custom_production_company") or order.company],
 		["Payment Entry", "party_type", "=", "Customer"], ["Payment Entry", "payment_type", "=", "Receive"],
 		["Payment Entry", "party", "=", order.customer],
 		["Payment Entry Reference", "reference_doctype", "=", "Sales Order"],
@@ -211,7 +211,7 @@ def _apply(doc, order, values):
 	_fields("Payment Entry", REQUIRED_FIELDS, permission="write")
 	_fields("Payment Entry Reference", {"allocated_amount"}, permission="write", parenttype="Payment Entry")
 	amount = _allocation_amount(doc, order, values["amount"])
-	account = service._bank_account(values["bank_account"], order.company, order.currency, for_update=True)
+	account = service._bank_account(values["bank_account"], doc.company, order.currency, for_update=True)
 	for key in ("reference_no", "reference_date", "remarks", "mode_of_payment"):
 		current = (doc.remarks if doc.custom_remarks else "") if key == "remarks" else doc.get(key)
 		if str(current or "") == values[key]:
@@ -311,7 +311,7 @@ def submit_receipt(sales_order, payment_entry, expected_modified, order_modified
 		# advance_paid may change without updating the order's modified timestamp.
 		# Check the current locked balance even when both UI versions still match.
 		_allocation_amount(doc, order, doc.references[0].allocated_amount)
-		service._bank_account(doc.paid_to, order.company, order.currency, for_update=True)
+		service._bank_account(doc.paid_to, doc.company, order.currency, for_update=True)
 		doc.submit()
 		return _projection(doc, _order(sales_order, for_update=True))
 
