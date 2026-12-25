@@ -347,7 +347,9 @@ def check_oa_adapter(app):
 		assert response.status_code == 200, "Synthetic schema2 workflow unavailable: " + response.text
 		payload = response.json()
 		assert payload["schema_version"] == 2 and len(payload["items"]) == 4
-		for identity, item, allowed in zip(identities, payload["items"], (True, True, False, True)):
+		for identity, item, allowed in zip(
+			identities, payload["items"], (True, True, False, True), strict=False
+		):
 			assert item["source_id"] == identity["source_id"] and item["lookup_status"] == "found"
 			assert item["originator"] == {"id": "qa-originator", "name": "QA合成申请人"}
 			assert item["payment_eligibility"]["can_register_payment"] is allowed

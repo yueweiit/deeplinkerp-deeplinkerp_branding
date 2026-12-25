@@ -707,7 +707,7 @@ class SubjectFallbackTests(unittest.TestCase):
 		for owners in candidates:
 			with self.subTest(owners=owners):
 				config, row = sample()
-				cells = owners + [dict(key="MoneyField_X5KBWAODJ1S0", value="100")]
+				cells = [*owners, dict(key="MoneyField_X5KBWAODJ1S0", value="100")]
 				row["raw_payload"]["formComponentValues"].append(
 					component(
 						"TableField_salary",
@@ -891,7 +891,7 @@ class SubjectFallbackTests(unittest.TestCase):
 		row["form_component_values"].append(
 			component("CascadeField_G8SEQLCWG1S0", "UV IMPRESION MX/PG7", "CascadeField", "服务主体Cliente")
 		)
-		source, lines = p.project(row, config, "America/Mexico_City")
+		_source, lines = p.project(row, config, "America/Mexico_City")
 		self.assertEqual(lines[0]["source_entity"], "UV IMPRESION MX")
 		self.assertEqual(lines[0]["entity_kind"], "entity")
 		row["form_component_values"][-1] = component(

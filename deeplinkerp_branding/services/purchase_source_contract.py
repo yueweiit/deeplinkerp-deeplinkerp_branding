@@ -541,7 +541,7 @@ def validate_selection(source, currency, items, correction_reason=""):
 				and Decimal(new["rate"]) == 0
 			)
 		)
-		for old, new in zip(original, result)
+		for old, new in zip(original, result, strict=False)
 	)
 	if (not unchanged or source.get("issues")) and not str(correction_reason or "").strip():
 		raise ValueError(_("采购明细待完善或与来源不符，请填写核对说明"))

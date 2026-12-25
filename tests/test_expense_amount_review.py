@@ -98,7 +98,7 @@ def test_invalid_numeric_refresh_invalidates_old_confirmation_without_growing_fa
 
 
 def test_exact_evidence_locates_rows_and_does_not_mutate_source():
-	raw, template, source, lines, entries = purchase()
+	raw, _template, source, lines, entries = purchase()
 	before = deepcopy((raw, lines))
 	proof = source[review.EVIDENCE]
 	assert proof["header_amount"] == "6400.00"
@@ -179,7 +179,7 @@ def test_workflow_update_does_not_erase_valid_monetary_evidence():
 def test_only_unified_reporting_adopts_amount_and_keeps_original_validation(monkeypatch, origin):
 	from budget.services import expense_management
 
-	raw, template, source, lines, entries = purchase()
+	_raw, _template, source, lines, entries = purchase()
 	record = frappe._dict(
 		name=source["source_key"],
 		corp_id=source["corp_id"],

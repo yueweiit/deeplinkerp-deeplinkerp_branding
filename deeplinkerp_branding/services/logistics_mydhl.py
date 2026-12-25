@@ -569,11 +569,11 @@ def shipment_quote(values, cargo, packing, quotes, previous=None):
 				unit_price=str(i.get("unit_price") or "")[:24],
 				quantity=c.qty,
 			)
-			for i, c in zip(values["goods"], cargo)
+			for i, c in zip(values["goods"], cargo, strict=False)
 		]
 		customs["boxes"] = [
 			dict(weight=b["box_kg"], **{k: str(i.get(k) or "")[:12] for k in ("length", "width", "height")})
-			for i, b in zip(values["boxes"], packing)
+			for i, b in zip(values["boxes"], packing, strict=False)
 		]
 	except KeyError, TypeError, AttributeError:
 		return {}

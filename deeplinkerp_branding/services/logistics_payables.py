@@ -1433,7 +1433,7 @@ def _statement_index(guides, pending, archive, requests, payments, bills, availa
 		for b in bills
 		if b.get("view") or b.get("reference")
 	}
-	for source, bill in [(r.name, b) for r, _, b in _bills(requests)] + [
+	for source, bill in [(r.name, b) for r, _item, b in _bills(requests)] + [
 		(d["id"], d["freight"]) for d in payments
 	]:
 		for line in bill["lines"]:

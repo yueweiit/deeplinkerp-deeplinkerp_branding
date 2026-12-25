@@ -337,7 +337,7 @@ def split_projection(doc, parts):
 				)
 	if doc.get("line_splits"):
 		result.update(lines=[], line_splits=[])
-		for line, splits in zip(doc["lines"], doc["line_splits"]):
+		for line, splits in zip(doc["lines"], doc["line_splits"], strict=False):
 			own = [s for s in splits if s["bu"] in units]
 			if own:
 				result["lines"].append([*line[:3], sum(s["sum"] for s in own)])

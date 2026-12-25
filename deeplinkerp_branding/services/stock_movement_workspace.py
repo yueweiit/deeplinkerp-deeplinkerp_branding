@@ -302,7 +302,7 @@ def _filters(kind, start_date, end_date, company):
 		frappe.throw(frappe._("Invalid date"))
 	if all(dates) and dates[0] > dates[1]:
 		frappe.throw(frappe._("Invalid date range"))
-	for value, op in zip(dates, (">=", "<=")):
+	for value, op in zip(dates, (">=", "<="), strict=False):
 		if value:
 			filters.append(["posting_date", op, value])
 	if kind:

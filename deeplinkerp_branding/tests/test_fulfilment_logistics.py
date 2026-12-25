@@ -292,22 +292,20 @@ class FulfilmentLogisticsTests(unittest.TestCase):
 			"10 Nos had not arrived at FACTORY",
 		)
 		for text in (
-			(
-				"10 Nos never arrived at FACTORY",
-				"10 Nos nunca llegó FACTORY",
-				"10 Nos 不曾到达 FACTORY",
-				"10 Nos 已到 FACTORY，但破损",
-				"1.000 件 已到 FACTORY",
-				"-10 件；2 Nos 已到 FACTORY",
-				"10 Nos haven't arrived at FACTORY",
-				"10 Nos HASN’T arrived at FACTORY",
-				"10 Nos haven’t arrived at FACTORY",
-				"10 Nos Ya llegó FACTORY, faltan piezas",
-				"1 234 件 已到 FACTORY",
-				"1\u202f234 件 已到 FACTORY",
-			)
-			+ english
-			+ shortage
+			"10 Nos never arrived at FACTORY",
+			"10 Nos nunca llegó FACTORY",
+			"10 Nos 不曾到达 FACTORY",
+			"10 Nos 已到 FACTORY，但破损",
+			"1.000 件 已到 FACTORY",
+			"-10 件；2 Nos 已到 FACTORY",
+			"10 Nos haven't arrived at FACTORY",
+			"10 Nos HASN’T arrived at FACTORY",
+			"10 Nos haven’t arrived at FACTORY",
+			"10 Nos Ya llegó FACTORY, faltan piezas",
+			"1 234 件 已到 FACTORY",
+			"1\u202f234 件 已到 FACTORY",
+			*english,
+			*shortage,
 		):
 			with self.subTest(text=text):
 				self.detail["main_approval"]["timeline"][0]["remark"] = text
@@ -399,7 +397,7 @@ class FulfilmentLogisticsTests(unittest.TestCase):
 
 	def test_denied_cost_batch_or_hidden_source_fields_have_no_names_or_payload(self):
 		self.cost()
-		record = self.association(cost_batch="BATCH")
+		self.association(cost_batch="BATCH")
 		for denied in (True, False):
 			if denied:
 				self.memory.denied.add(("Overseas Cost Batch", "BATCH", "read"))

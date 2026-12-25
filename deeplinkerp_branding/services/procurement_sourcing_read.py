@@ -655,7 +655,7 @@ def _matching_specs(lines, items):
 	if not isinstance(items, list) or len(items) != len(lines):
 		return {}
 	result = {}
-	for index, (line, item) in enumerate(zip(lines, items), 1):
+	for index, (line, item) in enumerate(zip(lines, items, strict=False), 1):
 		original = line.get("source") or {}
 		if (
 			not isinstance(item, dict)

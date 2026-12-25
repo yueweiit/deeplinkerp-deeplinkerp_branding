@@ -112,7 +112,7 @@ def read_journal(stream, title):
 		# Matching metadata can be added to a legacy statement without changing its row keys.
 		result.append(
 			dict(
-				zip(FACTS, facts),
+				zip(FACTS, facts, strict=False),
 				**bank,
 				source_order=len(result) + 1,
 				source_book=title,

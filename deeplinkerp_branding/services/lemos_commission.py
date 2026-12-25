@@ -283,7 +283,7 @@ def accruals(factory, currency, cutoff, customer=None):
 		from .lemos_shipping import assigned_collection
 
 		remitted, dates = remitted_receipts(cutoff)
-		for receipt, (source, amount) in CONFIRMED.items():
+		for receipt, (source, _amount) in CONFIRMED.items():
 			target = factory_document_name(source, MOLDES)
 			if remitted[receipt] <= 0 or not frappe.db.exists("Sales Order", target):
 				continue
@@ -315,7 +315,7 @@ def accruals(factory, currency, cutoff, customer=None):
 					)
 				)
 	result = {}
-	for source, order, party, date, base, reference in rows:
+	for source, order, party, date, base, _reference in rows:
 		key = (source, order)
 		if key not in result:
 			result[key] = dict(

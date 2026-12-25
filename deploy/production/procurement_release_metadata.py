@@ -1425,8 +1425,8 @@ def _joint_plan(before, contract, *, when, seed, require_quiescent=True):
 				assert key == "custom_operating_event_key" and index_name == key, (
 					"Unapproved index on operating field"
 				)
-	for name, definition in contract["definitions"].items():
-		for dt, rows in definition["native"].items():
+	for _name, definition in contract["definitions"].items():
+		for _dt, rows in definition["native"].items():
 			for row in rows:
 				if row.get("role"):
 					assert frappe.db.exists("Role", row["role"]), (
@@ -1939,7 +1939,7 @@ def _write_scope(before, after):
 						+ " set "
 						+ ",".join(_quote(key) + "=%s" for key in changed)
 						+ " where name=%s",
-						tuple(row[key] for key in changed) + (name,),
+						(*tuple(row[key] for key in changed), name),
 					)
 			else:
 				keys = sorted(row)

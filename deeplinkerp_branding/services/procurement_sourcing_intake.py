@@ -255,7 +255,7 @@ def original_goods_cells(source, lines):
 	goods = [r for r in lines if r["key"].startswith("goods:")]
 	if "goods" in tables:
 		goods = recorded_lines({**source, "items": tables["goods"], "sourcing_line_terms": []})
-		for row, cells in zip(goods, tables["goods"]):
+		for row, cells in zip(goods, tables["goods"], strict=False):
 			row["code_ambiguous"] = bool(cells.get("item_code_ambiguous"))
 	services = [r for r in lines if r["key"].startswith("service:")]
 	if "processors" in tables:

@@ -62,7 +62,10 @@ def _project(row, template, business_timezone, *, ignore_region=False, include_f
 	fields, errors = templates.resolve(components, template, schema=schema)
 	if len({f.get("id") for f in components}) != len(components):
 		errors.append("structure")
-	value = lambda key: fields.get(key, {}).get("value")
+
+	def value(key):
+		return fields.get(key, {}).get("value")
+
 	status = c.approval_status(row.get("status"), row.get("result"), bool(row.get("deleted_at")))
 	if any(
 		raw.get(k) and row.get(k) and str(raw[k]).casefold() != str(row[k]).casefold()

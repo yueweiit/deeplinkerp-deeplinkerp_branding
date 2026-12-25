@@ -841,7 +841,7 @@ def load_associations(orders, reader):
 		with _quiet_link_errors():
 			try:
 				_require_fields(DOCTYPE, PUBLIC_FIELDS)
-				external, internal, seller = authorize_link(
+				_external, _internal, seller = authorize_link(
 					doc, external=orders[doc.external_order], internal=targets.get(doc.get("internal_order"))
 				)
 			except (frappe.DoesNotExistError, frappe.PermissionError):

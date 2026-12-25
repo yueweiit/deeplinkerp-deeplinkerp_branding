@@ -225,7 +225,7 @@ def stage_inputs(source, article, step, live):
 	def signature(code, label, quantity, unit, node):
 		return (node, code, Decimal(quantity), unit_key(unit))
 
-	if sorted(signature(*r, node) for r, node in zip(lines, assigned)) != sorted(
+	if sorted(signature(*r, node) for r, node in zip(lines, assigned, strict=False)) != sorted(
 		signature(*r[:5]) for r in live["rows"]
 	):
 		raise ValueError("stale")
@@ -245,7 +245,7 @@ def stage_inputs(source, article, step, live):
 	parent = output(step)
 	if nodes[step]["mode"] != "single" or Decimal(live["output"]) != 1:
 		raise ValueError("output")
-	direct = [r for r, node in zip(lines, assigned) if node == step]
+	direct = [r for r, node in zip(lines, assigned, strict=False) if node == step]
 	explicit = {r[0] for r in direct}
 	previous = [output(a) for a, b in live["edges"] if b == step]
 	if len(set(previous)) != len(previous) or parent in previous:

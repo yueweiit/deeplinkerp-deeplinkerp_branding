@@ -309,7 +309,7 @@ class JointReleaseGuardTests(unittest.TestCase):
 					guard,
 					metadata,
 					_,
-					frappe,
+					_frappe,
 				),
 			):
 				with self.assertRaisesRegex(AssertionError, error):
@@ -317,7 +317,7 @@ class JointReleaseGuardTests(unittest.TestCase):
 				metadata.load_joint_contract.assert_not_called()
 				metadata._capture_joint_state.assert_not_called()
 				metadata._joint_plan.assert_not_called()
-		with self.tenant_preflight_runtime(self.module().SHARED_SITES) as (guard, metadata, _, frappe):
+		with self.tenant_preflight_runtime(self.module().SHARED_SITES) as (guard, metadata, _, _frappe):
 			metadata._joint_plan.side_effect = lambda *args, **kwargs: {"new_definitions": []}
 			result = guard.tenant_preflight("16.23.0")
 			self.assertEqual(set(result["sites"]), set(guard.SHARED_SITES))
@@ -2805,7 +2805,7 @@ class PurchaseSourceReleaseCompatibilityTests(unittest.TestCase):
 		module = self.metadata_module()
 		with tempfile.TemporaryDirectory() as directory:
 			path = Path(directory) / "receipt.json"
-			before, current, events, control = self.native_field_boundary(module, path, crm_only=True)
+			before, current, events, _control = self.native_field_boundary(module, path, crm_only=True)
 			result = module.apply_joint_metadata("a" * 40, path, crm_only=True)
 			self.assertEqual(result["ddl_boundaries"], 19)
 			self.assertEqual(current["metadata"]["outside_rows"], before["metadata"]["outside_rows"])
@@ -2829,7 +2829,7 @@ class PurchaseSourceReleaseCompatibilityTests(unittest.TestCase):
 			with self.subTest(crash=crash), tempfile.TemporaryDirectory() as directory:
 				module = self.metadata_module()
 				path = Path(directory) / "receipt.json"
-				before, current, events, control = self.native_field_boundary(
+				before, current, _events, control = self.native_field_boundary(
 					module, path, crash=crash, crm_only=True
 				)
 				with self.assertRaisesRegex(RuntimeError, "autocommit"):
@@ -2869,7 +2869,7 @@ class PurchaseSourceReleaseCompatibilityTests(unittest.TestCase):
 			with self.subTest(crash=crash), tempfile.TemporaryDirectory() as directory:
 				module = self.metadata_module()
 				path = Path(directory) / "receipt.json"
-				before, current, events, control = self.native_field_boundary(module, path, crash=crash)
+				before, current, _events, control = self.native_field_boundary(module, path, crash=crash)
 				with self.assertRaisesRegex(RuntimeError, "autocommit"):
 					module.apply_joint_metadata("a" * 40, path)
 				self.assertEqual(self.module().DDLReceipt.load(path).state["steps"][-1]["status"], "pending")
@@ -3275,7 +3275,7 @@ class CombinedReleaseContractTests(unittest.TestCase):
 				guard,
 				archive,
 				image_id,
-				source,
+				_source,
 				probes,
 			):
 				result = guard.release_space_budget([archive], image_id)
@@ -4223,9 +4223,9 @@ class RetiredSiteReleaseTests(unittest.TestCase):
 		self.assertIn("DEEPLINKERP_RETIREMENT_RECEIPT=/retirement-receipt.json", calls[0])
 		self.assertIn("DEEPLINKERP_RETIREMENT_SHA256=" + "a" * 64, calls[0])
 		self.assertFalse(any("RETIREMENT" in value for value in calls[1]))
-		for call in calls:
-			self.assertIn("--workdir", call)
-			self.assertEqual(call[call.index("--workdir") + 1], str(guard.BENCH_SITES))
+		for command in calls:
+			self.assertIn("--workdir", command)
+			self.assertEqual(command[command.index("--workdir") + 1], str(guard.BENCH_SITES))
 
 	def test_readonly_command_probes_use_native_sites_workdir_and_keep_mount_identity(self):
 		guard = self.module()
@@ -4238,13 +4238,13 @@ class RetiredSiteReleaseTests(unittest.TestCase):
 		with patch.object(guard, "_host_call", side_effect=lambda args: calls.append(args) or "{}"):
 			guard._command_rq_snapshot(backend, __file__)
 			guard._command_rq_snapshot(backend, __file__, action="--retirement-proof")
-		for call in calls:
-			self.assertIn("--workdir", call)
-			self.assertEqual(call[call.index("--workdir") + 1], str(guard.BENCH_SITES))
-			self.assertIn("original-sites:" + str(guard.BENCH_SITES) + ":ro", call)
-			self.assertIn("original-network", call)
-			self.assertIn("sha256:original-image", call)
-			self.assertFalse(any("RETIREMENT" in value for value in call))
+		for command in calls:
+			self.assertIn("--workdir", command)
+			self.assertEqual(command[command.index("--workdir") + 1], str(guard.BENCH_SITES))
+			self.assertIn("original-sites:" + str(guard.BENCH_SITES) + ":ro", command)
+			self.assertIn("original-network", command)
+			self.assertIn("sha256:original-image", command)
+			self.assertFalse(any("RETIREMENT" in value for value in command))
 
 
 if __name__ == "__main__":

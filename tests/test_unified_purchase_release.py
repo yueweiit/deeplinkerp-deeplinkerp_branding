@@ -452,14 +452,14 @@ record_crm_source_timer_state "$1" "$2" "$3"
 """
 			)
 			args = ["bash", "-c", script, "test", str(root / "timer.json"), str(config)]
-			first = subprocess.run(args + ["1"], capture_output=True, text=True)
+			first = subprocess.run([*args, "1"], capture_output=True, text=True)
 			self.assertEqual(first.returncode, 0, first.stderr)
 			self.assertEqual(first.stdout.strip(), "1")
-			retry = subprocess.run(args + ["0"], capture_output=True, text=True)
+			retry = subprocess.run([*args, "0"], capture_output=True, text=True)
 			self.assertEqual(retry.returncode, 0, retry.stderr)
 			self.assertEqual(retry.stdout.strip(), "1")
 			config.write_text('{"pins":"different"}')
-			drift = subprocess.run(args + ["0"], capture_output=True, text=True)
+			drift = subprocess.run([*args, "0"], capture_output=True, text=True)
 			self.assertNotEqual(drift.returncode, 0)
 
 	def test_crm_main_prepare_failure_before_seal_restores_timer_and_preserves_exit_code(self):

@@ -399,7 +399,10 @@ def project(row, business_timezone="America/Mexico_City", template=None, *, incl
 					if selected_id in table_bindings and table_bindings[selected_id] != canonical:
 						errors.append("structure")
 					table_bindings[selected_id] = canonical
-	value = lambda key: by_id.get(key, {}).get("value")
+
+	def value(key):
+		return by_id.get(key, {}).get("value")
+
 	main = _match(value("DDSelectField_1ATVGGUYKEZK0"), MAIN_ALIASES)
 	candidates = {
 		_match(value(key), {k: v[2] for k, v in SUBCATEGORIES.items()}) for key in SUB_FIELDS if value(key)
@@ -563,14 +566,14 @@ def project(row, business_timezone="America/Mexico_City", template=None, *, incl
 				if not isinstance(entry, dict) or not isinstance(entry.get("rowValue"), list):
 					errors.append("structure")
 					continue
-				cells, duplicates, owner_id = {}, False, ""
+				cells, duplicates, _owner_id = {}, False, ""
 				for cell in entry["rowValue"]:
 					if not isinstance(cell, dict) or cell.get("key") in cells:
 						duplicates = True
 						continue
 					cells[cell.get("key")] = cell.get("value")
 					if cell.get("key") == entity_field:
-						owner_id = organization_id(cell)
+						organization_id(cell)
 				from . import expense_template_mapping as child_bindings
 				from .mexico_expense_templates import EXPENSE_IDS
 

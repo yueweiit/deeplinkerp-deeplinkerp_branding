@@ -4,6 +4,7 @@ import base64
 import json
 import unittest
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import patch
 
 from deeplinkerp_branding.services import operating_oa_http as client
@@ -228,7 +229,7 @@ class OAHttpTests(unittest.TestCase):
 	def test_transport_rejects_redirect_and_oversized_body_without_exposing_remote_text(self):
 		class Response:
 			status_code = 302
-			headers = {}
+			headers: ClassVar[dict] = {}
 
 			def __enter__(self):
 				return self
@@ -257,7 +258,7 @@ class OAHttpTests(unittest.TestCase):
 	def test_transient_disconnect_retries_once_without_leaking_remote_details(self):
 		class Response:
 			status_code = 200
-			headers = {}
+			headers: ClassVar[dict] = {}
 
 			def __enter__(self):
 				return self
@@ -298,7 +299,7 @@ class OAHttpTests(unittest.TestCase):
 
 	def test_only_remote_invalid_cursor_is_restartable_and_rate_limit_is_distinct(self):
 		class Response:
-			headers = {}
+			headers: ClassVar[dict] = {}
 
 			def __init__(self, status, body=b""):
 				self.status_code, self.body = status, body

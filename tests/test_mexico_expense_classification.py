@@ -22,7 +22,7 @@ class SourceClassificationTests(unittest.TestCase):
 	def row(self, *values):
 		return {
 			"form_component_values": [
-				component(key, value) for key, value in zip(("root", "child", "leaf"), values)
+				component(key, value) for key, value in zip(("root", "child", "leaf"), values, strict=False)
 			]
 		}
 
@@ -308,7 +308,7 @@ class ClassificationReviewRegressionTests(unittest.TestCase):
 					template["classification_fields"] = (
 						'[["DDSelectField_1ATVGGUYKEZK0"],["DDSelectField_E8MD2JTMHWO"]]'
 					)
-				source, lines = p.project(approve_finance(approval(fields)), template, "America/Mexico_City")
+				_source, lines = p.project(approve_finance(approval(fields)), template, "America/Mexico_City")
 				self.assertEqual([l["subcategory"] for l in lines], ["salary", "social"])
 				self.assertEqual([l["base_issues"] for l in lines], [[], []])
 				self.assertNotEqual(lines[0]["classification_key"], lines[1]["classification_key"])

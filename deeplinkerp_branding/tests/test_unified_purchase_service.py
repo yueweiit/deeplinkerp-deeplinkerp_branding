@@ -1885,7 +1885,7 @@ def test_group_export_keeps_each_stock_uom_manual_provenance_and_unknown_ap_dist
 	data = s.build_unified_purchase_export(
 		[po(order_progress=progress)], [], columns=["internal_settlement", "receipt_logistics"]
 	)
-	values = dict(zip(data[0], data[1]))
+	values = dict(zip(data[0], data[1], strict=False))
 	assert values["内部应付总额（已提交）"] == "QUOTE: — MXN"
 	assert values["工厂原生未收数量/单位"] == "INT-1: 2.35 Nos\nINT-2: 3 Kg"
 	assert values["工厂原生收货数量/单位"] == "INT-1: 1 Nos\nINT-2: 2 Kg"
@@ -1984,7 +1984,7 @@ def test_multiple_managed_oa_payment_export_keeps_aligned_per_source_evidence_in
 	monkeypatch.setattr(s, "_progress_export_projection", projection)
 	s.export_unified_purchase_list(columns=columns)
 	data, _ = __import__("ast").literal_eval(b.response["filecontent"].decode())
-	values = dict(zip(data[0], data[1]))
+	values = dict(zip(data[0], data[1], strict=False))
 	assert (
 		values[s.EXPORT_LABELS["cashier_paid_amount"]]
 		== "OA-1 / DT-1: 8.00 CNY\nOA-2 / DT-2: 3.00 USD\nOA-3 / DT-3: — 币种待核对"

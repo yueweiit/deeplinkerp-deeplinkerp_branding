@@ -855,7 +855,9 @@ def test_product_options_stay_complete_while_pages_and_export_follow_the_selecte
 
 	groups = {
 		definition["root_item_group"]: {"lft": left, "rgt": left + 19}
-		for left, definition in zip((10, 30, 50), list(service.CATEGORY_DEFINITIONS.values())[1:])
+		for left, definition in zip(
+			(10, 30, 50), list(service.CATEGORY_DEFINITIONS.values())[1:], strict=False
+		)
 	}
 	root = service.CATEGORY_DEFINITIONS[category]["root_item_group"]
 	left = groups[root]["lft"] + 1 if root else 72

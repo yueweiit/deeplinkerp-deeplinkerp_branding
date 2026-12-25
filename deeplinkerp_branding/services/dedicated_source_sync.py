@@ -210,7 +210,7 @@ def set_logging(before, restore=False):
 		or len(before["jobs"]) != 2
 	):
 		raise ValueError("Invalid logging evidence")
-	for original, actual in zip(before["jobs"], current["jobs"]):
+	for original, actual in zip(before["jobs"], current["jobs"], strict=False):
 		if (
 			set(original) != {"name", "method", "create_log"}
 			or original["name"] != actual["name"]
@@ -220,7 +220,7 @@ def set_logging(before, restore=False):
 			or actual["create_log"] not in (original["create_log"], 1)
 		):
 			raise ValueError("Logging evidence or current job identity differs")
-	for original, actual in zip(before["jobs"], current["jobs"]):
+	for original, actual in zip(before["jobs"], current["jobs"], strict=False):
 		value = original["create_log"] if restore else 1
 		if actual["create_log"] != value:
 			frappe.db.set_value(

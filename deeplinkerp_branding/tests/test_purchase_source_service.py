@@ -299,7 +299,10 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 				)
 
 			meta = Mock(has_field=lambda field: field in fields)
-			native_meta = lambda dt: meta if dt == "Project" else Mock(has_field=lambda _: True)
+
+			def native_meta(dt):
+				return meta if dt == "Project" else Mock(has_field=lambda _: True)
+
 			with (
 				self.subTest(fields=fields, company=company, active=active),
 				self.creation_boundary(

@@ -903,7 +903,8 @@ class JointNativeRehearsal(unittest.TestCase):
 			"orphan-model-table",
 			"orphan-model-child",
 			"scheduled-definition",
-		) + tuple("flag-" + field for field in behavior)
+			*tuple("flag-" + field for field in behavior),
+		)
 		for conflict in conflicts:
 			with self.subTest(conflict=conflict):
 				self.receipt = self.evidence / (self.run_prefix + "-conflict-" + conflict + ".json")

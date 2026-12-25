@@ -242,7 +242,7 @@ class OperatingExpenseContractTest(unittest.TestCase):
 		self.assertEqual(totals["CNY"]["amount"], "100")
 		self.assertEqual(totals["MXN"]["paid_amount"], "10")
 		mixed = contract.currency_totals(
-			rows + [{"currency": "CNY", "amount": "200", "paid_amount": "30", "pending_amount": "170"}]
+			[*rows, {"currency": "CNY", "amount": "200", "paid_amount": "30", "pending_amount": "170"}]
 		)
 		self.assertIsNone(mixed["CNY"]["paid_amount"])
 		self.assertEqual(mixed["CNY"]["known_totals"]["paid_amount"], "30")

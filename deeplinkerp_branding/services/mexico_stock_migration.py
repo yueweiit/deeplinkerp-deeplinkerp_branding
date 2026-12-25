@@ -424,7 +424,7 @@ def post_batch(rows):
 	if any(s is not None for s in status):
 		if status != [1, 1]:
 			raise ValueError(f"Incomplete stock document pair: {key}")
-		for name, changes in zip(names, (source_delta, target_delta)):
+		for name, changes in zip(names, (source_delta, target_delta), strict=False):
 			_audit_movements(name, changes)
 		return names
 	links = open_warehouse_links(
@@ -452,7 +452,7 @@ def post_batch(rows):
 		qty != qty.quantize(native_step) for qty, _ in source_before.values()
 	):
 		raise ValueError("Keep the original balances at the existing posting precision")
-	for name, company, changes in zip(names, (src, dst), (source_delta, target_delta)):
+	for name, company, changes in zip(names, (src, dst), (source_delta, target_delta), strict=False):
 		_voucher(name, company, {pair: expected[pair] for pair in changes}, posting)
 		_audit_movements(name, changes)
 	for pair, state in expected.items():

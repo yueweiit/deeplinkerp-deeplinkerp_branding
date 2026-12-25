@@ -196,7 +196,7 @@ def test_missing_source_stays_unavailable_on_opposite_feed_replay(registry):
 
 
 def test_changed_mapping_version_blocks_old_cn_totals_until_reprojected(registry, context):
-	record, _, _ = registry
+	_record, _, _ = registry
 	context["version"] = "rules-v2"
 	assert s.cn_projection({"companies": {"China A"}})[1][0]["amount"] is None
 	s.project_for_mx({}, {}, mx._settings())
@@ -214,7 +214,7 @@ def test_manual_plan_is_not_replaced_by_automatic_country_rules(registry, contex
 
 
 def test_both_company_countries_partition_one_approval_once(registry, context):
-	record, source, lines = registry
+	_record, _source, lines = registry
 	lines[0]["amount"] = "30.00"
 	lines.append(
 		{
@@ -520,7 +520,10 @@ def test_category_suggested_by_cn_ui_is_applied_on_automatic_rebuild(context, mo
 	monkeypatch.setattr(s, "records", lambda: [record])
 	monkeypatch.setattr(a, "legacy_manual_identities", lambda: set())
 	monkeypatch.setattr(mx, "_settings", lambda: object())
-	visible = lambda: s.cn_projection({"companies": {"China A"}})[1]
+
+	def visible():
+		return s.cn_projection({"companies": {"China A"}})[1]
+
 	monkeypatch.setattr(cn, "require_manager", lambda: None)
 	monkeypatch.setattr(management, "load_lines", lambda: ({}, visible(), {}, context["rules"]))
 	suggestion = cn.get_unmapped_categories()["rows"][0]

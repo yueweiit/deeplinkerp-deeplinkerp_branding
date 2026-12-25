@@ -800,7 +800,7 @@ class OperatingExpenseNativeQA(unittest.TestCase):
 		all_rows = service.get_operating_expenses(filters=scope, order_by="source_id asc", page_length=500)
 		projected = {row["source_id"]: row for row in all_rows["rows"]}
 		self.assertEqual(all_rows["total_count"], 8)
-		for key, facts in expected.items():
+		for _key, facts in expected.items():
 			if facts["company"] == "QA Operating China":
 				self.assertEqual(projected[facts["source_id"]]["approval_state"], facts["state"])
 		self.assertEqual(projected[expected["cashier"]["source_id"]]["current_approver"], "QA Cashier")
@@ -2027,7 +2027,7 @@ class OperatingExpenseNativeQA(unittest.TestCase):
 	def test_native_source_json_cannot_bypass_private_scalar_field_permissions(self):
 		from frappe import client
 
-		service = self._sync()
+		self._sync()
 		user = frappe.get_doc(
 			{
 				"doctype": "User",

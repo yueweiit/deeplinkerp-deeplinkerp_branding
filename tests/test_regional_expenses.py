@@ -727,7 +727,7 @@ def test_mx_original_and_attachments_require_target_cn_company_permission(monkey
 def test_empty_original_line_list_cannot_drop_routed_money(monkeypatch):
 	# A source parser failure must fail the entire synchronization, never
 	# publish an empty MX projection while the CN plan still has old facts.
-	record, source, lines = make_record()
+	record, _source, _lines = make_record()
 	monkeypatch.setattr(s, "record_for", lambda *a, **kw: record)
 	monkeypatch.setattr(s, "facts", lambda *a: (_ for _ in ()).throw(ValueError("invalid source")))
 	monkeypatch.setattr(s, "save_record", lambda *a: pytest.fail("must not persist partial source"))

@@ -65,7 +65,7 @@ class SuggestionTests(unittest.TestCase):
 			]
 		}
 		amounts = ["11097.00", "6000.00", "32390.00"]
-		for (key, company), amount in zip(maps.items(), amounts):
+		for (key, company), amount in zip(maps.items(), amounts, strict=False):
 			line = dict(
 				entity_key=key,
 				row_fingerprint="unchanged",

@@ -65,7 +65,7 @@ class ReviewScope:
 
 	def supplement(self, candidates, visible):
 		# The regional role grants only a projection, not access to OA, native documents or exports.
-		known = {d.name for d, *_ in candidates}
+		known = {d.name for d, *_details in candidates}
 		allowed = set().union(*self.regions.values())
 		fields = [
 			"name",

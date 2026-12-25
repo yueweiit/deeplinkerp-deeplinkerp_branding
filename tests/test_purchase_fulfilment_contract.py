@@ -421,26 +421,24 @@ class LogisticsContractTests(unittest.TestCase):
 			"10 Nos had not arrived at Factory A",
 		)
 		for text in (
-			(
-				"已到墨西哥，0 件",
-				"1,000 件 已到 Factory A",
-				"-10 件 已到 Factory A",
-				"no llegó a Factory A 100 piezas",
-				"1.000 件 已到 Factory A",
-				"-10 件；2 Nos 已到 Factory A",
-				"10 Nos never arrived at Factory A",
-				"10 Nos nunca llegó Factory A",
-				"10 Nos 不曾到达 Factory A",
-				"10 Nos 已到 Factory A，但破损",
-				"10 Nos haven't arrived at Factory A",
-				"10 Nos HASN’T arrived at Factory A",
-				"10 Nos haven’t arrived at Factory A",
-				"10 Nos Ya llegó Factory A, faltan piezas",
-				"1 234 件 已到 Factory A",
-				"1\u202f234 件 已到 Factory A",
-			)
-			+ english
-			+ shortage
+			"已到墨西哥，0 件",
+			"1,000 件 已到 Factory A",
+			"-10 件 已到 Factory A",
+			"no llegó a Factory A 100 piezas",
+			"1.000 件 已到 Factory A",
+			"-10 件；2 Nos 已到 Factory A",
+			"10 Nos never arrived at Factory A",
+			"10 Nos nunca llegó Factory A",
+			"10 Nos 不曾到达 Factory A",
+			"10 Nos 已到 Factory A，但破损",
+			"10 Nos haven't arrived at Factory A",
+			"10 Nos HASN’T arrived at Factory A",
+			"10 Nos haven’t arrived at Factory A",
+			"10 Nos Ya llegó Factory A, faltan piezas",
+			"1 234 件 已到 Factory A",
+			"1\u202f234 件 已到 Factory A",
+			*english,
+			*shortage,
 		):
 			with self.subTest(text=text):
 				snapshot = c.logistics_snapshot(

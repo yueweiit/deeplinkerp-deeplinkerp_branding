@@ -102,7 +102,7 @@ def _lines(rows, kind):
 	)
 	whole = set(frappe.get_all("UOM", filters={"must_be_whole_number": 1}, pluck="name"))
 	lines = []
-	for r, k in zip(rows, codes):
+	for r, k in zip(rows, codes, strict=False):
 		uom = items[k].stock_uom
 		qty = _quantity(r.get("qty"), uom in whole)
 		_check(

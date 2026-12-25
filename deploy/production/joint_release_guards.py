@@ -30,7 +30,10 @@ def merge_frozen_branding_sources(base, candidate):
 	They remain in the full audit; none are excluded from source comparisons.
 	"""
 	dist = {name + suffix for name in PINNED_INVENTORY_BUNDLES for suffix in ("", ".map")}
-	appledouble = lambda name: any(part.startswith("._") for part in PurePosixPath(name).parts)
+
+	def appledouble(name):
+		return any(part.startswith("._") for part in PurePosixPath(name).parts)
+
 	assert not any(appledouble(name) for name in candidate), (
 		"Candidate must not replace/add pinned AppleDouble files"
 	)

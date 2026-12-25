@@ -1944,7 +1944,7 @@ class ProcurementControllerBoundary:
 		# ERPNext clears row.bom here before checking for a global default. Bind only verified stages.
 		choices = [stages.for_purchase(self.company, r.fg_item, r.bom) for r in self.items]
 		super().validate_for_subcontracting()
-		for row, name in zip(self.items, choices):
+		for row, name in zip(self.items, choices, strict=False):
 			if name:
 				stages.validate_current(name, stages.registered(name), self.company, row.fg_item)
 				row.bom = name

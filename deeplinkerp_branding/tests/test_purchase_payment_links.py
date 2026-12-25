@@ -737,7 +737,8 @@ class ProcurementExportTests(unittest.TestCase):
 		)
 		from frappe.utils.xlsxutils import XLSXStyleBuilder
 
-		capability = lambda doctype, is_owner=False: owner_export if is_owner else can_export
+		def capability(doctype, is_owner=False):
+			return owner_export if is_owner else can_export
 
 		def throw_without_site(message, exception):
 			raise exception(message)
@@ -841,7 +842,7 @@ class ProcurementExportTests(unittest.TestCase):
 			labels = [cell.value for cell in workbook.active[1]]
 			self.assertEqual(labels.count(service.PAYABLE_COLUMNS["currency"]), 1)
 			self.assertEqual(labels.count(service.PAYABLE_COLUMNS["invoice_currency"]), 1)
-			values = dict(zip(labels, [cell.value for cell in workbook.active[2]]))
+			values = dict(zip(labels, [cell.value for cell in workbook.active[2]], strict=False))
 			self.assertEqual(values[service.PAYABLE_COLUMNS["invoice_currency"]], "USD")
 			self.assertEqual(values[service.PAYABLE_COLUMNS["currency"]], "CNY")
 			for field in ("grand_total", "total", "settled", "outstanding"):

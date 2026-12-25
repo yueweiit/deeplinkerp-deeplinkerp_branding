@@ -231,7 +231,7 @@ def inbox():
 
 def _check_live(item, pr):
 	_check(pr.docstatus == 1 and not pr.is_return)
-	for order, unit, kind, data in _basis(pr):
+	for order, unit, _kind, data in _basis(pr):
 		if order != item.purchase_order:
 			continue
 		_check(not unit or item.unit == unit, "请核对原承担 BU。", "Revisa la unidad beneficiaria.")

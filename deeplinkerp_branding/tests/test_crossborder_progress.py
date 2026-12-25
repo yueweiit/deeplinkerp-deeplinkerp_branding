@@ -614,8 +614,8 @@ class CrossborderProgressTests(unittest.TestCase):
 		self.assertIn("原生", "；".join(row["domestic_receipt"]["warnings"]))
 
 	def test_factory_pending_uses_explicit_allocations_and_counts_same_native_item_receipt_once(self):
-		first = self.association(allocated_qty=4)
-		second = api().save_link(
+		self.association(allocated_qty=4)
+		api().save_link(
 			external_order="EXT",
 			external_item="EXT-I",
 			purchasing_company="BUYER",
@@ -661,7 +661,7 @@ class CrossborderProgressTests(unittest.TestCase):
 		row = progress.get_order_progress(["EXT"])["EXT"]
 		self.assertEqual(row.get("factory_receipt", {}).get("state"), "unknown")
 		self.assertTrue(row.get("review_required"))
-		record = self.association()
+		self.association()
 		self.memory.add(
 			"Purchase Receipt",
 			"INT-PR",
@@ -1618,7 +1618,7 @@ class CrossborderProgressTests(unittest.TestCase):
 			expected_modified="v1",
 			expected_internal_modified="v1",
 		)
-		for row, external in ((record, "EXT"), (second, "EXT2")):
+		for row, _external in ((record, "EXT"), (second, "EXT2")):
 			api().confirm_native_price(row["name"], "v1", "v1", row["modified"])
 		self.memory.invoice("INT-PI", "INT", currency="MXN", outstanding=90)
 		result = progress.get_order_progress(["EXT"])["EXT"]
@@ -1808,7 +1808,7 @@ class CrossborderProgressTests(unittest.TestCase):
 				rows = progress.get_order_progress(["EXT"])["EXT"]["receipt_logistics"]
 				operation_counts.append(comparisons[0])
 				self.assertEqual(len(rows), size)
-				for row, item in zip(rows, items):
+				for row, item in zip(rows, items, strict=False):
 					quantities = row["native_receipt"]["quantities"]
 					self.assertEqual(len(quantities), 1)
 					self.assertEqual(str(quantities[0]["native_item"]), item["name"])

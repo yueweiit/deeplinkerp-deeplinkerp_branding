@@ -517,7 +517,7 @@ class MexicoQueryTests(unittest.TestCase):
 		values = {**self.filters, "status": "active"}
 		with patch.object(s, "_finance"):
 			result = s.get_report_insights(values, "company")
-			columns, rows = s.report_data(values, "company")
+			_columns, rows = s.report_data(values, "company")
 		self.assertEqual(result["total"], format(sum(r["total"] for r in rows), ".2f"))
 		self.assertEqual(result["company_count"], 1)
 		self.assertEqual(result["companies"][0]["key"], "A")

@@ -134,10 +134,12 @@ def get_material_lines(doctype, names):
 		else []
 	)
 	if doctype == ORDER:
-		build = lambda row: {
-			**row,
-			"pending_qty": max(row["qty"] - row["received_qty"], 0) if "received_qty" in row else None,
-		}
+
+		def build(row):
+			return {
+				**row,
+				"pending_qty": max(row["qty"] - row["received_qty"], 0) if "received_qty" in row else None,
+			}
 	elif doctype == RECEIPT:
 		links = _linked_lines(
 			ORDER,
@@ -146,7 +148,9 @@ def get_material_lines(doctype, names):
 			{r.purchase_order_item for r in rows if r.get("purchase_order_item")},
 			{"qty", "received_qty"},
 		)
-		build = lambda row: _receipt_line(row, links)
+
+		def build(row):
+			return _receipt_line(row, links)
 	else:
 		links = _linked_lines(
 			RECEIPT,
@@ -155,7 +159,10 @@ def get_material_lines(doctype, names):
 			{r.pr_detail for r in rows if r.get("pr_detail")},
 			{"qty"},
 		)
-		build = lambda row: _invoice_line(row, links)
+
+		def build(row):
+			return _invoice_line(row, links)
+
 	documents = {name: [] for name in readable}
 	for row in rows:
 		parent = row.pop("parent")

@@ -256,7 +256,9 @@ class PurchaseSourceContractTest(unittest.TestCase):
 					self.assertEqual(item["payee"], "Vendor")
 					self.assertEqual(item["requested_amount"], "100")
 					self.assertEqual(item["detail_total_amount"], "100")
-					for key, component in zip(("currency", "payee", "requested_amount"), original):
+					for key, component in zip(
+						("currency", "payee", "requested_amount"), original, strict=False
+					):
 						values = [empty, component["value"]] if empty_first else [component["value"], empty]
 						self.assertEqual(item["original_fields"][key], values)
 					self.assertEqual(row, before)
@@ -343,14 +345,14 @@ class PurchaseSourceContractTest(unittest.TestCase):
 		)
 		evidence = self.module.payment_evidence(item, [proof])
 		self.assertEqual(evidence["paid_amount"], "20")
-		for patch in (
+		for change in (
 			{"source_type": "operation"},
 			{"process_instance_id": "other"},
 			{"currency": "USD"},
 			{"payment_evidence_status": "unknown"},
 			{"corp_id": "other"},
 		):
-			self.assertIsNone(self.module.payment_evidence(item, [{**proof, **patch}])["paid_amount"])
+			self.assertIsNone(self.module.payment_evidence(item, [{**proof, **change}])["paid_amount"])
 		self.assertIsNone(
 			self.module.payment_evidence(item, [proof, {**proof, "source_id": "c2"}])["paid_amount"]
 		)

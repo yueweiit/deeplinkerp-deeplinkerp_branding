@@ -304,7 +304,7 @@ def test_source_identity_change_cannot_reuse_another_templates_watermark(runtime
 	s.now += timedelta(minutes=5)
 	template = deepcopy(s.settings.templates[0])
 	template[identity] += "-other"
-	state, scope, plan = mx._sync_round(template, s.settings, s.url)
+	state, _scope, plan = mx._sync_round(template, s.settings, s.url)
 	assert state == {} and plan["mode"] == "full"
 
 

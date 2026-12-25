@@ -310,7 +310,7 @@ def source_has_permission(doc, user=None, ptype=None):
 	rows = frappe.get_all(
 		LINE,
 		filters={"source": doc.name},
-		fields=["company", "is_active", "company_basis", "mapping_version"] + extra,
+		fields=["company", "is_active", "company_basis", "mapping_version", *extra],
 	)
 	return bool(rows) and all(
 		(not r.company or r.company in allowed)
@@ -2191,7 +2191,7 @@ def _whole_source_allowed(source, *, companies=None):
 	docs = frappe.get_all(
 		LINE,
 		filters={"source": source},
-		fields=["name", "company", "is_active", "company_basis", "mapping_version"] + extra,
+		fields=["name", "company", "is_active", "company_basis", "mapping_version", *extra],
 	)
 	# Unified reporting supplies its already-authorized CN/MX company scope;
 	# ordinary MX callers retain their original Mexico-only scope.
@@ -2398,7 +2398,7 @@ def _attachment_source(line_key):
 	url, corps = http.configuration()
 	if source.corp_id not in corps:
 		frappe.throw(_("Duplicate or unauthorized approval template"))
-	rows, next_cursor = http.read_page(
+	rows, _next_cursor = http.read_page(
 		url,
 		(source.corp_id,),
 		2,
@@ -2407,7 +2407,7 @@ def _attachment_source(line_key):
 	)
 	if len(rows) != 1 or rows[0].get("process_code") != source.process_code:
 		frappe.throw(_("Approval source is unavailable; synchronize again"))
-	current, projected_lines = projection.project(
+	current, _projected_lines = projection.project(
 		rows[0], _template(rows[0]), _settings().business_timezone or "America/Mexico_City"
 	)
 	if current["source_version"] != source.source_version or current["approval_status"] == "withdrawn":

@@ -410,7 +410,7 @@ class MexicoServiceTests(unittest.TestCase):
 				s.save_settings(entries, settings.business_timezone, 0, "old")
 			with self.assertRaises(frappe.ValidationError):
 				s.save_settings(
-					entries + [dict(source_entity=" Old   A ", entity_kind="entity", company="B")],
+					[*entries, dict(source_entity=" Old   A ", entity_kind="entity", company="B")],
 					settings.business_timezone,
 					0,
 					settings.config_version,
@@ -1140,7 +1140,7 @@ class MexicoServiceTests(unittest.TestCase):
 		):
 			s.export_report({"month": "2026-11", "reporting_currency": "CNY"}, "details")
 		matrix = captured[0]
-		data = dict(zip(matrix[-2], matrix[-1]))
+		data = dict(zip(matrix[-2], matrix[-1], strict=False))
 		self.assertEqual(data["Original Amount"], Decimal("10"))
 		self.assertEqual(data["Original Currency"], "USD")
 		self.assertEqual(data["Converted Amount"], Decimal("70.00"))

@@ -156,7 +156,7 @@ def _history(doc, state, user, opened):
 		(e, e["details"]["service_task"]) for e in state["audit"] if e.get("details", {}).get("service_task")
 	]
 	items = []
-	for i, (event, task) in enumerate(events):
+	for i, (_event, task) in enumerate(events):
 		if task["stage"] not in LABELS:
 			continue
 		following = events[i + 1][0] if i + 1 < len(events) else None

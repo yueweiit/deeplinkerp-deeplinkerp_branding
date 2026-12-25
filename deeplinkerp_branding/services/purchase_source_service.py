@@ -1375,7 +1375,7 @@ def download_source_attachment(name, attachment_id, version):
 
 	if not cashier_evidence_readable():
 		frappe.throw(_i18n("没有权限查看出纳付款证据"), frappe.PermissionError)
-	source, evidence = _fresh_source(doc)
+	_fresh_doc, evidence = _fresh_source(doc)
 	candidates = [
 		a
 		for a in evidence.get("attachments", [])

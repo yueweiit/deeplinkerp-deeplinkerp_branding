@@ -206,7 +206,7 @@ class MexicoContractTests(unittest.TestCase):
 		self.assertIn("total", lines[0]["base_issues"])
 
 	def test_multicompany_header_is_not_repeated_or_automatically_allocated(self):
-		source, lines = c.project(
+		_source, lines = c.project(
 			approval(
 				[
 					field("DDSelectField_E8MD2JTMHWO", "Salario工资"),
