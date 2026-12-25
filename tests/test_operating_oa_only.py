@@ -5,7 +5,7 @@ import unittest
 
 from deeplinkerp_branding.services import operating_oa_source as oa
 from deeplinkerp_branding.services.operating_oa_workflow import workflow
-from tests.test_operating_oa_source import approval
+from deeplinkerp_branding.tests._oa_fixture import approval
 
 
 class OAOnlyProjectionTests(unittest.TestCase):

@@ -20,8 +20,8 @@ from deeplinkerp_branding.services.operating_expense_contract import (
 	event_fingerprint,
 	expense_facts,
 )
+from deeplinkerp_branding.tests._oa_fixture import approval
 from deeplinkerp_branding.tests._purchase_test_support import install_native_throw
-from tests.test_operating_oa_source import approval
 
 
 class OAOnlyServiceTests(unittest.TestCase):

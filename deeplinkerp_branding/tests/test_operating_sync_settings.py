@@ -11,7 +11,7 @@ from deeplinkerp_branding.services import operating_expenses as service
 from deeplinkerp_branding.services import operating_oa_http as http
 from deeplinkerp_branding.services import operating_oa_source as oa
 from deeplinkerp_branding.services import operating_sync_config as config
-from tests.test_operating_oa_source import approval
+from deeplinkerp_branding.tests._oa_fixture import approval
 
 NEW_CODE = "PROC-11111111-2222-3333-4444-555555555555"
 
