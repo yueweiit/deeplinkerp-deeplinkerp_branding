@@ -6,7 +6,6 @@ from collections import defaultdict
 from decimal import Decimal
 
 import frappe
-from custom_filters.warehouse_query import warehouse_location_code
 
 from .mexico_factory import (
 	BRANCHES,
@@ -41,6 +40,8 @@ def balance_rows():
 
 
 def warehouse_index():
+	from custom_filters.warehouse_query import warehouse_location_code
+
 	index = {}
 	for w in frappe.get_all(
 		"Warehouse",
@@ -163,6 +164,8 @@ def preview():
 
 
 def propose(b, catalog, locations):
+	from custom_filters.warehouse_query import warehouse_location_code
+
 	source = b.company
 	source_branch = branch_for(b.parent_warehouse, source)
 	slot = warehouse_location_code(b.warehouse_name) if source_branch else ""

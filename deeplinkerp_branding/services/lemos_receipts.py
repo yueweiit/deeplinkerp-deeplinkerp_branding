@@ -1,7 +1,6 @@
 """Resolve MES stock receipts to the actual supplying factory before the native receipt is created."""
 
 import frappe
-from custom_filters.warehouse_query import warehouse_location_code
 from frappe import _
 
 from .lemos_orders import company_account, single_order_producer
@@ -98,6 +97,8 @@ def route_native_receipt(data, order):
 
 
 def receipt_locations(data):
+	from custom_filters.warehouse_query import warehouse_location_code
+
 	owner = data.get("company")
 	if owner not in SUFFIX:
 		return

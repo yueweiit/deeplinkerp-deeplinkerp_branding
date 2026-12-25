@@ -3,7 +3,6 @@
 import json
 
 import frappe
-from custom_filters.warehouse_query import warehouse_location_code
 from frappe import _
 from frappe.utils import flt
 
@@ -64,6 +63,8 @@ def before_detach_mes_details(doc):
 
 
 def target_warehouse(name, owner, locations, stage="material", verified=False):
+	from custom_filters.warehouse_query import warehouse_location_code
+
 	if not name:
 		return name
 	old = frappe.db.get_value(

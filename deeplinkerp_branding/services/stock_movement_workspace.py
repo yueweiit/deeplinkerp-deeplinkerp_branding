@@ -4,7 +4,6 @@ from collections import Counter, defaultdict
 from datetime import date
 
 import frappe
-from custom_filters.warehouse_query import stock_entry_location_labels
 from frappe.model import get_permitted_fields
 from frappe.permissions import get_role_permissions, get_user_permissions
 from frappe.utils import cint
@@ -106,6 +105,8 @@ def _masters(dt, names, fields):
 
 
 def _location_map(names):
+	from custom_filters.warehouse_query import stock_entry_location_labels
+
 	leaves = _masters("Warehouse", names, {"warehouse_name", "parent_warehouse"})
 	parents = _masters(
 		"Warehouse", [r.parent_warehouse for r in leaves.values()], {"warehouse_name", "parent_warehouse"}
