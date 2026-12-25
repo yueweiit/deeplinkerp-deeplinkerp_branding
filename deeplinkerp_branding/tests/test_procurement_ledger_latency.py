@@ -4,12 +4,13 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 import frappe
+from overseas_costing.integrations.dingtalk_approval_source import ApprovalSourceConfig
 from psycopg.errors import ConnectionTimeout
 from redis.exceptions import LockError
 
-from deeplinkerp_branding.services import operating_expenses, procurement_ledger as ledger
+from deeplinkerp_branding.services import operating_expenses
+from deeplinkerp_branding.services import procurement_ledger as ledger
 from deeplinkerp_branding.services import procurement_sourcing_queue as queue
-from overseas_costing.integrations.dingtalk_approval_source import ApprovalSourceConfig
 
 
 class TestLedgerLatency(TestCase):
@@ -18,8 +19,9 @@ class TestLedgerLatency(TestCase):
 			queue._ledger_timing.get()["index_error"] = True
 			return {"rows": [{"purchase_type": None}, {"purchase_type": "Daily"}]}
 
-		with patch.object(ledger, "_ledger", side_effect=read), patch.object(
-			frappe.local, "form_dict", frappe._dict(cmd=ledger.__name__ + ".ledger")
+		with (
+			patch.object(ledger, "_ledger", side_effect=read),
+			patch.object(frappe.local, "form_dict", frappe._dict(cmd=ledger.__name__ + ".ledger")),
 		):
 			result = ledger.ledger("Goods")
 			self.assertTrue(result["dingtalk_unavailable"])
@@ -53,9 +55,11 @@ class TestLedgerLatency(TestCase):
 		cache = MagicMock()
 		cache.get_value.return_value = None
 		cache.lock.return_value.__enter__.side_effect = LockError("held")
-		with patch.object(frappe, "cache", cache), patch.object(
-			ledger, "_ledger", side_effect=lambda stream: queue._source_index()
-		), patch.object(frappe.local, "form_dict", frappe._dict(cmd=ledger.__name__ + ".ledger")):
+		with (
+			patch.object(frappe, "cache", cache),
+			patch.object(ledger, "_ledger", side_effect=lambda stream: queue._source_index()),
+			patch.object(frappe.local, "form_dict", frappe._dict(cmd=ledger.__name__ + ".ledger")),
+		):
 			with self.assertRaises(LockError):
 				ledger.ledger("Production")
 			self.assertLessEqual(cache.lock.call_args.kwargs["blocking_timeout"], 1)

@@ -66,9 +66,7 @@ previous_frappe = sys.modules.get("frappe")
 sys.modules["frappe"] = FAKE_FRAPPE
 try:
 	try:
-		interface_mode = importlib.import_module(
-			"deeplinkerp_branding.deeplinkerp_branding.interface_mode"
-		)
+		interface_mode = importlib.import_module("deeplinkerp_branding.deeplinkerp_branding.interface_mode")
 	except ModuleNotFoundError:
 		interface_mode = None
 finally:
@@ -118,22 +116,16 @@ class InterfaceModeTest(unittest.TestCase):
 
 	def test_valid_user_override_wins_and_invalid_stored_value_is_ignored(self):
 		FAKE_FRAPPE.db.company_default = "classic"
-		FAKE_FRAPPE.defaults.values[
-			("employee@example.com", interface_mode.USER_OVERRIDE_KEY)
-		] = "dl"
+		FAKE_FRAPPE.defaults.values[("employee@example.com", interface_mode.USER_OVERRIDE_KEY)] = "dl"
 		self.assertEqual(interface_mode.get_interface_mode_payload()["effective_mode"], "dl")
 
-		FAKE_FRAPPE.defaults.values[
-			("employee@example.com", interface_mode.USER_OVERRIDE_KEY)
-		] = "legacy"
+		FAKE_FRAPPE.defaults.values[("employee@example.com", interface_mode.USER_OVERRIDE_KEY)] = "legacy"
 		payload = interface_mode.get_interface_mode_payload()
 		self.assertIsNone(payload["user_override"])
 		self.assertEqual(payload["effective_mode"], "classic")
 
 	def test_follow_company_clears_only_the_current_user_override(self):
-		FAKE_FRAPPE.defaults.values[
-			("employee@example.com", interface_mode.USER_OVERRIDE_KEY)
-		] = "classic"
+		FAKE_FRAPPE.defaults.values[("employee@example.com", interface_mode.USER_OVERRIDE_KEY)] = "classic"
 
 		payload = interface_mode.set_user_navigation_mode("follow_company")
 

@@ -19,18 +19,43 @@ validate_order = orders.validate_order
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def list_requests(status: str | None = None, source_type: str | None = None, start: int = 0,
-		page_length: int = 50, company: str | None = None, search: str | None = None, coverage: str | None = None,
-		erp_quotes: bool = False, desk_stage: str | None = None, purchase_type: str | None = None):
-	return read.queue(status, source_type, start, page_length, company, search, coverage, erp_quotes, desk_stage, purchase_type)
+def list_requests(
+	status: str | None = None,
+	source_type: str | None = None,
+	start: int = 0,
+	page_length: int = 50,
+	company: str | None = None,
+	search: str | None = None,
+	coverage: str | None = None,
+	erp_quotes: bool = False,
+	desk_stage: str | None = None,
+	purchase_type: str | None = None,
+):
+	return read.queue(
+		status,
+		source_type,
+		start,
+		page_length,
+		company,
+		search,
+		coverage,
+		erp_quotes,
+		desk_stage,
+		purchase_type,
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_request(name: str, with_codes: bool = False):
 	view = _request_detail(name)
-	if (with_codes and not view.get("service") and any(not line["item_code"] for line in view["lines"])
-		and {"confirm_item", "correct_request", "continue_purchase"}.intersection(view["actions"])):
+	if (
+		with_codes
+		and not view.get("service")
+		and any(not line["item_code"] for line in view["lines"])
+		and {"confirm_item", "correct_request", "continue_purchase"}.intersection(view["actions"])
+	):
 		from .procurement_sourcing_bulk import code_preview
+
 		view["code_preview"] = code_preview(view)
 	return view
 
@@ -40,20 +65,32 @@ def _request_detail(name):
 	if name.startswith((read.worklist.LIVE_PREFIX, read.worklist.HISTORY_PREFIX)):
 		rec.require_buyer()
 		from . import purchase_source_service as service
-		source = frappe.db.get_value(service.DOCTYPE, {service.SOURCE_ID_FIELD: read.worklist.mirror_identity(name)}, "name")
+
+		source = frappe.db.get_value(
+			service.DOCTYPE, {service.SOURCE_ID_FIELD: read.worklist.mirror_identity(name)}, "name"
+		)
 		native = rec.key_for("OA", source) if source else None
 		if native and frappe.db.exists(rec.REQUEST, native):
 			doc, state = rec.load_request(native)
-			if state.get("oa_handoff") and (doc.status == "Ordered" or native not in read.worklist.inactive_adoptions()):
+			if state.get("oa_handoff") and (
+				doc.status == "Ordered" or native not in read.worklist.inactive_adoptions()
+			):
 				return read.detail(doc, state)
 		return read.detail(*read.worklist.source_detail(name))
 	doc, state = rec.load_request(name)
-	if (doc.source_type == "OA" and doc.status != "Ordered" and read.worklist.managed(doc.source_name)
-		and (not state.get("oa_handoff") or name in read.worklist.inactive_adoptions())):
+	if (
+		doc.source_type == "OA"
+		and doc.status != "Ordered"
+		and read.worklist.managed(doc.source_name)
+		and (not state.get("oa_handoff") or name in read.worklist.inactive_adoptions())
+	):
 		from . import purchase_source_service as service
+
 		sid = frappe.db.get_value(service.DOCTYPE, doc.source_name, service.SOURCE_ID_FIELD)
 		if sid and not read.worklist._linked_sources([doc.source_name], include_cancelled=True):
-			return read.detail(*read.worklist.source_detail(read.worklist.LIVE_PREFIX + sid.removeprefix("oa:")))
+			return read.detail(
+				*read.worklist.source_detail(read.worklist.LIVE_PREFIX + sid.removeprefix("oa:"))
+			)
 		doc.eligible, doc.ding_stage = 0, "history"
 	return read.detail(doc, state)
 
@@ -61,8 +98,15 @@ def _request_detail(name):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
-def create_manual(company: str, lines: list | str, operation_id: str, due_date: str | None = None,
-		currency: str | None = None, title: str | None = None, contract: dict | str | None = None):
+def create_manual(
+	company: str,
+	lines: list | str,
+	operation_id: str,
+	due_date: str | None = None,
+	currency: str | None = None,
+	title: str | None = None,
+	contract: dict | str | None = None,
+):
 	rec.require_buyer()
 	if not rec.can_write():
 		terms.denied()
@@ -70,17 +114,39 @@ def create_manual(company: str, lines: list | str, operation_id: str, due_date: 
 	key = rec.key_for("Manual", rec.encode([frappe.session.user, operation_id]))
 	frappe.db.get_value("User", frappe.session.user, "name", for_update=True)
 	# Keep idempotent retries of old requests, including after group purchasing is activated.
-	if not frappe.db.exists(rec.REQUEST, key) and frappe.get_meta("Company").has_field("custom_group_procurement_enabled"):
+	if not frappe.db.exists(rec.REQUEST, key) and frappe.get_meta("Company").has_field(
+		"custom_group_procurement_enabled"
+	):
 		from . import procurement_group
-		result = procurement_group.create(company, [dict(r, beneficiary_company=company, goods_type="Material")
-			for r in terms.rows(lines)], operation_id, title or company, due_date, currency, contract=contract)
+
+		result = procurement_group.create(
+			company,
+			[dict(r, beneficiary_company=company, goods_type="Material") for r in terms.rows(lines)],
+			operation_id,
+			title or company,
+			due_date,
+			currency,
+			contract=contract,
+		)
 		return get_request(result["name"])
-	return _legacy_manual(company, lines, operation_id, due_date, currency, title, require_demand=True, contract=contract)
+	return _legacy_manual(
+		company, lines, operation_id, due_date, currency, title, require_demand=True, contract=contract
+	)
 
 
 @procurement_entry
 @rec.atomic
-def _legacy_manual(company, lines, operation_id, due_date=None, currency=None, title=None, *, require_demand=False, contract=None):
+def _legacy_manual(
+	company,
+	lines,
+	operation_id,
+	due_date=None,
+	currency=None,
+	title=None,
+	*,
+	require_demand=False,
+	contract=None,
+):
 	# Replay existing records and exercise their unchanged approval contract in the native test suite.
 	rec.require_buyer()
 	if not rec.can_write():
@@ -92,8 +158,13 @@ def _legacy_manual(company, lines, operation_id, due_date=None, currency=None, t
 	doc.currency = _native("Currency", currency).name if currency else None
 	doc.due_date, doc.title = terms.iso_date(due_date), terms.plain(title)
 	state["lines"] = terms.source_lines(lines, manual=True)
-	basis = {"company": doc.company, "currency": doc.currency, "due_date": doc.due_date, "title": doc.title,
-		"lines": [l["source"] for l in state["lines"]]}
+	basis = {
+		"company": doc.company,
+		"currency": doc.currency,
+		"due_date": doc.due_date,
+		"title": doc.title,
+		"lines": [l["source"] for l in state["lines"]],
+	}
 	if frappe.db.get_value(rec.REQUEST, key, "name", for_update=True):
 		existing, saved = rec.load_request(key, write=True)
 		if saved.get("manual_input") != basis:
@@ -101,7 +172,8 @@ def _legacy_manual(company, lines, operation_id, due_date=None, currency=None, t
 		return read.detail(existing, saved)
 	state["manual_input"] = basis
 	if require_demand and frappe.conf.get("procurement_settlement_start"):
-		from .procurement_contracts import declare, DEMAND
+		from .procurement_contracts import DEMAND, declare
+
 		declare(DEMAND, key, contract)
 	if require_demand:
 		doc.title = terms.plain(title, required=True)
@@ -118,6 +190,7 @@ def _legacy_manual(company, lines, operation_id, due_date=None, currency=None, t
 @frappe.whitelist(methods=["GET"])
 def list_shortages():
 	from .procurement_sourcing_shortages import worklist
+
 	return worklist()
 
 
@@ -126,14 +199,19 @@ def list_shortages():
 @rec.atomic
 def submit_shortages(lines: list | str, contract: dict | str | None = None):
 	from .procurement_sourcing_shortages import submit
+
 	return submit(terms.rows(lines), contract)
 
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
-def correct_request(name: str, company: str | None = None, lines: list | str | None = None,
-		add_lines: list | str | None = None):
+def correct_request(
+	name: str,
+	company: str | None = None,
+	lines: list | str | None = None,
+	add_lines: list | str | None = None,
+):
 	doc, state = rec.load_request(name, write=True, quote=True)
 	if doc.get("group_request"):
 		terms.fail("Use the purchasing item confirmation for group requisitions.")
@@ -144,36 +222,66 @@ def correct_request(name: str, company: str | None = None, lines: list | str | N
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
-def save_offer(name: str, line_key: str, supplier: str, currency: str, rate: float | str,
-		note: str | None = None, lead_days: int | str | None = None, valid_until: str | None = None,
-		unit_extra: float | str | None = None, supplier_quotation: str | None = None,
-		supplier_quotation_item: str | None = None, demand_revision: str | None = None, monthly: dict | str | None = None,
-		quote_version: str | None = None, previous: str | None = None):
+def save_offer(
+	name: str,
+	line_key: str,
+	supplier: str,
+	currency: str,
+	rate: float | str,
+	note: str | None = None,
+	lead_days: int | str | None = None,
+	valid_until: str | None = None,
+	unit_extra: float | str | None = None,
+	supplier_quotation: str | None = None,
+	supplier_quotation_item: str | None = None,
+	demand_revision: str | None = None,
+	monthly: dict | str | None = None,
+	quote_version: str | None = None,
+	previous: str | None = None,
+):
 	doc, state = _working(name, price_only=True)
 	if quote_version is not None:
 		if str(doc.modified) != quote_version:
 			terms.fail("The quotation changed. Refresh before replacing this price.")
-		if previous and not any(o["id"] == previous and not o.get("superseded") and
-				(o["line_key"], o["supplier"], o["currency"]) == (line_key, supplier, currency) for o in state["offers"]):
+		if previous and not any(
+			o["id"] == previous
+			and not o.get("superseded")
+			and (o["line_key"], o["supplier"], o["currency"]) == (line_key, supplier, currency)
+			for o in state["offers"]
+		):
 			terms.fail("The quotation changed. Refresh before replacing this price.")
 	if bool(supplier_quotation) != bool(supplier_quotation_item):
 		terms.fail("Provide both the native quotation and its item row.")
 	values = terms.offer_terms(supplier, currency, rate, note, lead_days, valid_until, unit_extra)
 	if monthly:
 		from .procurement_service_contracts import contract_plan
+
 		if not doc.company:
 			terms.fail("The original contract or its registered limits differ.")
 
 		plan = contract_plan(doc, state, values, monthly)
 		values.update(monthly=plan, valid_until=plan["end"])
-	offer, replaces = _record_offer(doc, state, line_key, demand_revision, values, supplier_quotation, supplier_quotation_item)
+	offer, replaces = _record_offer(
+		doc, state, line_key, demand_revision, values, supplier_quotation, supplier_quotation_item
+	)
 	if replaces is not None:
 		rec.persist_user_terms(doc, state, "save_offer", offer=offer, replaces=replaces)
 	return read.detail(doc, state)
 
 
-def _record_offer(doc, state, line_key, demand_revision, values, supplier_quotation=None, supplier_quotation_item=None,
-		*, batch=False, expected_id=None, inactive=()):
+def _record_offer(
+	doc,
+	state,
+	line_key,
+	demand_revision,
+	values,
+	supplier_quotation=None,
+	supplier_quotation_item=None,
+	*,
+	batch=False,
+	expected_id=None,
+	inactive=(),
+):
 	line = terms.by_key(state["lines"], "key", line_key)
 	if state.get(demand.KEY):
 		if demand_revision != state[demand.KEY]["revision"]:
@@ -181,8 +289,13 @@ def _record_offer(doc, state, line_key, demand_revision, values, supplier_quotat
 		terms.item_terms(line)
 		terms.number(line["qty"], "qty", positive=True)
 	terms.check_offer(values)
-	previous = [o for o in state["offers"] if not o.get("superseded") and
-		(o["line_key"], o["supplier"], o["currency"]) == (line_key, values["supplier"], values["currency"])]
+	previous = [
+		o
+		for o in state["offers"]
+		if not o.get("superseded")
+		and (o["line_key"], o["supplier"], o["currency"])
+		== (line_key, values["supplier"], values["currency"])
+	]
 	if batch and previous:
 		# The spreadsheet edits only the rate. Keep conditions from the current offer.
 		old = previous[-1]
@@ -195,13 +308,27 @@ def _record_offer(doc, state, line_key, demand_revision, values, supplier_quotat
 	for old in previous:
 		if old["id"] in inactive:
 			continue
-		if (old.get("monthly") == values.get("monthly") and all(old.get(k) == v for k, v in values.items()) and (not supplier_quotation or
-				(old.get("supplier_quotation"), old.get("supplier_quotation_item")) == (supplier_quotation, supplier_quotation_item))):
+		if (
+			old.get("monthly") == values.get("monthly")
+			and all(old.get(k) == v for k, v in values.items())
+			and (
+				not supplier_quotation
+				or (old.get("supplier_quotation"), old.get("supplier_quotation_item"))
+				== (supplier_quotation, supplier_quotation_item)
+			)
+		):
 			if not old.get("supplier_quotation") and quotations.quote_for(doc, line, old):
 				return old, []
 			return old, None
-	offer = {**values, "id": frappe.generate_hash(length=20), "line_key": line_key, "origin": "Buyer",
-		"by": frappe.session.user, "supplier_quotation": supplier_quotation, "supplier_quotation_item": supplier_quotation_item}
+	offer = {
+		**values,
+		"id": frappe.generate_hash(length=20),
+		"line_key": line_key,
+		"origin": "Buyer",
+		"by": frappe.session.user,
+		"supplier_quotation": supplier_quotation,
+		"supplier_quotation_item": supplier_quotation_item,
+	}
 	rec.require_write_scope(doc, {"lines": [line], "offers": [offer]})
 	if previous and not supplier_quotation and previous[-1]["id"] not in inactive:
 		quotations.revise_draft(doc, line, offer, previous[-1])
@@ -241,7 +368,11 @@ def checked_offer(doc, state, line, offer_id):
 
 def _choose(doc, state, line, offer, reason, splits=None):
 	offer_id = None if splits else offer["id"]
-	if (line["selected_offer"], line.get("selection_reason"), line.get("splits")) != (offer_id, reason, splits):
+	if (line["selected_offer"], line.get("selection_reason"), line.get("splits")) != (
+		offer_id,
+		reason,
+		splits,
+	):
 		rec.reopen(doc, state)
 		terms.clear_selection(line)
 		if splits:
@@ -259,12 +390,15 @@ def _choose(doc, state, line, offer, reason, splits=None):
 def submit_selection(name: str):
 	doc, state = _working(name)
 	from .procurement_agency import require_offer
+
 	require_offer(doc, state)
 	from .procurement_group_routes import configured
+
 	people = configured(doc, state, "award")
 	routing = None
 	if doc.get("group_request"):
 		from .procurement_group import prepare_submission
+
 		routing = prepare_submission(doc, state, explicit=bool(people))
 	snapshot = terms.selection(doc, state)
 	lines = {line["key"]: line for line in state["lines"]}
@@ -279,12 +413,24 @@ def submit_selection(name: str):
 		makers.update([quote["owner"], quote["modified_by"]])
 	for row in snapshot["rows"]:
 		makers.update([row["by"], row["selected_by"]])
-	state["submission"] = {"by": frappe.session.user, "at": now(), "makers": sorted(m for m in makers if m),
+	state["submission"] = {
+		"by": frappe.session.user,
+		"at": now(),
+		"makers": sorted(m for m in makers if m),
 		"submission_id": frappe.generate_hash(length=32),
-		"snapshot": snapshot, "quote_evidence": native_evidence}
-	if (not doc.group_request and doc.company and not state.get("service") and not state.get("unit")
-		and (state.get("supplier_plan", {}).get("ids") == [r["id"] for r in snapshot["rows"]]
-			or any(line.get("splits") for line in state["lines"]))):
+		"snapshot": snapshot,
+		"quote_evidence": native_evidence,
+	}
+	if (
+		not doc.group_request
+		and doc.company
+		and not state.get("service")
+		and not state.get("unit")
+		and (
+			state.get("supplier_plan", {}).get("ids") == [r["id"] for r in snapshot["rows"]]
+			or any(line.get("splits") for line in state["lines"])
+		)
+	):
 		state["submission"]["split_on_approval"] = True
 	if state.get("service"):
 		from .procurement_service_contracts import validate_plan
@@ -349,7 +495,9 @@ def _review_quotation(doc, state, decision):
 		rec.assert_current(doc, state)
 	if decision == "Approve":
 		if state["submission"]["quote_evidence"] != quotations.review_evidence(state["offers"]):
-			terms.fail("A supplier quotation changed after submission. Reopen and submit the selection again.")
+			terms.fail(
+				"A supplier quotation changed after submission. Reopen and submit the selection again."
+			)
 		snapshot = state["submission"]["snapshot"]
 		if snapshot != terms.selection(doc, state):
 			terms.fail("The submitted selection changed. Submit a new selection.")
@@ -380,6 +528,7 @@ def create_draft_orders(name: str, company: str = "", submission_id: str = "", w
 	doc, state = rec.load_request(name, write=True)
 	if state.get("unit") and not doc.orders:
 		from .bu_procurement import bind_company
+
 		if warehouse and state.get("service"):
 			terms.fail("A service request cannot contain stock items.")
 		bind_company(doc, state, company, submission_id)
@@ -392,6 +541,7 @@ def create_draft_orders(name: str, company: str = "", submission_id: str = "", w
 def _working(name, *, price_only=False):
 	doc, state = rec.load_request(name, write=True, quote=True, price_only=price_only)
 	from .procurement_services import validate_lines
+
 	validate_lines(state)
 	demand.require_approved(doc, state)
 	rec.editable(doc)

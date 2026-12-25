@@ -21,7 +21,13 @@ def _line(line):
 		return "Other", None
 	if group in TRADE_GROUPS:
 		return "Trade", "Other"
-	if group == "IT" or "cat6网线" in name.casefold() or name.startswith(("移动硬盘", "笔记本电脑", "台式电脑", "Disco duro externo", "网线", "千兆USB转以太网适配器")):
+	if (
+		group == "IT"
+		or "cat6网线" in name.casefold()
+		or name.startswith(
+			("移动硬盘", "笔记本电脑", "台式电脑", "Disco duro externo", "网线", "千兆USB转以太网适配器")
+		)
+	):
 		return "Daily", "IT"
 	if group == "SP" and name.casefold().startswith(("marcatextos", "hojas blancas", "hisopos")):
 		return "Daily", "Office"
@@ -91,6 +97,7 @@ def _select(filters, supported):
 		for values in (include, exclude)
 	):
 		from frappe import _, throw
+
 		throw(_("不支持的采购类型。"))
 	return view, set(include), set(exclude)
 
@@ -108,7 +115,8 @@ def _buyers(names):
 	routes = defaultdict(set)
 	categories = {}
 	if frappe.db.exists("DocType", "DLP Sourcing Order"):
-		for name, buyer, category in frappe.db.sql("""
+		for name, buyer, category in frappe.db.sql(
+			"""
 			SELECT links.purchase_order,
 				COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(req.payload, '$.contract.by')), ''),
 					JSON_UNQUOTE(JSON_EXTRACT(req.payload, '$.allocation.buyer'))),
@@ -116,13 +124,19 @@ def _buyers(names):
 			FROM `tabDLP Sourcing Order` links
 			JOIN `tabDLP Sourcing Request` req ON req.name = links.parent
 			WHERE links.purchase_order IN %(orders)s
-		""", {"orders": names}):
+		""",
+			{"orders": names},
+		):
 			categories[name] = category
 			if buyer and buyer != "null":
 				routes[name].add(buyer)
 	# Open native assignments on the same, already authorized POs override any historical guess.
-	for name, buyer in frappe.get_all("ToDo", filters={"reference_type": "Purchase Order",
-		"reference_name": ["in", names], "status": "Open"}, fields=["reference_name", "allocated_to"], as_list=True):
+	for name, buyer in frappe.get_all(
+		"ToDo",
+		filters={"reference_type": "Purchase Order", "reference_name": ["in", names], "status": "Open"},
+		fields=["reference_name", "allocated_to"],
+		as_list=True,
+	):
 		if buyer and name not in categories:
 			routes[name].add(buyer)
 	return routes, categories
@@ -130,7 +144,9 @@ def _buyers(names):
 
 def _origins(orders):
 	import frappe
-	from . import logistics_orders as logistics, purchase_source_contract as contract
+
+	from . import logistics_orders as logistics
+	from . import purchase_source_contract as contract
 	from .purchase_payment_service import can_read_fields
 
 	if not orders:
@@ -139,18 +155,36 @@ def _origins(orders):
 	starts = logistics._origins(names)
 	scopes = {}
 	if can_read_fields("Purchase Order", {logistics.SCOPE}):
-		scopes = dict(frappe.get_list("Purchase Order", fields=["name", logistics.SCOPE],
-			filters={"name": ["in", names]}, as_list=True, limit_page_length=0))
-	suppliers = {row["supplier"] for row in orders.values() if row.get("supplier")} - set(contract.PENDING_SUPPLIERS)
+		scopes = dict(
+			frappe.get_list(
+				"Purchase Order",
+				fields=["name", logistics.SCOPE],
+				filters={"name": ["in", names]},
+				as_list=True,
+				limit_page_length=0,
+			)
+		)
+	suppliers = {row["supplier"] for row in orders.values() if row.get("supplier")} - set(
+		contract.PENDING_SUPPLIERS
+	)
 	countries = {}
 	if suppliers and frappe.has_permission("Supplier", "read") and can_read_fields("Supplier", {"country"}):
-		countries = dict(frappe.get_list("Supplier", fields=["name", "country"],
-			filters={"name": ["in", sorted(suppliers)]}, as_list=True, limit_page_length=0))
+		countries = dict(
+			frappe.get_list(
+				"Supplier",
+				fields=["name", "country"],
+				filters={"name": ["in", sorted(suppliers)]},
+				as_list=True,
+				limit_page_length=0,
+			)
+		)
 	china = set()
 	for name, row in orders.items():
 		values = {contract.oa.normalized(ref.execution_region) for ref in starts.get(name, [])}
-		regions = {"CN" if v in contract.EXECUTION_REGIONS and v.startswith(("中国", "china")) else "?"
-			for v in values}
+		regions = {
+			"CN" if v in contract.EXECUTION_REGIONS and v.startswith(("中国", "china")) else "?"
+			for v in values
+		}
 		if _china_order(regions, scopes.get(name), countries.get(row.get("supplier")), row.get("currency")):
 			china.add(name)
 	return china
@@ -158,13 +192,19 @@ def _origins(orders):
 
 def _details(names):
 	import frappe
+
 	from .purchase_payment_service import can_read_fields
 
 	lines = defaultdict(list)
 	fields = {"item_code", "item_name", "item_group"}
 	if can_read_fields("Purchase Order Item", fields, "Purchase Order"):
-		for line in frappe.get_list("Purchase Order Item", parent_doctype="Purchase Order",
-			fields=["parent", *sorted(fields)], filters={"parent": ["in", names]}, limit_page_length=0):
+		for line in frappe.get_list(
+			"Purchase Order Item",
+			parent_doctype="Purchase Order",
+			fields=["parent", *sorted(fields)],
+			filters={"parent": ["in", names]},
+			limit_page_length=0,
+		):
 			lines[line.parent].append(line)
 	return lines
 
@@ -172,12 +212,17 @@ def _details(names):
 def filter_orders(rows, filters):
 	import frappe
 	from frappe import _
-	from . import bu_procurement as bu, purchase_payment_service as pay
+
+	from . import bu_procurement as bu
+	from . import purchase_payment_service as pay
 
 	labels = {**pay.PURCHASE_TYPES, "Trade": "贸易商品"}
 	selection = _select(filters, labels)
-	orders = {r["name"]: r for r in rows if r["row_type"] == "purchase_order"
-		and (r.get("order_progress") or {}).get("state") != "restricted"}
+	orders = {
+		r["name"]: r
+		for r in rows
+		if r["row_type"] == "purchase_order" and (r.get("order_progress") or {}).get("state") != "restricted"
+	}
 	if not orders:
 		return rows if selection[0] == "all" and not selection[1] else []
 	names = sorted(orders)
@@ -188,8 +233,15 @@ def filter_orders(rows, filters):
 	legacy = {n: orders[n] for n in names if n not in linked and not buyers[n] and classes[n][1]}
 	recommended = set()
 	people = {user for users in buyers.values() for user in users}
-	display = dict(frappe.get_all("User", filters={"name": ["in", sorted(people)]},
-		fields=["name", "full_name"], as_list=True)) if people else {}
+	display = (
+		dict(
+			frappe.get_all(
+				"User", filters={"name": ["in", sorted(people)]}, fields=["name", "full_name"], as_list=True
+			)
+		)
+		if people
+		else {}
+	)
 	if legacy:
 		preview = bu._allocation_preview(bu._settings())
 		defaults = _rules(preview)
@@ -214,6 +266,8 @@ def filter_orders(rows, filters):
 		kind = "Mixed" if len(kinds) > 1 else next(iter(kinds))
 		row["purchase_type_label"] = _(labels.get(kind, labels["Other"]))
 		buyer = " / ".join(sorted(display.get(user) or _("已指定") for user in buyers[name]))
-		row["order_buyer"] = _("{0}（规则推荐）").format(buyer) if name in recommended else buyer or _("未指定")
+		row["order_buyer"] = (
+			_("{0}（规则推荐）").format(buyer) if name in recommended else buyer or _("未指定")
+		)
 		result.append(row)
 	return result

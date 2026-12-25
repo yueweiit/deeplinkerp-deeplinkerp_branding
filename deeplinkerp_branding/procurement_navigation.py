@@ -19,7 +19,11 @@ MATERIAL_REQUEST_TARGETS = {
 	"Material Request",
 	"Material Requests for which Supplier Quotations are not created",
 }
-TARGETS = {entry[2] for entry in ENTRIES} | {"Purchase Invoice", "procurement-quotations", "procurement-service-quotes"} | MATERIAL_REQUEST_TARGETS
+TARGETS = (
+	{entry[2] for entry in ENTRIES}
+	| {"Purchase Invoice", "procurement-quotations", "procurement-service-quotes"}
+	| MATERIAL_REQUEST_TARGETS
+)
 
 
 def _managed_link(row, targets):
@@ -29,7 +33,10 @@ def _managed_link(row, targets):
 	return (
 		target in targets
 		and row.get("doc_view") in (None, "", "List")
-		and not any(row.get(key) for key in ("filters", "route_options", "url", "navigate_to_tab", "restrict_to_domain"))
+		and not any(
+			row.get(key)
+			for key in ("filters", "route_options", "url", "navigate_to_tab", "restrict_to_domain")
+		)
 	)
 
 
@@ -88,7 +95,8 @@ def reconcile_workspace(doc, prefix="dlp-procurement-", entries=None, targets=No
 	shortcuts_to_add = [e for e in entries if entries is not ENTRIES or e[0] not in custom_labels]
 	changed = reconcile_links(doc, "links", entries=entries, targets=targets, anchor=anchor)
 	changed = (
-		reconcile_links(doc, "shortcuts", "type", entries=shortcuts_to_add, targets=targets, anchor=anchor) or changed
+		reconcile_links(doc, "shortcuts", "type", entries=shortcuts_to_add, targets=targets, anchor=anchor)
+		or changed
 	)
 	content = json.loads(doc.content or "[]")
 	labels.update(entry[0] for entry in entries)

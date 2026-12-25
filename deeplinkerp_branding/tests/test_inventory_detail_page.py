@@ -30,8 +30,8 @@ def run_js(body: str) -> dict:
 
 NATIVE_AUTOCOMPLETE_SETUP = f"""
 const fs=require('fs');
-const controls={json.dumps(str(FRAPPE_APP_ROOT / 'frappe/public/js/frappe/form/controls'))};
-const Awesomplete=require({json.dumps(str(FRAPPE_APP_ROOT / 'node_modules/awesomplete/awesomplete.js'))});
+const controls={json.dumps(str(FRAPPE_APP_ROOT / "frappe/public/js/frappe/form/controls"))};
+const Awesomplete=require({json.dumps(str(FRAPPE_APP_ROOT / "node_modules/awesomplete/awesomplete.js"))});
 global.__=text=>text;global.cstr=value=>String(value??'');
 global.frappe={{ui:{{form:{{}}}},run_serially:async tasks=>{{for(const task of tasks)await task();}}}};
 new Function('frappe',fs.readFileSync(controls+'/base_control.js','utf8'))(frappe);
@@ -57,8 +57,12 @@ function nativeAutocomplete(df){{
 
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
-def test_product_series_filter_searches_native_labels_and_keeps_formal_item_group_values(category: str) -> None:
-	result = run_js(NATIVE_AUTOCOMPLETE_SETUP + f"""
+def test_product_series_filter_searches_native_labels_and_keeps_formal_item_group_values(
+	category: str,
+) -> None:
+	result = run_js(
+		NATIVE_AUTOCOMPLETE_SETUP
+		+ f"""
 (async()=>{{
  const fields={{}},requests=[];
  const page=Object.assign(Object.create(inventory.InventoryDetailPage.prototype),{{
@@ -79,7 +83,8 @@ def test_product_series_filter_searches_native_labels_and_keeps_formal_item_grou
  await field.set_value('');
  console.log(JSON.stringify({{type:field.df.fieldtype,label:field.df.label,searches,selected,cleared:field.get_value(),requests}}));
 }})();
-""")
+"""
+	)
 	assert result["type"] == "Autocomplete"
 	assert result["label"] == ("物料组" if category == "material" else "产品")
 	assert result["searches"] == {
@@ -91,14 +96,22 @@ def test_product_series_filter_searches_native_labels_and_keeps_formal_item_grou
 	assert result["selected"] == "NWV Waveshell 薇武士"
 	assert result["cleared"] == ""
 	assert len(result["requests"]) == 2
-	assert result["requests"][0] == {"reset": True, "filters": {
-		"company": "YUEWEI MX", "item_group": "NWV Waveshell 薇武士", "only_with_stock": 0, "all_companies": 1,
-	}}
+	assert result["requests"][0] == {
+		"reset": True,
+		"filters": {
+			"company": "YUEWEI MX",
+			"item_group": "NWV Waveshell 薇武士",
+			"only_with_stock": 0,
+			"all_companies": 1,
+		},
+	}
 	assert "item_group" not in result["requests"][1]["filters"]
 
 
 def test_product_series_choices_preserve_input_and_selection_without_change_callbacks() -> None:
-	result = run_js(NATIVE_AUTOCOMPLETE_SETUP + """
+	result = run_js(
+		NATIVE_AUTOCOMPLETE_SETUP
+		+ """
 (async()=>{
  let changes=0;
  const field=nativeAutocomplete({fieldname:'item_group',options:[],change(){changes++;}});
@@ -110,12 +123,21 @@ def test_product_series_choices_preserve_input_and_selection_without_change_call
  field.$input.val(names[1]);page.setItemGroupOptions([]);
  console.log(JSON.stringify({typed,selected:field.get_value(),model:field.doc.item_group,changes,options:field.get_data()}));
 })();
-""")
-	assert result == {"typed": "亮甲", "selected": "NWV Waveshell 薇武士", "model": "NWV Waveshell 薇武士", "changes": 1, "options": []}
+"""
+	)
+	assert result == {
+		"typed": "亮甲",
+		"selected": "NWV Waveshell 薇武士",
+		"model": "NWV Waveshell 薇武士",
+		"changes": 1,
+		"options": [],
+	}
 
 
 def test_active_product_option_submits_code_and_detects_a_retired_selection() -> None:
-	result = run_js(NATIVE_AUTOCOMPLETE_SETUP + """
+	result = run_js(
+		NATIVE_AUTOCOMPLETE_SETUP
+		+ """
 (async()=>{
  const field=nativeAutocomplete({fieldname:'item_group',options:[]});
  const page=Object.assign(Object.create(inventory.InventoryDetailPage.prototype),{
@@ -130,14 +152,27 @@ def test_active_product_option_submits_code_and_detects_a_retired_selection() ->
  if(clear) await field.set_value('');
  console.log(JSON.stringify({filters,label,clear,newValue:field.get_value()}));
 })();
-""")
-	assert result == {"filters": {"company": "YUEWEI MX", "quick_lookup": 1,
-		"product_code": "NBB4030", "bom_usage_scope": "company"}, "label": "Rainbow 2.0 star · 亮甲星环", "clear": True, "newValue": ""}
+"""
+	)
+	assert result == {
+		"filters": {
+			"company": "YUEWEI MX",
+			"quick_lookup": 1,
+			"product_code": "NBB4030",
+			"bom_usage_scope": "company",
+		},
+		"label": "Rainbow 2.0 star · 亮甲星环",
+		"clear": True,
+		"newValue": "",
+	}
 
 
 @pytest.mark.parametrize("category", ("material", "finished_goods"))
 def test_linked_model_uses_committed_value_and_clears_only_when_product_has_no_match(category) -> None:
-	result = run_js(NATIVE_AUTOCOMPLETE_SETUP + f"const category={json.dumps(category)};\n" + """
+	result = run_js(
+		NATIVE_AUTOCOMPLETE_SETUP
+		+ f"const category={json.dumps(category)};\n"
+		+ """
 (async()=>{
  const changes=[],searches=[],fields={};
  const material=category==='material', productKey=material?'product_name':'product_code';
@@ -175,16 +210,21 @@ def test_linked_model_uses_committed_value_and_clears_only_when_product_has_no_m
  await product.set_value('C');
  console.log(JSON.stringify({whileTyping,compatible,changes,searches,model:fields.model.get_model_value()}));
 })();
-""")
+"""
+	)
 	assert result["whileTyping"] == result["compatible"] == "HR X6D 5G"
 	assert result["model"] == ""
 	product_key = "product_name" if category == "material" else "product_code"
 	assert [(request["scope"][product_key], request["value"]) for request in result["searches"]] == [
-		("B", "HR X6D 5G"), ("C", "HR X6D 5G")
+		("B", "HR X6D 5G"),
+		("C", "HR X6D 5G"),
 	]
 	assert result["changes"][-1]["filters"][product_key] == "C"
-	assert all(request["scope"]["warehouse"] == "Business warehouse" and
-		request["scope"]["business_unit"] == "BUMX004" for request in result["searches"])
+	assert all(
+		request["scope"]["warehouse"] == "Business warehouse"
+		and request["scope"]["business_unit"] == "BUMX004"
+		for request in result["searches"]
+	)
 	assert result["changes"][-1]["filters"]["warehouse"] == "Business warehouse"
 	if category == "material":
 		assert all("item_group" not in request["scope"] for request in result["searches"])
@@ -255,13 +295,32 @@ console.log(JSON.stringify({results, fallback, empty, queries, globalDefault:fra
 """)
 	assert result == {
 		"results": [
-			{"company": "Other Company", "field": "Other Company", "warehouseCompany": "Other Company", "warehouseGroupRestriction": None, "keyword": "", "requested": "Other Company"},
-			{"company": "Other Company", "field": "Other Company", "warehouseCompany": "Other Company", "warehouseGroupRestriction": None, "keyword": "", "requested": "Other Company"},
+			{
+				"company": "Other Company",
+				"field": "Other Company",
+				"warehouseCompany": "Other Company",
+				"warehouseGroupRestriction": None,
+				"keyword": "",
+				"requested": "Other Company",
+			},
+			{
+				"company": "Other Company",
+				"field": "Other Company",
+				"warehouseCompany": "Other Company",
+				"warehouseGroupRestriction": None,
+				"keyword": "",
+				"requested": "Other Company",
+			},
 		],
 		"fallback": "Other Company",
 		"empty": "",
-		"queries": [{"method": "deeplinkerp_branding.services.inventory_page_defaults.get_defaults", "category": category}
-			for category in ["material", "finished_goods", "finished_goods", "finished_goods"]],
+		"queries": [
+			{
+				"method": "deeplinkerp_branding.services.inventory_page_defaults.get_defaults",
+				"category": category,
+			}
+			for category in ["material", "finished_goods", "finished_goods", "finished_goods"]
+		],
 		"globalDefault": "Other Company",
 	}
 
@@ -282,14 +341,27 @@ const page=Object.assign(Object.create(prototype),{
 });
 (async()=>{await page.clearFilters();console.log(JSON.stringify({calls,callbacks,...last}));})();
 """)
-	assert result == {"calls": 1, "callbacks": 0, "reset": True, "active": 0,
-		"keyword": "", "pageLength": 200, "onlyStock": 0}
+	assert result == {
+		"calls": 1,
+		"callbacks": 0,
+		"reset": True,
+		"active": 0,
+		"keyword": "",
+		"pageLength": 200,
+		"onlyStock": 0,
+	}
 
 
-@pytest.mark.parametrize("category,company,positive", [
-	("material", "YUEWEI MX", True), ("semi_finished", "YUEWEI MX", True),
-	("finished_goods", "YUEWEI MX", False), ("mold", "YUEWEI MX", False), ("material", "Other", False),
-])
+@pytest.mark.parametrize(
+	"category,company,positive",
+	[
+		("material", "YUEWEI MX", True),
+		("semi_finished", "YUEWEI MX", True),
+		("finished_goods", "YUEWEI MX", False),
+		("mold", "YUEWEI MX", False),
+		("material", "Other", False),
+	],
+)
 def test_stock_filter_on_open_opt_out_and_reset(category, company, positive):
 	result = run_js(f"""
 const company={json.dumps(company)};
@@ -344,7 +416,8 @@ Promise.all(["semi_finished","finished_goods","material","mold"].map(getPage)).t
 	assert result == [
 		[["", "paint", "components", "review"], "review", None, None],
 		[["", "review"], "review", None, None],
-		None, None,
+		None,
+		None,
 	]
 
 
@@ -429,17 +502,22 @@ def test_shared_page_uses_integer_page_size_and_only_opens_an_unsaved_stock_entr
 	assert "prepare_inventory_stock_entry" in source
 	assert 'frappe.set_route("Form", "Stock Entry"' in source
 	assert "overseas_costing.services.inventory_location_service" not in source
-	assert "this.resetSelection();" not in source.split("async refresh(", 1)[1].split("renderPager(payload)", 1)[0]
+	assert (
+		"this.resetSelection();"
+		not in source.split("async refresh(", 1)[1].split("renderPager(payload)", 1)[0]
+	)
 	assert '__("物料移动 ({0})", [this.selected.size])' in source
 	assert "this.movementActionDataLabel" not in source
 	assert ".menu-item-label" not in source
-	assert 'aria-disabled' in source
+	assert "aria-disabled" in source
 	for forbidden in (".insert(", ".save(", ".submit(", "frappe.client.insert"):
 		assert forbidden not in source
 
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
-def test_inventory_quick_actions_open_native_drafts_only_with_current_permissions_and_company(category: str) -> None:
+def test_inventory_quick_actions_open_native_drafts_only_with_current_permissions_and_company(
+	category: str,
+) -> None:
 	result = run_js(
 		f"""
 const opened=[], handlers={{}};
@@ -481,7 +559,10 @@ console.log(JSON.stringify({{visible,hidden,opened,blockedByCompany,blockedBySer
 		"hidden": {"item": True, "receipt": True},
 		"opened": [
 			["Item"],
-			["Stock Entry", {"company": "C1", "stock_entry_type": "Material Receipt", "purpose": "Material Receipt"}],
+			[
+				"Stock Entry",
+				{"company": "C1", "stock_entry_type": "Material Receipt", "purpose": "Material Receipt"},
+			],
 		],
 		"blockedByCompany": True,
 		"blockedByServer": True,
@@ -524,10 +605,21 @@ global.frappe={model:{can_create:()=>true},ui:{form:{QuickEntryForm:NativeQuickE
 		"doctype": "Item",
 		"size": "large",
 		"names": [
-			"inventory_item_basic", "item_code", "custom_specifications", "inventory_item_basic_column",
-			"item_group", "custom_sku", "inventory_item_identifiers", "custom_dpci", "custom_external_code",
-			"custom_short_name", "custom_mnemonic_code", "inventory_item_identifiers_column",
-			"custom_item_classification", "custom_original_identifier_alias", "custom_item_short_name",
+			"inventory_item_basic",
+			"item_code",
+			"custom_specifications",
+			"inventory_item_basic_column",
+			"item_group",
+			"custom_sku",
+			"inventory_item_identifiers",
+			"custom_dpci",
+			"custom_external_code",
+			"custom_short_name",
+			"custom_mnemonic_code",
+			"inventory_item_identifiers_column",
+			"custom_item_classification",
+			"custom_original_identifier_alias",
+			"custom_item_short_name",
 		],
 		"mesLabel": "MES 物料简称",
 		"originalLabel": "custom_item_short_name",
@@ -537,9 +629,7 @@ global.frappe={model:{can_create:()=>true},ui:{form:{QuickEntryForm:NativeQuickE
 
 def test_reset_selection_clears_visible_row_and_header_checkboxes() -> None:
 	source = SHARED_JS.read_text(encoding="utf-8")
-	reset_selection = source.split("resetSelection() {", 1)[1].split(
-		"updateSelectionUi() {", 1
-	)[0]
+	reset_selection = source.split("resetSelection() {", 1)[1].split("updateSelectionUi() {", 1)[0]
 
 	assert '"[data-selection-key], [data-select-current-page]"' in reset_selection
 	assert '$selectionInputs.prop("checked", false);' in reset_selection
@@ -566,7 +656,10 @@ global.frappe={msgprint(){},call:async()=>({message:{bom_usage_scope:'all_compan
 
 
 def test_product_series_selection_refresh_and_export_keep_the_same_filter() -> None:
-	result = run_js(LIFECYCLE_SETUP + NATIVE_AUTOCOMPLETE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ NATIVE_AUTOCOMPLETE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage(),requests=[],names=['NBA Rainbow 亮甲','NWV Waveshell 薇武士'];let downloads=0;
  page.allCompanies=true;page.start=20;
@@ -583,7 +676,8 @@ def test_product_series_selection_refresh_and_export_keep_the_same_filter() -> N
  await page.exportExcel();await page.fields.item_group.set_value('');
  console.log(JSON.stringify({selected,requests,downloads,options:page.fields.item_group.get_data().map(item=>item.value)}));
 })();
-""")
+"""
+	)
 	assert result["selected"] == "NWV Waveshell 薇武士"
 	assert result["options"] == ["NBA Rainbow 亮甲", "NWV Waveshell 薇武士"]
 	assert result["downloads"] == 1
@@ -597,7 +691,9 @@ def test_product_series_selection_refresh_and_export_keep_the_same_filter() -> N
 
 
 def test_material_page_reads_live_stock_without_snapshot_controls_or_summary() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage();page.config.category='material';page.isMaterial=false;
  let summary='';const originalFind=page.$root.find;
@@ -609,16 +705,20 @@ def test_material_page_reads_live_stock_without_snapshot_controls_or_summary() -
  console.log(JSON.stringify({method:request.method,category:request.args.category,
   hasSnapshot:Object.hasOwn(request.args.filters,'snapshot_key'),summary}));
 })();
-""")
+"""
+	)
 	assert result == {
 		"method": "deeplinkerp_branding.services.inventory_detail_service.get_inventory_detail_page",
-		"category": "material", "hasSnapshot": False,
+		"category": "material",
+		"hasSnapshot": False,
 		"summary": "ERP 实时库存 · 0 个物料仓库组 · 当前 0 条",
 	}
 
 
 def test_pending_inventory_auto_refresh_updates_selection_and_disposes_stale_page():
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const handlers=new Map(),timers=new Map();let tick=0,calls=0;
  global.setTimeout=fn=>{timers.set(++tick,fn);return tick};global.clearTimeout=id=>timers.delete(id);
@@ -637,16 +737,24 @@ def test_pending_inventory_auto_refresh_updates_selection_and_disposes_stale_pag
  resolve({message:{bom_usage_scope:'all_companies',company:'C1',groups:[group('STALE')],can_create_stock_entry:true}});await pending;
  console.log(JSON.stringify({subscribed,scheduled,failed,completed,disposed:{handlers:handlers.size,timers:timers.size,code:page.currentGroups[0].item_code},calls}));
 })();
-""")
-	assert result == {"subscribed": True, "scheduled": 1,
+"""
+	)
+	assert result == {
+		"subscribed": True,
+		"scheduled": 1,
 		"failed": {"stage": "waiting_inventory", "blocked": True, "rows": 1},
 		"completed": {"size": 1, "reversal": None, "canMove": True, "timers": 0},
-		"disposed": {"handlers": 0, "timers": 0, "code": "B"}, "calls": 2}
+		"disposed": {"handlers": 0, "timers": 0, "code": "B"},
+		"calls": 2,
+	}
 
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
 def test_actual_refresh_retains_selection_across_search_filter_paging_and_errors(category: str) -> None:
-	result = run_js(LIFECYCLE_SETUP + f"const category={json.dumps(category)};\n" + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ f"const category={json.dumps(category)};\n"
+		+ """
 (async()=>{
  const {page,values}=makePage();
  page.config.category=category;page.isMaterial=false;page.isMaterialCategory=category==='material';page.setSnapshotOptions=()=>{};
@@ -664,12 +772,15 @@ def test_actual_refresh_retains_selection_across_search_filter_paging_and_errors
  page.resetSelection();
  console.log(JSON.stringify({count,offpage,failure,reset:page.selected.size}));
 })();
-""")
+"""
+	)
 	assert result == {"count": 2, "offpage": ["A"], "failure": {"count": 1, "permission": False}, "reset": 0}
 
 
 def test_company_switch_cancel_keeps_filters_and_selections_and_ignores_pending_response() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page,values}=makePage();
  page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
@@ -691,12 +802,26 @@ def test_company_switch_cancel_keeps_filters_and_selections_and_ignores_pending_
   count:page.selected.size,effective:page.effectiveCompany,groups:page.currentGroups.length,
   movable:page.canMoveSelection(),loading:page.loading,recoveryCompany,recovering}));
 })();
-""")
-	assert result == {"pending": {"company": "C1", "warehouse": "W1", "loading": True}, "company": "C1", "warehouse": "W1", "count": 1, "effective": "C1", "groups": 1, "movable": True, "loading": False, "recoveryCompany": "C1", "recovering": {"loading": True, "movable": False}}
+"""
+	)
+	assert result == {
+		"pending": {"company": "C1", "warehouse": "W1", "loading": True},
+		"company": "C1",
+		"warehouse": "W1",
+		"count": 1,
+		"effective": "C1",
+		"groups": 1,
+		"movable": True,
+		"loading": False,
+		"recoveryCompany": "C1",
+		"recovering": {"loading": True, "movable": False},
+	}
 
 
 def test_clearing_company_restores_the_selected_company_without_querying_another() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page,values}=makePage();
  let calls=0,message;
@@ -706,12 +831,15 @@ def test_clearing_company_restores_the_selected_company_without_querying_another
  await page.changeCompany();
  console.log(JSON.stringify({company:values.company,current:page.company,calls,message}));
 })();
-""")
+"""
+	)
 	assert result == {"company": "C1", "current": "C1", "calls": 0, "message": "请先选择公司或设置默认公司。"}
 
 
 def test_movement_context_permission_failure_preserves_selection_and_requires_fresh_inventory() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage();page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
  let calls=0,message;frappe.msgprint=value=>message=value;
@@ -722,13 +850,21 @@ def test_movement_context_permission_failure_preserves_selection_and_requires_fr
  await page.refresh();
  console.log(JSON.stringify({failure,recovered:page.canMoveSelection(),count:page.selected.size}));
 })();
-""")
-	assert result == {"failure": {"calls": 1, "count": 1, "movable": False, "message": "permission revoked"}, "recovered": True, "count": 1}
+"""
+	)
+	assert result == {
+		"failure": {"calls": 1, "count": 1, "movable": False, "message": "permission revoked"},
+		"recovered": True,
+		"count": 1,
+	}
 
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
 def test_persistent_header_reenables_after_initial_and_repeated_refresh(category: str) -> None:
-	result = run_js(LIFECYCLE_SETUP + f"const category={json.dumps(category)};\n" + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ f"const category={json.dumps(category)};\n"
+		+ """
 (async()=>{
  const {page}=makePage();page.config.category=category;page.isMaterial=false;page.isMaterialCategory=category==='material';
  page.setSnapshotOptions=()=>{};
@@ -759,12 +895,23 @@ def test_persistent_header_reenables_after_initial_and_repeated_refresh(category
  console.log(JSON.stringify({during,initial,repeated,count,failed,recovered:header.state.disabled,
   recoveredChecked:header.state.checked}));
 })();
-""")
-	assert result == {"during": True, "initial": False, "repeated": {"disabled": False, "checked": False}, "count": 2, "failed": True, "recovered": False, "recoveredChecked": True}
+"""
+	)
+	assert result == {
+		"during": True,
+		"initial": False,
+		"repeated": {"disabled": False, "checked": False},
+		"count": 2,
+		"failed": True,
+		"recovered": False,
+		"recoveredChecked": True,
+	}
 
 
 def test_company_confirmation_accept_clears_once_and_cancel_restores_racing_field_edit() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page,values}=makePage();
  page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
@@ -778,12 +925,22 @@ def test_company_confirmation_accept_clears_once_and_cancel_restores_racing_fiel
  console.log(JSON.stringify({cancelCompany,company:values.company,warehouse:values.warehouse,
   count:page.selected.size,calls,movable:page.canMoveSelection()}));
 })();
-""")
-	assert result == {"cancelCompany": "C1", "company": "C2", "warehouse": "", "count": 0, "calls": 1, "movable": False}
+"""
+	)
+	assert result == {
+		"cancelCompany": "C1",
+		"company": "C2",
+		"warehouse": "",
+		"count": 0,
+		"calls": 1,
+		"movable": False,
+	}
 
 
 def test_company_confirmation_dismiss_releases_pending_state_and_reentrant_change_is_ignored() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page,values}=makePage();let hidden;
  page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
@@ -795,12 +952,15 @@ def test_company_confirmation_dismiss_releases_pending_state_and_reentrant_chang
  console.log(JSON.stringify({handler:true,pending:page.companyChangePending,
   company:values.company,warehouse:values.warehouse,count:page.selected.size}));
 })();
-""")
+"""
+	)
 	assert result == {"handler": True, "pending": False, "company": "C1", "warehouse": "W1", "count": 1}
 
 
 def test_loading_unknown_company_and_stale_movement_context_cannot_open_dialog() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page,values}=makePage();
  page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
@@ -813,12 +973,15 @@ def test_loading_unknown_company_and_stale_movement_context_cannot_open_dialog()
  resolve({message:{items:[group('A')]}}); await opening;
  console.log(JSON.stringify({calls,dialogs}));
 })();
-""")
+"""
+	)
 	assert result == {"calls": 1, "dialogs": 0}
 
 
 def test_removing_selection_while_movement_context_loads_cannot_open_old_dialog() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage();
  page.selected=inventory.updateCurrentPageSelection([group('A'),group('B')],page.selected,true);
@@ -828,12 +991,15 @@ def test_removing_selection_while_movement_context_loads_cannot_open_old_dialog(
  resolve({message:{items:[group('A'),group('B')]}});await opening;
  console.log(JSON.stringify({dialogs,count:page.selected.size}));
 })();
-""")
+"""
+	)
 	assert result == {"dialogs": 0, "count": 1}
 
 
 def test_instances_have_independent_selection_and_stale_prepare_cannot_open_stock_entry() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage();const other=makePage().page;
  page.selected=inventory.updateCurrentPageSelection([group('A')],page.selected,true);
@@ -843,12 +1009,15 @@ def test_instances_have_independent_selection_and_stale_prepare_cannot_open_stoc
  ++page.requestId;resolve({message:{stock_entry:{name:'NEW'}}});await preparing;
  console.log(JSON.stringify({opened,other:other.selected.size,count:page.selected.size}));
 })();
-""")
+"""
+	)
 	assert result == {"opened": 0, "other": 0, "count": 1}
 
 
 def test_selected_dialog_removes_individual_offpage_items_and_clears_all() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 const {page}=makePage();
 page.selected=inventory.updateCurrentPageSelection([group('A'),group('B')],page.selected,true);
 let options,remove,html='';
@@ -860,7 +1029,8 @@ remove({currentTarget:{key:inventory.selectionKey(group('A'))}});
 const remaining=[...page.selected.values()].map(row=>row.item_code);
 options.primary_action();
 console.log(JSON.stringify({initial,remaining,count:page.selected.size,empty:html}));
-""")
+"""
+	)
 	assert "Name A" in result["initial"] and "W1" in result["initial"]
 	assert result["remaining"] == ["B"]
 	assert result["count"] == 0 and "暂无已选物料" in result["empty"]
@@ -892,7 +1062,9 @@ def test_shared_assets_are_registered_once_in_branding_hooks() -> None:
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
 @pytest.mark.parametrize("all_companies", [False, True])
-def test_movement_action_is_in_page_content_not_responsive_toolbar(category: str, all_companies: bool) -> None:
+def test_movement_action_is_in_page_content_not_responsive_toolbar(
+	category: str, all_companies: bool
+) -> None:
 	result = run_js(
 		f"""
 let html='';
@@ -916,10 +1088,31 @@ console.log(JSON.stringify({{html}}));
 	assert "<th>公司</th>" not in result["html"]
 	if category != "material":
 		headers = result["html"].split("<thead>")[1].split("</thead>")[0]
-		assert [label for _, label in sorted((headers.index(label), label) for label in (
-			"SKU", "产品", "型号", "颜色", "仓库", "库位", "数量",
-		))] == ["SKU", "产品", "型号", "颜色", "仓库", "库位", "数量"]
-	for label in ("参考库位", "快照库位数量", "库存差异", "库存状态", "快照日期", "DPCI", "外部编码", "原始标识/别名"):
+		assert [
+			label
+			for _, label in sorted(
+				(headers.index(label), label)
+				for label in (
+					"SKU",
+					"产品",
+					"型号",
+					"颜色",
+					"仓库",
+					"库位",
+					"数量",
+				)
+			)
+		] == ["SKU", "产品", "型号", "颜色", "仓库", "库位", "数量"]
+	for label in (
+		"参考库位",
+		"快照库位数量",
+		"库存差异",
+		"库存状态",
+		"快照日期",
+		"DPCI",
+		"外部编码",
+		"原始标识/别名",
+	):
 		assert label not in result["html"]
 	source = SHARED_JS.read_text(encoding="utf-8")
 	assert 'add_inner_button("物料移动' not in source
@@ -945,7 +1138,15 @@ console.log(JSON.stringify({categorized,material,unused,missing,categorizedEmpty
 	assert "父仓库" in result["categorized"] and "P04R01S" in result["categorized"]
 	assert ">W1</td>" not in result["categorized"]
 	assert result["categorized"].count("<td") == 9
-	for removed_value in ("库存一致", "87654", "98765", "2026-09-29", "AUX-DPCI", "AUX-EXTERNAL", "AUX-ALIAS"):
+	for removed_value in (
+		"库存一致",
+		"87654",
+		"98765",
+		"2026-09-29",
+		"AUX-DPCI",
+		"AUX-EXTERNAL",
+		"AUX-ALIAS",
+	):
 		assert removed_value not in result["categorized"]
 	assert result["material"].count("<td") == 13
 	assert "未用于 BOM" in result["unused"] and "is-difference" in result["unused"]
@@ -1002,12 +1203,20 @@ console.log(JSON.stringify({{html:inventory.renderCategorizedRows([group],new Se
 	assert f'colspan="{10 if show_color else 9}"' in result["empty"]
 	if show_color:
 		assert ">—</td>" in result["blank"]
-		assert result["html"].index("Negro &lt;Black&gt;") < result["html"].index(">PRODUCT-GROUP</td>") < result["html"].index(">W1 ")
+		assert (
+			result["html"].index("Negro &lt;Black&gt;")
+			< result["html"].index(">PRODUCT-GROUP</td>")
+			< result["html"].index(">W1 ")
+		)
 
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
 def test_cross_company_rows_are_visible_but_only_operating_company_rows_can_be_selected(category) -> None:
-	result = run_js("const category=" + json.dumps(category) + ";\n" + """
+	result = run_js(
+		"const category="
+		+ json.dumps(category)
+		+ ";\n"
+		+ """
 const groups=[{item_code:'I1',warehouse:'WA',company:'C1',actual_qty:2,bom_usage_status:'used'},
  {item_code:'I1',warehouse:'WB',company:'C2',actual_qty:3,bom_usage_status:'used'},
  {item_code:'I2',warehouse:'',company:'',actual_qty:0,bom_usage_status:'unused'}];
@@ -1017,7 +1226,8 @@ const html=inventory.renderCategorizedRows(groups,new Set(),category,{allCompani
 console.log(JSON.stringify({html,c1:[...selectedC1.values()].map(row=>row.source_warehouse),
  c2:[...selectedC2.values()].map(row=>row.source_warehouse),
  empty:inventory.renderCategorizedRows([],new Set(),category,{allCompanies:true,operationCompany:'C1'})}));
-""")
+"""
+	)
 	assert result["c1"] == ["WA"] and result["c2"] == ["WB"]
 	assert result["html"].count("<tr>") == 3
 	assert result["html"].count(" disabled") == 2
@@ -1039,12 +1249,17 @@ fields.company.value='C1';
 console.log(JSON.stringify({label:fields.company.df.label,warehouseQuery:fields.warehouse.df.get_query(),
  filters:inventory.InventoryDetailPage.prototype.filters.call(view)}));
 """)
-	assert result == {"label": "操作公司", "warehouseQuery": {"filters": {}},
-		"filters": {"company": "C1", "only_with_stock": 0, "all_companies": 1}}
+	assert result == {
+		"label": "操作公司",
+		"warehouseQuery": {"filters": {}},
+		"filters": {"company": "C1", "only_with_stock": 0, "all_companies": 1},
+	}
 
 
 def test_cross_company_page_keeps_the_same_rows_when_operating_company_changes() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
 const requests=[],outcomes=[];
 frappe.call=async request=>{requests.push(request.args.filters);return {message:{company:request.args.filters.company,
@@ -1056,7 +1271,8 @@ for(const company of ['C1','C2']){
 }
 console.log(JSON.stringify({requests,outcomes}));
 })();
-""")
+"""
+	)
 	assert [request["all_companies"] for request in result["requests"]] == [1, 1]
 	assert [request["company"] for request in result["requests"]] == ["C1", "C2"]
 	assert result["outcomes"] == [{"companies": ["C1", "C2"], "canMove": True}] * 2
@@ -1064,8 +1280,12 @@ console.log(JSON.stringify({requests,outcomes}));
 
 @pytest.mark.parametrize("category", ["material", "semi_finished", "finished_goods", "mold"])
 @pytest.mark.parametrize("all_companies", [False, True])
-def test_switching_operating_company_preserves_cross_company_filters_and_clears_selection(category, all_companies):
-	result = run_js(LIFECYCLE_SETUP + f"""
+def test_switching_operating_company_preserves_cross_company_filters_and_clears_selection(
+	category, all_companies
+):
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ f"""
 (async()=>{{
  const {{page,values}}=makePage();page.config.category={json.dumps(category)};
  page.allCompanies={json.dumps(all_companies)};
@@ -1079,19 +1299,32 @@ def test_switching_operating_company_preserves_cross_company_filters_and_clears_
  values.company='C2';await page.changeCompany();
  console.log(JSON.stringify({{request,company:page.company,selected:page.selected.size,effective:page.effectiveCompany}}));
 }})();
-""")
-	filters = {"company": "C2", "keyword": "ITEM", "warehouse": "W1" if all_companies else "",
-		"item_group": "PRODUCT-A" if all_companies else "", "only_with_stock": 1}
+"""
+	)
+	filters = {
+		"company": "C2",
+		"keyword": "ITEM",
+		"warehouse": "W1" if all_companies else "",
+		"item_group": "PRODUCT-A" if all_companies else "",
+		"only_with_stock": 1,
+	}
 	# Empty values are omitted from the request.
 	filters = {key: value for key, value in filters.items() if value != ""}
 	if all_companies:
 		filters["all_companies"] = 1
-	assert result == {"request": {"reset": True, "filters": filters}, "company": "C2", "selected": 0, "effective": ""}
+	assert result == {
+		"request": {"reset": True, "filters": filters},
+		"company": "C2",
+		"selected": 0,
+		"effective": "",
+	}
 
 
 @pytest.mark.parametrize("scope,owner", [("company", "C1"), ("accessible_companies", "")])
 def test_cross_company_page_rejects_missing_scope_or_missing_warehouse_owner(scope, owner) -> None:
-	result = run_js(LIFECYCLE_SETUP + f"""
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ f"""
 (async()=>{{
  const {{page}}=makePage();page.allCompanies=true;let summary='';
  const originalFind=page.$root.find;
@@ -1100,7 +1333,8 @@ def test_cross_company_page_rejects_missing_scope_or_missing_warehouse_owner(sco
  groups:[{{...group('A'),company:{json.dumps(owner)}}}]}}}});
  await page.refresh();console.log(JSON.stringify({{summary,groups:page.currentGroups.length,canMove:page.canCreateStockEntry}}));
 }})();
-""")
+"""
+	)
 	assert result == {"summary": "跨公司库存范围读取失败，请刷新页面后重试。", "groups": 0, "canMove": False}
 
 
@@ -1118,7 +1352,9 @@ console.log(JSON.stringify(state));
 
 
 def test_inventory_page_rejects_missing_or_older_bom_usage_contract() -> None:
-	result = run_js(LIFECYCLE_SETUP + """
+	result = run_js(
+		LIFECYCLE_SETUP
+		+ """
 (async()=>{
  const {page}=makePage();let summary='';
  page.$root={...element,find(selector){
@@ -1139,7 +1375,8 @@ def test_inventory_page_rejects_missing_or_older_bom_usage_contract() -> None:
  await page.exportExcel();
  console.log(JSON.stringify({outcomes,exportWarning}));
 })();
-""")
+"""
+	)
 	assert result["outcomes"] == [
 		{"summary": "BOM 用料状态读取失败，请刷新页面后重试。", "groups": 0, "canMove": False},
 		{"summary": "BOM 用料状态读取失败，请刷新页面后重试。", "groups": 0, "canMove": False},
@@ -1158,7 +1395,7 @@ const page={{
  }},set_primary_action(){{}},add_inner_button(){{}}
 }};
 const view={{page,config:{{category:{json.dumps(category)}}},isMaterial:false,
- isMaterialCategory:{json.dumps(category == 'material')},refresh(){{}}}};
+ isMaterialCategory:{json.dumps(category == "material")},refresh(){{}}}};
 inventory.InventoryDetailPage.prototype.makeFilters.call(view);
 fields.bom_usage_status.set_value('used');
 console.log(JSON.stringify({{options:fields.bom_usage_status.df.options,filters:
@@ -1166,9 +1403,7 @@ console.log(JSON.stringify({{options:fields.bom_usage_status.df.options,filters:
  hasSnapshot:Boolean(fields.snapshot_key),hasReference:Boolean(fields.reference_location)}}));
 """)
 	assert result["options"][0] == {"value": "", "label": "全部"}
-	assert [option["value"] for option in result["options"][1:]] == [
-		"used", "unused"
-	]
+	assert [option["value"] for option in result["options"][1:]] == ["used", "unused"]
 	assert result["filters"] == {"bom_usage_status": "used", "only_with_stock": 0}
 	assert result["defaultStock"] == 0
 	assert result["hasSnapshot"] is False
@@ -1176,7 +1411,9 @@ console.log(JSON.stringify({{options:fields.bom_usage_status.df.options,filters:
 
 
 @pytest.mark.parametrize("count,can_create", [(0, True), (1, True), (200, True), (2, False)])
-def test_content_movement_action_preserves_count_and_creation_permission(count: int, can_create: bool) -> None:
+def test_content_movement_action_preserves_count_and_creation_permission(
+	count: int, can_create: bool
+) -> None:
 	result = run_js(
 		f"""
 const state={{}};
@@ -1208,7 +1445,7 @@ console.log(JSON.stringify({html}));
 """)
 	assert result["html"].count("<tr>") == 2 and result["html"].count("<td") == 14
 	assert ">Morado</td>" in result["html"] and ">Azul</td>" in result["html"]
-	assert 'aria-expanded=' not in result["html"]
+	assert "aria-expanded=" not in result["html"]
 	assert 'title="编辑库位">—</button>' in result["html"]
 	assert '<td class="id-quantity">0</td>' in result["html"]
 	assert "disabled" in result["html"] and "data-selection-key" in result["html"]

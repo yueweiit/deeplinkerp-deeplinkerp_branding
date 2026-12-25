@@ -15,16 +15,20 @@ def _shipment(doc, action, targets):
 	query = urlencode({"panel": "approvals" if action == "request" else "requests", "ticket": doc.name})
 	path = "logistics?" + query
 	if action in ("withdraw", "reject"):
-		labels = ("物流申请已撤回", "Solicitud logística retirada") if action == "withdraw" else (
-			"物流申请已驳回", "Solicitud logística devuelta"
+		labels = (
+			("物流申请已撤回", "Solicitud logística retirada")
+			if action == "withdraw"
+			else ("物流申请已驳回", "Solicitud logística devuelta")
 		)
 		for user in targets:
 			yield Notice(user, action, labels, path, doc.decision if action == "reject" else "")
 		return
 
 	pending = action == "request"
-	labels = ("物流申请待审批", "Solicitud logística por aprobar") if pending else (
-		"物流申请已通过", "Solicitud logística aprobada"
+	labels = (
+		("物流申请待审批", "Solicitud logística por aprobar")
+		if pending
+		else ("物流申请已通过", "Solicitud logística aprobada")
 	)
 	index = data.get("recommended") if pending else data.get("choice")
 	if pending and index is None and len(quotes) == 1:
@@ -33,7 +37,9 @@ def _shipment(doc, action, targets):
 	if type(index) is int and 0 <= index < len(quotes):
 		q = quotes[index]
 		mode = q["mode"]
-		modo = {"快递": "Mensajería", "空运": "Aéreo", "海运": "Marítimo", "陆运": "Terrestre"}.get(mode, mode)
+		modo = {"快递": "Mensajería", "空运": "Aéreo", "海运": "Marítimo", "陆运": "Terrestre"}.get(
+			mode, mode
+		)
 		amount = f"{plain(q['currency'])} {Decimal(str(q['amount'])):,.2f}"
 		carrier = plain(q["carrier"])
 		details = (
@@ -68,12 +74,22 @@ def _purchase(doc, prior):
 	new_review = entry.get("state") == demand.PENDING and doc.status == "Sourcing" and not doc.eligible
 	if not new_review and len(state["audit"]) <= prior.get("audit_count", 0):
 		return
-	if not new_review and action not in {"decide_demand", "agency_offer", "agency_decision",
-		"submit_selection", "decide_selection", "reopen_selection"}:
+	if not new_review and action not in {
+		"decide_demand",
+		"agency_offer",
+		"agency_decision",
+		"submit_selection",
+		"decide_selection",
+		"reopen_selection",
+	}:
 		return
 	stream = "Service" if state.get("service") else state.get("purchase_type") or request_type(doc, state)
-	page = {"Daily": "procurement-nonproduction", "Trade": "procurement-trade", "Service": "procurement-services",
-		"Projects": "procurement-project-requests"}.get(stream, "procurement-sourcing")
+	page = {
+		"Daily": "procurement-nonproduction",
+		"Trade": "procurement-trade",
+		"Service": "procurement-services",
+		"Projects": "procurement-project-requests",
+	}.get(stream, "procurement-sourcing")
 	path = f"{page}/{quote(doc.name, safe='')}"
 	if new_review:
 		# ERP submissions and handoffs use the same demand revision. Ignore edits to an open request.
@@ -86,7 +102,12 @@ def _purchase(doc, prior):
 			users = set(entry.get("approvers", [])) - set(prior.get("approvers", []))
 		for user in users:
 			if user and demand._reviewer_matches(doc, state, entry, user):
-				yield Notice(user, "demand", ("采购需求待审批", "Solicitud de compra por aprobar"), path + "/demand-review")
+				yield Notice(
+					user,
+					"demand",
+					("采购需求待审批", "Solicitud de compra por aprobar"),
+					path + "/demand-review",
+				)
 	elif action == "decide_demand":
 		ok = entry["state"] == demand.APPROVED
 		buyers = []
@@ -96,21 +117,37 @@ def _purchase(doc, prior):
 			else:
 				buyers = [u for u in routes.configured(doc, state, "quote") if demand.quote_eligible(doc, u)]
 		if entry["by"] not in buyers:
-			labels = ("采购需求已通过", "Solicitud de compra aprobada") if ok else (
-				"采购需求已退回", "Solicitud de compra devuelta"
+			labels = (
+				("采购需求已通过", "Solicitud de compra aprobada")
+				if ok
+				else ("采购需求已退回", "Solicitud de compra devuelta")
 			)
-			yield Notice(entry["by"], action, labels, path + "/mine" if doc.group_request else path,
-				"" if ok else entry["decision"]["reason"])
+			yield Notice(
+				entry["by"],
+				action,
+				labels,
+				path + "/mine" if doc.group_request else path,
+				"" if ok else entry["decision"]["reason"],
+			)
 		for user in buyers:
-			yield Notice(user, "buyer", ("采购需求已通过，请报价", "Compra aprobada, prepara la cotización"), path)
+			yield Notice(
+				user, "buyer", ("采购需求已通过，请报价", "Compra aprobada, prepara la cotización"), path
+			)
 	elif action in {"agency_offer", "agency_decision"}:
 		q = state["agency"]["quote"]
 		if action == "agency_offer":
-			yield Notice(q["signer"], action, ("代采报价待确认", "Cotización interna por confirmar"), path + "/internal")
+			yield Notice(
+				q["signer"],
+				action,
+				("代采报价待确认", "Cotización interna por confirmar"),
+				path + "/internal",
+			)
 		else:
 			ok = q["status"] == "Confirmed"
-			labels = ("代采报价已确认", "Cotización interna confirmada") if ok else (
-				"代采报价已退回", "Cotización interna devuelta"
+			labels = (
+				("代采报价已确认", "Cotización interna confirmada")
+				if ok
+				else ("代采报价已退回", "Cotización interna devuelta")
 			)
 			yield Notice(q["by"], action, labels, path, "" if ok else q["reason"])
 	elif action in {"submit_selection", "decide_selection", "reopen_selection"}:
@@ -119,8 +156,10 @@ def _purchase(doc, prior):
 			return
 		if action == "decide_selection":
 			ok = state["decision"]["decision"] == "Approve"
-			labels = ("选商已通过", "Selección de proveedor aprobada") if ok else (
-				"选商已驳回", "Selección de proveedor rechazada"
+			labels = (
+				("选商已通过", "Selección de proveedor aprobada")
+				if ok
+				else ("选商已驳回", "Selección de proveedor rechazada")
 			)
 			yield Notice(sub["by"], action, labels, path, "" if ok else state["decision"]["reason"])
 			return
@@ -128,10 +167,16 @@ def _purchase(doc, prior):
 		for user in users:
 			if user == "Administrator" and "approvers" in sub:
 				continue  # Desk access only. No personal DingTalk recipient.
-			if not user or (action == "submit_selection" and "approvers" in sub and not rec.award_eligible(doc, state, user)):
+			if not user or (
+				action == "submit_selection"
+				and "approvers" in sub
+				and not rec.award_eligible(doc, state, user)
+			):
 				continue
-			labels = ("选商待审批", "Selección de proveedor por aprobar") if action == "submit_selection" else (
-				"选商已撤回", "Selección de proveedor retirada"
+			labels = (
+				("选商待审批", "Selección de proveedor por aprobar")
+				if action == "submit_selection"
+				else ("选商已撤回", "Selección de proveedor retirada")
 			)
 			yield Notice(user, action, labels, path + "/review" if doc.group_request else path)
 
@@ -143,7 +188,16 @@ def _operations(doc):
 	data = op._open(doc)
 	history = data["history"][-1]
 	action, stage = history["action"], data.get("flow")
-	if action not in {"submitted", "corrected", "approved", "back", "split", "payment", "countersign", "finance"}:
+	if action not in {
+		"submitted",
+		"corrected",
+		"approved",
+		"back",
+		"split",
+		"payment",
+		"countersign",
+		"finance",
+	}:
 		return
 	owner, payroll = data["applicant"], data["type"] == "wage"
 	proof_change = data.get("freight") and history.get("proof_change")
@@ -152,10 +206,22 @@ def _operations(doc):
 	if action == "back":
 		note = "" if payroll else data.get("reason") or history.get("note", "")
 		if proof_change:
-			yield Notice(owner, "back", ("物流付款凭证待更换", "Sustituye el comprobante del pago logístico"),
-				"operations-mine" + url, note, link=("更换凭证", "Sustituir comprobante"))
+			yield Notice(
+				owner,
+				"back",
+				("物流付款凭证待更换", "Sustituye el comprobante del pago logístico"),
+				"operations-mine" + url,
+				note,
+				link=("更换凭证", "Sustituir comprobante"),
+			)
 			return
-		yield Notice(owner, "back", ("运营申请已退回", "Solicitud de operaciones devuelta"), "operations-mine" + url, note)
+		yield Notice(
+			owner,
+			"back",
+			("运营申请已退回", "Solicitud de operaciones devuelta"),
+			"operations-mine" + url,
+			note,
+		)
 		return
 	if stage == "split" and action == "split":
 		return  # Other units already received their assignment.
@@ -170,7 +236,12 @@ def _operations(doc):
 		stage = "countersign"
 	cashier = stage == "cashier"
 	if cashier:
-		yield Notice(owner, "approved", ("运营申请已通过，待付款", "Solicitud aprobada, pendiente de pago"), "operations-mine" + url)
+		yield Notice(
+			owner,
+			"approved",
+			("运营申请已通过，待付款", "Solicitud aprobada, pendiente de pago"),
+			"operations-mine" + url,
+		)
 	labels = {
 		"split": ("运营申请待审批", "Solicitud de operaciones por aprobar"),
 		"payment": ("付款申请待审批", "Solicitud de pago por aprobar"),
@@ -201,10 +272,20 @@ def _operations(doc):
 			allowed = {u for u in item.get("users", grants) if u in grants and flow._valid(u, co, stage)}
 		for user in sorted(allowed - excluded):
 			if proof_change and stage == "finance":
-				yield Notice(user, stage, ("物流付款凭证已更新，待财务审核", "Comprobante actualizado del pago logístico por revisar"),
-					"operations-review" + url, link=("审核凭证", "Revisar comprobante"))
+				yield Notice(
+					user,
+					stage,
+					(
+						"物流付款凭证已更新，待财务审核",
+						"Comprobante actualizado del pago logístico por revisar",
+					),
+					"operations-review" + url,
+					link=("审核凭证", "Revisar comprobante"),
+				)
 			else:
-				yield Notice(user, stage, labels[stage], ("operations-desk" if cashier else "operations-review") + url)
+				yield Notice(
+					user, stage, labels[stage], ("operations-desk" if cashier else "operations-review") + url
+				)
 
 
 def _sales(doc, event, reason):
@@ -214,7 +295,11 @@ def _sales(doc, event, reason):
 
 	path = "sales-order/" + quote(doc.name, safe="")
 	if event == "On Submit":
-		if doc.docstatus != 1 or doc.custom_process_status != release.PENDING or doc.get("custom_factory_parent"):
+		if (
+			doc.docstatus != 1
+			or doc.custom_process_status != release.PENDING
+			or doc.get("custom_factory_parent")
+		):
 			return
 		from draft_notifications.draft_notifications import draft_notification as rules
 
@@ -232,7 +317,12 @@ def _sales(doc, event, reason):
 			yield Notice(None, "release", ("销售订单未指定放行人", "Pedido sin aprobador asignado"), path)
 		for user in sorted(assigned - fixed - {doc.owner}):
 			if flows.eligible(doc.company, "Sales", user) and doc.has_permission("read", user=user):
-				yield Notice(user, "release", ("销售订单待财务放行", "Pedido pendiente de autorización financiera"), path)
+				yield Notice(
+					user,
+					"release",
+					("销售订单待财务放行", "Pedido pendiente de autorización financiera"),
+					path,
+				)
 		return
 	if event == "On Cancel":
 		if doc.custom_process_status != "Rejected":
@@ -279,8 +369,12 @@ def on_document_event(doc, event, previous):
 		if event == "On Cancel":
 			extra = frappe.form_dict.get("remark") or ""
 	elif kind == "CRM Integration Log":
-		if (event != "After Insert" or doc.event != "Finance Production Release"
-			or doc.reference_doctype != "Sales Order" or not doc.reference_name):
+		if (
+			event != "After Insert"
+			or doc.event != "Finance Production Release"
+			or doc.reference_doctype != "Sales Order"
+			or not doc.reference_name
+		):
 			return
 		extra = doc.reference_name
 	elif event != "On Update":
@@ -295,8 +389,11 @@ def on_document_event(doc, event, previous):
 		if previous:
 			state = json.loads(previous.payload or "{}")
 			entry = state.get("demand_approval") or {}
-			extra = dict(revision=entry.get("revision"), approvers=entry.get("approvers") or [],
-				audit_count=len(state.get("audit") or []))
+			extra = dict(
+				revision=entry.get("revision"),
+				approvers=entry.get("approvers") or [],
+				audit_count=len(state.get("audit") or []),
+			)
 			if previous.status in ("Pending Approval", "Approved") and doc.status == "Sourcing":
 				extra["submission"] = state.get("submission")
 	elif kind == "Operating Expense Source":
@@ -315,11 +412,19 @@ def _committed(kind, key, version, event, extra):
 	try:
 		doc = frappe.get_doc(kind, key)
 		if kind == "CRM Integration Log":
-			if doc.status != "Success" or doc.reference_name != extra or doc.event != "Finance Production Release":
+			if (
+				doc.status != "Success"
+				or doc.reference_name != extra
+				or doc.event != "Finance Production Release"
+			):
 				return
 			result = json.loads(doc.response_payload or "{}")
 			doc = frappe.get_doc("Sales Order", extra)
-			if doc.docstatus != 1 or not result.get("process_status") or result["process_status"] != doc.custom_process_status:
+			if (
+				doc.docstatus != 1
+				or not result.get("process_status")
+				or result["process_status"] != doc.custom_process_status
+			):
 				return
 			version = key
 			notices = _sales(doc, "release", "")

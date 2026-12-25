@@ -120,7 +120,6 @@ def prepare_fees(batch, version, *, dry_run=False, bundle=None):
 	from overseas_costing.services import oa_fee_backfill_service as oa
 	from overseas_costing.services.logistics_settlement.fee_policy import is_final
 
-
 	result = dict(created=0, linked=0, references=[])
 	if not version or not costs.can_access("write", batch):
 		return result
@@ -273,7 +272,10 @@ def save_receiving_fees(batch, version, revision, amounts, *, origin="", verifie
 	if not revision or view.get("revision") != revision:
 		frappe.throw(_("费用已变更或正在核对，请重新打开运单"))
 	if included and (
-		verified or not origin or included.keys() - editable.keys() or included.keys() & amounts.keys()
+		verified
+		or not origin
+		or included.keys() - editable.keys()
+		or included.keys() & amounts.keys()
 		or set(included.values()) - amounts.keys()
 	):
 		frappe.throw(_("费用已变更或正在核对，请重新打开运单"))
@@ -318,8 +320,12 @@ def save_receiving_fees(batch, version, revision, amounts, *, origin="", verifie
 		for slot, combined in (included or {}).items():
 			reason = origin + " · 已包含于" + amounts[combined]["label"]
 			payload = dict(
-				editable[slot], amount=0, amount_status="INCLUDED", included_in_fee_key=combined,
-				remark=reason, status_change_reason=reason,
+				editable[slot],
+				amount=0,
+				amount_status="INCLUDED",
+				included_in_fee_key=combined,
+				remark=reason,
+				status_change_reason=reason,
 			)
 			result = fees.save_fee(batch, version, payload, token, str(modified), commit=False)
 			modified = result["batch_modified"]

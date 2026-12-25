@@ -1,27 +1,45 @@
 import copy
 import importlib
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from unittest.mock import patch
 
 EXPECTED_PROCESS_CODES = (
-    "PROC-BFDF6F09-4551-43B3-8C55-537AA74A241B",
-    "PROC-6E11B527-2F82-439C-817D-C868DE086C97",
-    "PROC-E69FCD3E-E374-4C54-9D8F-6E1F55AD741F",
-    "PROC-525D584D-ED10-4B8B-9C7A-9D67257BF6EE",
-    "PROC-98934E07-96ED-491C-8650-DFE8C3B707BF",
-    "PROC-CA023EF7-CE63-4A0B-B4BB-66482C0E9972",
+	"PROC-BFDF6F09-4551-43B3-8C55-537AA74A241B",
+	"PROC-6E11B527-2F82-439C-817D-C868DE086C97",
+	"PROC-E69FCD3E-E374-4C54-9D8F-6E1F55AD741F",
+	"PROC-525D584D-ED10-4B8B-9C7A-9D67257BF6EE",
+	"PROC-98934E07-96ED-491C-8650-DFE8C3B707BF",
+	"PROC-CA023EF7-CE63-4A0B-B4BB-66482C0E9972",
 )
 
 
 def source(**values):
-    return dict({"corp_id":"corp", "process_instance_id":"i1", "business_id":"DT-1",
-        "process_code":"PROC-BFDF6F09-4551-43B3-8C55-537AA74A241B", "status":"COMPLETED", "result":"agree",
-        "create_time":datetime(2026, 1, 1, tzinfo=timezone.utc),
-        "form_component_values":[{"name": n, "value": v} for n, v in [
-            ("执行地区Región de ejecución", "中国China"), ("币种Moneda", "人民币RMB"),
-            ("收款人beneficiario", "Vendor"), ("金额importe", "100"),
-            ("需求明细Desglose de los gastos", [{"物品编码": "ITEM", "数量": "2", "单位": "个", "金额": "100"}])]]}, **values)
+	return dict(
+		{
+			"corp_id": "corp",
+			"process_instance_id": "i1",
+			"business_id": "DT-1",
+			"process_code": "PROC-BFDF6F09-4551-43B3-8C55-537AA74A241B",
+			"status": "COMPLETED",
+			"result": "agree",
+			"create_time": datetime(2026, 1, 1, tzinfo=UTC),
+			"form_component_values": [
+				{"name": n, "value": v}
+				for n, v in [
+					("执行地区Región de ejecución", "中国China"),
+					("币种Moneda", "人民币RMB"),
+					("收款人beneficiario", "Vendor"),
+					("金额importe", "100"),
+					(
+						"需求明细Desglose de los gastos",
+						[{"物品编码": "ITEM", "数量": "2", "单位": "个", "金额": "100"}],
+					),
+				]
+			],
+		},
+		**values,
+	)
 
 
 class PurchaseSourceContractTest(unittest.TestCase):
@@ -44,8 +62,8 @@ class PurchaseSourceContractTest(unittest.TestCase):
 					for values in (
 						{"process_code": "operation"},
 						{"process_code": "PROC-52D5584D-ED10-4B8B-9C7A-9D67257BF6EE"},
-						{"create_time": datetime(2025, 12, 31, 15, 59, tzinfo=timezone.utc)},
-						{"create_time": datetime(2026, 12, 31, 16, tzinfo=timezone.utc)},
+						{"create_time": datetime(2025, 12, 31, 15, 59, tzinfo=UTC)},
+						{"create_time": datetime(2026, 12, 31, 16, tzinfo=UTC)},
 					):
 						outside = {**row, **values}
 						self.assertFalse(self.module.in_scope(outside))
@@ -352,8 +370,8 @@ class PurchaseSourceContractTest(unittest.TestCase):
 		self.assertIsNone(self.module.payment_evidence(item, [proof])["paid_amount"])
 
 	def test_read_adapter_uses_fixed_purchase_templates_not_operating_templates(self):
-		from tests.test_operating_oa_source import RecordingConnection
 		from deeplinkerp_branding.services import operating_oa_source
+		from tests.test_operating_oa_source import RecordingConnection
 
 		connection = RecordingConnection([])
 		operating_oa_source.read_page(
@@ -362,8 +380,8 @@ class PurchaseSourceContractTest(unittest.TestCase):
 		self.assertEqual(connection.params[0], list(self.module.PROCESS_CODES))
 
 	def test_purchase_identity_count_is_batched_globally_after_bounded_page(self):
-		from tests.test_operating_oa_source import RecordingConnection
 		from deeplinkerp_branding.services import operating_oa_source
+		from tests.test_operating_oa_source import RecordingConnection
 
 		connection = RecordingConnection([])
 		operating_oa_source.read_page(
@@ -478,4 +496,4 @@ class PurchaseSourceContractTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+	unittest.main()

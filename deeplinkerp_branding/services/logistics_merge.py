@@ -107,7 +107,9 @@ def _batch_number(batch):
 
 def waybill_version(batch):
 	if (
-		not batch.source_approval_no or not batch.source_instance_id or not batch.source_corp_id
+		not batch.source_approval_no
+		or not batch.source_instance_id
+		or not batch.source_corp_id
 		or batch.source_approval_status not in ("RUNNING", "COMPLETED")
 	):
 		return None
@@ -291,13 +293,23 @@ def _fees(versions, rows):
 		attached = set()
 		for doc in frappe.get_list(
 			"Overseas Cost Attachment",
-			filters={"batch": ["in", list(versions)], "version": ["in", list(set(versions.values()))], "source_type": "Manual"},
-			fields=["batch", "version", "parse_result_json"], limit=0,
+			filters={
+				"batch": ["in", list(versions)],
+				"version": ["in", list(set(versions.values()))],
+				"source_type": "Manual",
+			},
+			fields=["batch", "version", "parse_result_json"],
+			limit=0,
 		):
 			if versions.get(doc.batch) != doc.version or doc.batch in attached:
 				continue
 			code = _document_code(doc.parse_result_json)
-			if code.startswith("fee_evidence_") or code.partition("_")[2] in ("bill", "forwarder_bill", "clearance_fee", "tax_certificate"):
+			if code.startswith("fee_evidence_") or code.partition("_")[2] in (
+				"bill",
+				"forwarder_bill",
+				"clearance_fee",
+				"tax_certificate",
+			):
 				attached.add(doc.batch)
 	for row in rows:
 		batch = row.get("batch") or row.get("cost_reference")
@@ -331,12 +343,15 @@ def _approval_states(batches, *, receipts=False):
 		   AND b.source_corp_id = s.corp AND b.source_instance_id = s.instance
 		 WHERE s.kind = 'logistics' AND m.batch IN %(names)s
 		""",
-		dict(names=list(batches)), as_dict=True,
+		dict(names=list(batches)),
+		as_dict=True,
 	):
 		data = frappe.parse_json(row.pop("data"))
 		if (
-			not code or data.get("process_code") != code
-			or not row.source_approval_no or data.get("approval_no") != row.source_approval_no
+			not code
+			or data.get("process_code") != code
+			or not row.source_approval_no
+			or data.get("approval_no") != row.source_approval_no
 		):
 			continue
 		row.state = data.get("status")
@@ -347,8 +362,10 @@ def _approval_states(batches, *, receipts=False):
 		if receipts and state in {"RUNNING", "COMPLETED"} and result not in {"reject", "disagree"}:
 			raw = data.get("raw") or {}
 			row.update(
-				operations=raw.get("operationRecords"), tasks=raw.get("tasks"),
-				related=data.get("related"), receipts=data.get("attachments"),
+				operations=raw.get("operationRecords"),
+				tasks=raw.get("tasks"),
+				related=data.get("related"),
+				receipts=data.get("attachments"),
 			)
 			sources[row.batch] = logistics_evidence.source(row, row.source_approval_no)
 			sources[row.batch]["source_id"] = row.source_id
@@ -383,8 +400,13 @@ def _add_batches(rows):
 			row["cost"] = reference.confirm_status or row.get("cost")
 		source = batches.get(row["oa_link"]) or reference
 		if source:
-			_fill(row, invoice=source.commercial_invoice_no, bill=source.sea_bill_no,
-				containers=source.container_no, project=source.project_collection)
+			_fill(
+				row,
+				invoice=source.commercial_invoice_no,
+				bill=source.sea_bill_no,
+				containers=source.container_no,
+				project=source.project_collection,
+			)
 			row.update(
 				oa_status=source.source_approval_status,
 				approval_no=source.source_approval_no or row["approval_no"],
@@ -546,12 +568,22 @@ def _reviewed_guides(rows):
 	if not targets or not logistics_packing.available():
 		return
 	sheets = []
-	for name in frappe.get_all("File", filters={
-		"folder": REGISTER_FOLDER, "is_private": 1, "is_folder": 0, "file_name": ["like", "%.xlsx"],
-	}, pluck="name", limit=0):
+	for name in frappe.get_all(
+		"File",
+		filters={
+			"folder": REGISTER_FOLDER,
+			"is_private": 1,
+			"is_folder": 0,
+			"file_name": ["like", "%.xlsx"],
+		},
+		pluck="name",
+		limit=0,
+	):
 		file = frappe.get_doc("File", name)
 		for sheet in logistics_packing.working_rows(file, _display_rows(file.get_content())):
-			sheets.append({**sheet, "file_id": name, "tracking": sheet.get("tracking") or sheet.get("containers")})
+			sheets.append(
+				{**sheet, "file_id": name, "tracking": sheet.get("tracking") or sheet.get("containers")}
+			)
 	_project_guides(rows, targets, sheets)
 
 
@@ -569,7 +601,8 @@ def _project_guides(rows, targets, sheets):
 	for key, matched in matches.items():
 		row = targets[key]
 		if any(
-			s["decision"].get("follow") or (s["fields"].get("company_hint") and not _company_access(s["fields"]["company_hint"]))
+			s["decision"].get("follow")
+			or (s["fields"].get("company_hint") and not _company_access(s["fields"]["company_hint"]))
 			for s in matched
 		):
 			row["arrival_restricted"] = True
@@ -599,8 +632,19 @@ def _project_guides(rows, targets, sheets):
 		row.update(tracking=tracking, mode=mode, company=company)
 		row.pop("tracking_ref", None)
 		for field in (
-			"forwarder", "carrier", "boxes", "gross_kg", "handoff_on", "loaded_on", "departed_on",
-			"arrived_on", "cleared_on", "picked_on", "signed_on", "delivered_on", "eta",
+			"forwarder",
+			"carrier",
+			"boxes",
+			"gross_kg",
+			"handoff_on",
+			"loaded_on",
+			"departed_on",
+			"arrived_on",
+			"cleared_on",
+			"picked_on",
+			"signed_on",
+			"delivered_on",
+			"eta",
 		):
 			if fields.get(field):
 				row[field] = fields[field]
@@ -640,8 +684,14 @@ def _sheet_targets(rows, sheets):
 			target = explicit[0]
 		elif not link and len(candidates) == counts[ref] == 1 and _corroborated(sheet, candidates[0]):
 			target = candidates[0]
-		if target and not target.get("shared_approval") and (
-			"excel" in target or (link and confirmed[link] > 1) or (not link and target["key"] in reserved)
+		if (
+			target
+			and not target.get("shared_approval")
+			and (
+				"excel" in target
+				or (link and confirmed[link] > 1)
+				or (not link and target["key"] in reserved)
+			)
 		):
 			target = None
 		review = link != "split" and bool(candidates or explicit or (link and not proof) or link in batches)
@@ -812,8 +862,13 @@ def _node(row):
 		return status
 	if dhl.get("provider") == "MyDHL" and dhl.get("code") == "transit":
 		return {
-			"WC": "派送中", "CR": "已放行", "RR": "清关中", "UD": "清关中",
-			"CD": "清关中", "IC": "清关中", "OH": "运输暂停",
+			"WC": "派送中",
+			"CR": "已放行",
+			"RR": "清关中",
+			"UD": "清关中",
+			"CD": "清关中",
+			"IC": "清关中",
+			"OH": "运输暂停",
 		}.get(dhl["latest"]["type"], "运输中")
 	if row.get("archive") or (excel and row["year"].isdigit() and int(row["year"]) <= 2025):
 		return "到货未核实"
@@ -897,7 +952,9 @@ def purchase_reference(link):
 
 def purchase_review(row):
 	return bool(
-		row.get("shared_approval") or row.get("split") or "tracking" in (row.get("differences") or {})
+		row.get("shared_approval")
+		or row.get("split")
+		or "tracking" in (row.get("differences") or {})
 		or (row.get("oa_receipt") or {}).get("problem") in ("guide", "shared")
 	)
 
@@ -906,7 +963,9 @@ def _checked_orders(row, sources):
 	# Only project after the workbook has split shared approvals into physical trips.
 	src = sources.get(row.get("batch") or row.get("cost_reference"))
 	if (
-		not src or not src.get("checked_orders") or row.get("arrival_restricted")
+		not src
+		or not src.get("checked_orders")
+		or row.get("arrival_restricted")
 		or src["number"] != row.get("approval_no")
 	):
 		return
@@ -968,7 +1027,8 @@ def _follow_approvals(rows, sources, today):
 
 	for detail in frappe.db.sql(
 		"SELECT id, data FROM oc_ls_source WHERE kind='logistics' AND id IN %(ids)s",
-		dict(ids=list(wanted)), as_dict=True,
+		dict(ids=list(wanted)),
+		as_dict=True,
 	):
 		row = wanted[detail.id]
 		source = frappe.parse_json(detail.data)
@@ -995,11 +1055,15 @@ def _follow_approvals(rows, sources, today):
 			departed_on=ship if ship and ship <= str(today) else None,
 			eta_port=parse_date(oa._find_field_value(fields, ("预计到港日期",))),
 			project=project if isinstance(project, str) else None,
-			supplier=" / ".join(dict.fromkeys(s.strip() for s in suppliers if isinstance(s, str) and s.strip())),
+			supplier=" / ".join(
+				dict.fromkeys(s.strip() for s in suppliers if isinstance(s, str) and s.strip())
+			),
 			purchase_refs=" / ".join(refs),
 		)
 		amount = oa._to_number_or_none(oa._find_field_value(fields, oa.LOGISTICS_FEE_FIELD_ALIASES))
-		currency = oa._normalize_currency_code(oa._find_field_value(fields, oa.LOGISTICS_CURRENCY_FIELD_ALIASES))
+		currency = oa._normalize_currency_code(
+			oa._find_field_value(fields, oa.LOGISTICS_CURRENCY_FIELD_ALIASES)
+		)
 		if currency and isinstance(amount, (int, float)) and amount > 0:
 			row.update(oa_freight=amount, oa_freight_currency=currency)
 
@@ -1007,7 +1071,8 @@ def _follow_approvals(rows, sources, today):
 def _pending_cost(row):
 	return bool(
 		(row.get("batch") or row.get("cost_reference") or row.get("cost_draft"))
-		and row.get("cost") != "Confirmed" and not row.get("archive")
+		and row.get("cost") != "Confirmed"
+		and not row.get("archive")
 		and row.get("oa_status") not in INACTIVE_OA
 	)
 
@@ -1031,7 +1096,9 @@ def _follow_fields(rows, sources, today):
 	for row in active:
 		address = row.get("destination") or ""
 		company = re.search(r'(?im)^[ \t"]*NOMBRE DE EMPRESA[ \t]*[:：][ \t]*([^\r\n"]+)', address)
-		recipients = dict.fromkeys(" ".join(g["receiver"].split()) for g in row.get("detail", []) if g.get("receiver"))
+		recipients = dict.fromkeys(
+			" ".join(g["receiver"].split()) for g in row.get("detail", []) if g.get("receiver")
+		)
 		_fill(row, company=company[1].strip() if company else None, receiver=" / ".join(recipients))
 		scan = row.get("dhl") or {}
 		if scan.get("provider") == "MyDHL" and scan.get("latest"):
@@ -1103,7 +1170,11 @@ def _prepare(row, today, *, following=False):
 				row.update(arrival_key=key, arrival=row[key])
 				break
 	at_warehouse = tracking.get("checkpoint") == "WAREHOUSE"
-	end = row.get("delivered_on") or row.get("signed_on") or (today if node in TRANSIT or at_warehouse else None)
+	end = (
+		row.get("delivered_on")
+		or row.get("signed_on")
+		or (today if node in TRANSIT or at_warehouse else None)
+	)
 	if when and end and getdate(when) <= getdate(end):
 		row["days"] = (getdate(end) - getdate(when)).days
 	if row["detail"]:
@@ -1189,8 +1260,21 @@ def _stage(r, stage):
 
 
 def combine(
-	rows, files, cost_access, *, query, mode, year, stage, purchase_order, company, sort, date_from, date_to,
-	inbox="all", row_key="",
+	rows,
+	files,
+	cost_access,
+	*,
+	query,
+	mode,
+	year,
+	stage,
+	purchase_order,
+	company,
+	sort,
+	date_from,
+	date_to,
+	inbox="all",
+	row_key="",
 ):
 	sources = _add_batches(rows) if cost_access else None
 	if cost_access and not files:
@@ -1261,7 +1345,9 @@ def combine(
 		found.sort(key=date_key, reverse=descending)
 	else:
 		found.sort(
-			key=lambda r: str(r.get(key) or (r.get("purchase_refs") if key == "order" else "") or "").casefold(),
+			key=lambda r: str(
+				r.get(key) or (r.get("purchase_refs") if key == "order" else "") or ""
+			).casefold(),
 			reverse=not sort or sort.startswith("-"),
 		)
 	return found, sorted(years, reverse=True)

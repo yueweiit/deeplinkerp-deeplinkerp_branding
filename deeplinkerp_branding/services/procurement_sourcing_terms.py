@@ -74,7 +74,11 @@ def rows(value, *, empty=False):
 		value = json.loads(value) if isinstance(value, str) else value
 	except ValueError:
 		fail("Invalid sourcing rows.")
-	if not isinstance(value, list) or (not value and not empty) or any(not isinstance(r, dict) for r in value):
+	if (
+		not isinstance(value, list)
+		or (not value and not empty)
+		or any(not isinstance(r, dict) for r in value)
+	):
 		fail("Invalid sourcing rows.")
 	return value
 
@@ -87,10 +91,16 @@ def source_lines(value, *, manual=False, resolve_items=True):
 		if key in seen:
 			fail("Duplicate source line key.")
 		seen.add(key)
-		raw = {k: plain(row.get(k), limit=8000 if k in ("item_name", "specification") else 140)
-			for k in ("item_code", "item_name", "specification", "uom", "supplier", "currency")}
+		raw = {
+			k: plain(row.get(k), limit=8000 if k in ("item_name", "specification") else 140)
+			for k in ("item_code", "item_name", "specification", "uom", "supplier", "currency")
+		}
 		evidence_rate, usable_rate = _source_rate(row.get("rate"), manual)
-		raw.update(key=key, qty=number(row.get("qty"), "qty", positive=manual, optional=not manual), rate=evidence_rate)
+		raw.update(
+			key=key,
+			qty=number(row.get("qty"), "qty", positive=manual, optional=not manual),
+			rate=evidence_rate,
+		)
 		if manual and not (raw["item_code"] or raw["item_name"]):
 			fail("Enter an item or item description.")
 		# MariaDB may match a case variant. Keep the spelling from the approval in
@@ -101,13 +111,18 @@ def source_lines(value, *, manual=False, resolve_items=True):
 		uom = raw["uom"]
 		if code and not manual and uom:
 			item = frappe.get_cached_doc("Item", code)
-			explicit = {item.stock_uom: 1, **{r.uom: r.conversion_factor for r in item.uoms if r.conversion_factor}}
+			explicit = {
+				item.stock_uom: 1,
+				**{r.uom: r.conversion_factor for r in item.uoms if r.conversion_factor},
+			}
 			pieces = SERVICE_COUNT_UNITS | {"pzs"}
 			if uom not in explicit and uom.casefold() in pieces:
 				candidates = [u for u, factor in explicit.items() if u.casefold() in pieces and factor == 1]
 				if len(candidates) == 1:
 					uom = candidates[0]
-		lines.append({**raw, "rate": usable_rate, "item_code": code, "uom": uom, "source": raw, "selected_offer": None})
+		lines.append(
+			{**raw, "rate": usable_rate, "item_code": code, "uom": uom, "source": raw, "selected_offer": None}
+		)
 	return lines
 
 
@@ -118,25 +133,44 @@ def item_terms(line):
 	allowed = get_user_permissions(frappe.session.user).get("UOM", [])
 	if allowed and uom not in {p.doc for p in allowed}:
 		denied()
-	factor = 1 if uom == item.stock_uom else next((r.conversion_factor for r in item.uoms if r.uom == uom), None)
-	if not factor or item.disabled or not item.is_purchase_item or item.has_variants or not frappe.get_cached_value("UOM", uom, "enabled"):
+	factor = (
+		1 if uom == item.stock_uom else next((r.conversion_factor for r in item.uoms if r.uom == uom), None)
+	)
+	if (
+		not factor
+		or item.disabled
+		or not item.is_purchase_item
+		or item.has_variants
+		or not frappe.get_cached_value("UOM", uom, "enabled")
+	):
 		fail("Select an enabled purchasable item and unit.")
-	return {"stock_uom": item.stock_uom, "conversion_factor": number(factor, "conversion factor", positive=True)}
+	return {
+		"stock_uom": item.stock_uom,
+		"conversion_factor": number(factor, "conversion factor", positive=True),
+	}
 
 
 def offer_terms(supplier, currency, rate, note=None, lead_days=None, valid_until=None, unit_extra=None):
 	days = number(lead_days, "lead days", optional=True)
 	if days is not None and not days.is_integer():
 		fail("Lead days must be a whole number.")
-	return {"supplier": plain(supplier, required=True), "currency": plain(currency, required=True),
-		"rate": number(rate, "rate", positive=True), "note": plain(note, limit=4000),
-		"lead_days": int(days) if days is not None else None, "valid_until": iso_date(valid_until),
-		"unit_extra": number(unit_extra, "unit extra", optional=True)}
+	return {
+		"supplier": plain(supplier, required=True),
+		"currency": plain(currency, required=True),
+		"rate": number(rate, "rate", positive=True),
+		"note": plain(note, limit=4000),
+		"lead_days": int(days) if days is not None else None,
+		"valid_until": iso_date(valid_until),
+		"unit_extra": number(unit_extra, "unit extra", optional=True),
+	}
 
 
 def valid_offer(offer):
-	return (not offer.get("superseded") and offer["rate"] > 0 and
-		(not offer.get("valid_until") or offer["valid_until"] >= today()))
+	return (
+		not offer.get("superseded")
+		and offer["rate"] > 0
+		and (not offer.get("valid_until") or offer["valid_until"] >= today())
+	)
 
 
 def check_offer(offer):
@@ -155,11 +189,20 @@ def seed_offers(lines, header_currency=None):
 		supplier, currency = line["supplier"], line["currency"] or header_currency
 		if not (supplier and supplier not in PENDING_SUPPLIERS and currency and line["rate"]):
 			continue
-		if not (frappe.db.exists("Supplier", {"name": supplier, "disabled": 0}) and
-				frappe.db.exists("Currency", {"name": currency, "enabled": 1})):
+		if not (
+			frappe.db.exists("Supplier", {"name": supplier, "disabled": 0})
+			and frappe.db.exists("Currency", {"name": currency, "enabled": 1})
+		):
 			continue
-		offers.append({**offer_terms(supplier, currency, line["rate"]), "id": frappe.generate_hash(length=20),
-			"line_key": line["key"], "origin": "Source", "by": None})
+		offers.append(
+			{
+				**offer_terms(supplier, currency, line["rate"]),
+				"id": frappe.generate_hash(length=20),
+				"line_key": line["key"],
+				"origin": "Source",
+				"by": None,
+			}
+		)
 	return offers
 
 
@@ -194,8 +237,19 @@ def selection(doc, state):
 		parts = selected_parts(line)
 		if not parts or sum(Decimal(str(p["qty"])) for p in parts) != Decimal(str(line["qty"])):
 			fail("Select an offer for every line.")
-		base = {k: line.get(k) for k in ("key", "item_code", "uom", "specification", "warehouse", "purchase_mr",
-			"selected_by", "selection_reason")}
+		base = {
+			k: line.get(k)
+			for k in (
+				"key",
+				"item_code",
+				"uom",
+				"specification",
+				"warehouse",
+				"purchase_mr",
+				"selected_by",
+				"selection_reason",
+			)
+		}
 		base.update(item_terms(line))
 		for part in parts:
 			offer = offers.get(part["offer_id"])
@@ -205,7 +259,14 @@ def selection(doc, state):
 			row = {**base, **offer, "qty": number(part["qty"], "qty", positive=True)}
 			if line.get("splits"):
 				# Keep the source line for order links. Each award has its own tax and settlement basis.
-				row.update(allocation_key="split:" + offer["id"], quoted_qty=offer.get("quoted_qty", line["qty"]))
+				row.update(
+					allocation_key="split:" + offer["id"], quoted_qty=offer.get("quoted_qty", line["qty"])
+				)
 			result.append(row)
-	return {"company": doc.company, "source_version": doc.source_version, "due_date": iso_date(doc.due_date),
-		"rows": result, **({"trade_payment": state["trade_payment"]} if state.get("trade_payment") else {})}
+	return {
+		"company": doc.company,
+		"source_version": doc.source_version,
+		"due_date": iso_date(doc.due_date),
+		"rows": result,
+		**({"trade_payment": state["trade_payment"]} if state.get("trade_payment") else {}),
+	}

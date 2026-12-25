@@ -18,8 +18,11 @@ def _distribution(keys, lock=False):
 	allocated = defaultdict(Decimal)
 	if not keys:
 		return allocated
-	filters = {"source_system": ORIGIN, "source_status": ["in", ["stock:balance", "stock:arriving"]],
-		"summary": ["in", list(keys)]}
+	filters = {
+		"source_system": ORIGIN,
+		"source_status": ["in", ["stock:balance", "stock:arriving"]],
+		"summary": ["in", list(keys)],
+	}
 	for row in frappe.db.get_values(SOURCE, filters, FIELDS, as_dict=True, for_update=lock):
 		d = _open(row)
 		allocated[position(d["item"], d["warehouse"])] += Decimal(d["qty"]) - Decimal(d.get("departed", "0"))
@@ -29,8 +32,14 @@ def _distribution(keys, lock=False):
 def _warehouses(names):
 	if not names:
 		return set()
-	return set(frappe.get_list("Warehouse", filters={"name": ["in", list(names)], "is_group": 0,
-		"disabled": 0}, pluck="name", limit_page_length=0))
+	return set(
+		frappe.get_list(
+			"Warehouse",
+			filters={"name": ["in", list(names)], "is_group": 0, "disabled": 0},
+			pluck="name",
+			limit_page_length=0,
+		)
+	)
 
 
 def annotate(rows, bins=None):
@@ -41,9 +50,18 @@ def annotate(rows, bins=None):
 	if not allowed:
 		return
 	if bins is None:
-		bins = frappe.get_list("Bin", filters={"item_code": ["in", list({r["item"] for r in rows})],
-			"warehouse": ["in", list(allowed)]}, fields=["warehouse", "item_code", "actual_qty"], limit_page_length=0)
-	physical = {position(b.item_code, b.warehouse): Decimal(str(b.actual_qty)) for b in bins if b.warehouse in allowed}
+		bins = frappe.get_list(
+			"Bin",
+			filters={
+				"item_code": ["in", list({r["item"] for r in rows})],
+				"warehouse": ["in", list(allowed)],
+			},
+			fields=["warehouse", "item_code", "actual_qty"],
+			limit_page_length=0,
+		)
+	physical = {
+		position(b.item_code, b.warehouse): Decimal(str(b.actual_qty)) for b in bins if b.warehouse in allowed
+	}
 	for row in rows:
 		if row.get("opening") and row["warehouse"] in allowed and not Decimal(row["qty"]):
 			physical.setdefault(position(row["item"], row["warehouse"]), Decimal(0))
@@ -55,8 +73,13 @@ def annotate(rows, bins=None):
 
 
 def positions(item):
-	bins = frappe.get_list("Bin", filters={"item_code": item, "actual_qty": [">", 0]},
-		fields=["warehouse", "item_code", "actual_qty"], order_by="warehouse", limit_page_length=0)
+	bins = frappe.get_list(
+		"Bin",
+		filters={"item_code": item, "actual_qty": [">", 0]},
+		fields=["warehouse", "item_code", "actual_qty"],
+		order_by="warehouse",
+		limit_page_length=0,
+	)
 	rows = [dict(item=item, warehouse=b.warehouse) for b in bins]
 	annotate(rows, bins)
 	return [r for r in rows if "actual" in r and Decimal(r["unassigned"]) > 0]
@@ -68,11 +91,14 @@ def verify_capacity(lines):
 	keys = {position(*spot) for spot in spots}
 	allocated = _distribution(keys, lock=True)
 	for item, warehouse in sorted(spots):
-		actual = frappe.db.get_value("Bin", {"warehouse": warehouse, "item_code": item},
-			"actual_qty", for_update=True)
-		_check(0 <= allocated[position(item, warehouse)] <= Decimal(str(actual or 0)),
+		actual = frappe.db.get_value(
+			"Bin", {"warehouse": warehouse, "item_code": item}, "actual_qty", for_update=True
+		)
+		_check(
+			0 <= allocated[position(item, warehouse)] <= Decimal(str(actual or 0)),
 			f"{item}：货权超过该库位实物，请核对未关联出入库或可分配数量",
-			f"{item}: el saldo asignado excede las existencias. Revisa los movimientos y el saldo sin asignar.")
+			f"{item}: el saldo asignado excede las existencias. Revisa los movimientos y el saldo sin asignar.",
+		)
 
 
 def _voucher(name, direction, recheck=False):
@@ -85,11 +111,19 @@ def _voucher(name, direction, recheck=False):
 		if not recheck:
 			doc.check_permission("read")
 		expected = {"move": "Material Transfer", "in": "Material Receipt", "out": "Material Issue"}[direction]
-		_check(doc.docstatus == 1 and (doc.purpose == expected if doctype == "Stock Entry" else direction != "move"),
-			"请核对仓库单类型及提交状态", "Verifica el tipo de movimiento y que esté registrado.")
-		rows = frappe.db.get_values("Stock Ledger Entry",
+		_check(
+			doc.docstatus == 1
+			and (doc.purpose == expected if doctype == "Stock Entry" else direction != "move"),
+			"请核对仓库单类型及提交状态",
+			"Verifica el tipo de movimiento y que esté registrado.",
+		)
+		rows = frappe.db.get_values(
+			"Stock Ledger Entry",
 			{"voucher_type": doctype, "voucher_no": doc.name, "is_cancelled": 0},
-			["item_code", "warehouse", "actual_qty", "creation", "stock_uom"], as_dict=True, for_update=True)
+			["item_code", "warehouse", "actual_qty", "creation", "stock_uom"],
+			as_dict=True,
+			for_update=True,
+		)
 		return doc, rows
 	_check(False, "请填写已提交的仓库单号", "Indica un comprobante de almacén registrado.")
 
@@ -111,20 +145,31 @@ def _bind(move, direction, arrival=False, recheck=False):
 		expected = {wh: qty if direction == "in" else -qty}
 		if arrival or direction == "move":
 			incoming = [w for w, q in totals.items() if q == qty]
-			_check(len(incoming) == 1 and incoming[0] != wh and line.get("to_warehouse", incoming[0]) == incoming[0],
-				f"{item}：请核对收货仓及实收数量", f"{item}: verifica destino y cantidad recibida")
+			_check(
+				len(incoming) == 1
+				and incoming[0] != wh
+				and line.get("to_warehouse", incoming[0]) == incoming[0],
+				f"{item}：请核对收货仓及实收数量",
+				f"{item}: verifica destino y cantidad recibida",
+			)
 			line["to_warehouse"] = incoming[0]
 			if arrival:
 				expected.clear()
 			expected[incoming[0]] = qty
-		_check(totals == expected, f"{item}：仓库单的物料、库位、方向或数量不符",
-			f"{item}: el artículo, ubicación, sentido o cantidad no coincide con el comprobante")
+		_check(
+			totals == expected,
+			f"{item}：仓库单的物料、库位、方向或数量不符",
+			f"{item}: el artículo, ubicación, sentido o cantidad no coincide con el comprobante",
+		)
 		if not recheck:
 			_allow(set(totals) == _warehouses(totals))
 		if direction != "in":
 			account = _read(_account(move["unit"], item, wh))
-			_check(account and all(get_datetime(r.creation) >= get_datetime(account["since"]) for r in matches),
-				"出库早于本 BU 取得货权，请核对", "La salida precede a la asignación del saldo")
+			_check(
+				account and all(get_datetime(r.creation) >= get_datetime(account["since"]) for r in matches),
+				"出库早于本 BU 取得货权，请核对",
+				"La salida precede a la asignación del saldo",
+			)
 		key = "BSV-" + _digest(f"{doc.doctype}|{doc.name}|{item}")[:32]
 		proof = _read(key) or _new(key, item=item)
 		if recheck:
@@ -133,8 +178,14 @@ def _bind(move, direction, arrival=False, recheck=False):
 			_check(not proof.get("move"), f"{item}：该仓库单已关联", f"{item}: comprobante ya vinculado")
 		pending = move["state"] == "pending" and direction == "move"
 		proof.update(move=move["id"], qty=line["qty"], warehouse=line.get("to_warehouse") or wh)
-		_persist(proof, "bind", "bu:proof", "stock:arriving" if pending else "stock:proof",
-			position(item, proof["warehouse"]), move=move["id"])
+		_persist(
+			proof,
+			"bind",
+			"bu:proof",
+			"stock:arriving" if pending else "stock:proof",
+			position(item, proof["warehouse"]),
+			move=move["id"],
+		)
 		line[field] = doc.name
 		line[field + "_key"] = key
 

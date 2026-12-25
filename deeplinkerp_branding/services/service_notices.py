@@ -1,4 +1,5 @@
 """Private handoffs for internal service requests. The request remains the only workflow."""
+
 import json
 from collections import defaultdict
 from datetime import datetime
@@ -8,8 +9,10 @@ from zoneinfo import ZoneInfo
 import frappe
 from frappe.utils import get_datetime, get_system_timezone
 
-from . import approval_private_chat as chat, business_units as books
-from . import procurement_demand_approval as demand, procurement_internal_service as service
+from . import approval_private_chat as chat
+from . import business_units as books
+from . import procurement_demand_approval as demand
+from . import procurement_internal_service as service
 from . import procurement_sourcing_record as rec
 from .operations import _allow, _check
 
@@ -18,7 +21,10 @@ LABELS = {
 	"revise": ("需求已退回，请修改后重新送审", "Corrige y reenvía la solicitud devuelta"),
 	"internal": ("请接单并报价", "Toma la solicitud y cotiza el servicio"),
 	"confirmBU": ("请确认内部报价", "Confirma la cotización interna"),
-	"working": ("报价已确认，请执行并提交结果", "Cotización confirmada. Realiza el servicio y entrega el resultado"),
+	"working": (
+		"报价已确认，请执行并提交结果",
+		"Cotización confirmada. Realiza el servicio y entrega el resultado",
+	),
 	"receive": ("请验收服务成果", "Revisa y acepta el servicio entregado"),
 	"serviceFinance": ("请复核内部交易", "Revisa la operación interna"),
 }
@@ -49,9 +55,11 @@ def record_assignment(doc, state, details):
 		users = [doc.owner]
 	elif stage == "serviceFinance":
 		user = books.service_reviewer()
-		_check(user and books.can_review_service(books._read(work["trade"]), user),
+		_check(
+			user and books.can_review_service(books._read(work["trade"]), user),
 			"请先核对集团财务复核人和复核权限。本次验收未保存。",
-			"Revisa el responsable y los permisos de Finanzas del grupo. No se guardó la aceptación.")
+			"Revisa el responsable y los permisos de Finanzas del grupo. No se guardó la aceptación.",
+		)
 		users = [user]
 	elif stage in service._NEXT:
 		users = [state["service"][service._NEXT[stage]]]
@@ -59,8 +67,14 @@ def record_assignment(doc, state, details):
 
 
 def _latest(state):
-	return next((e["details"]["service_task"] for e in reversed(state["audit"])
-		if e.get("details", {}).get("service_task")), None)
+	return next(
+		(
+			e["details"]["service_task"]
+			for e in reversed(state["audit"])
+			if e.get("details", {}).get("service_task")
+		),
+		None,
+	)
 
 
 def _eligible(doc, state, task, user):
@@ -68,25 +82,35 @@ def _eligible(doc, state, task, user):
 		return False
 	if task["stage"] == "demand":
 		entry = state[demand.KEY]
-		return (entry["state"] == demand.PENDING and entry["revision"] == task["revision"]
-			and demand.ready(doc, state) and demand._reviewer_matches(doc, state, entry, user))
+		return (
+			entry["state"] == demand.PENDING
+			and entry["revision"] == task["revision"]
+			and demand.ready(doc, state)
+			and demand._reviewer_matches(doc, state, entry, user)
+		)
 	if task["stage"] == "revise":
 		entry = state[demand.KEY]
-		return entry["state"] == demand.RETURNED and entry["revision"] == task["revision"] and doc.owner == user
+		return (
+			entry["state"] == demand.RETURNED and entry["revision"] == task["revision"] and doc.owner == user
+		)
 	work = state["service_work"]
 	if work["revision"] != task["revision"] or work["stage"] != task["stage"]:
 		return False
 	if task["stage"] == "serviceFinance":
 		tx = books._read(work["trade"])
-		return (tx.get("service_request") == doc.name and tx["state"] == "review"
-			and books.service_reviewer() == user and books.can_review_service(tx, user))
+		return (
+			tx.get("service_request") == doc.name
+			and tx["state"] == "review"
+			and books.service_reviewer() == user
+			and books.can_review_service(tx, user)
+		)
 	return not service.stale(state)
 
 
 def _route(doc, state, stage):
 	if stage == "serviceFinance":
 		return "operations-trade/" + quote(state["service_work"]["trade"], safe="")
-	view = {"demand":"demand-review", "revise":"mine"}.get(stage, "service")
+	view = {"demand": "demand-review", "revise": "mine"}.get(stage, "service")
 	return f"procurement-services/{quote(doc.name, safe='')}/{view}"
 
 
@@ -100,11 +124,15 @@ def assignments(doc, state, task):
 		labels = REWORK if stage == "working" else RETURNED
 	# Never copy payroll, candidate info, deliverables or free text into chat.
 	path = _route(doc, state, stage)
-	ref = " · ".join(chat.plain(v) for v in (doc.group_request, state["unit"], state["service"]["executing_unit"]))
+	ref = " · ".join(
+		chat.plain(v) for v in (doc.group_request, state["unit"], state["service"]["executing_unit"])
+	)
 	info = (f"{ref}\n\n要求完成：{doc.due_date}", f"{ref}\n\nFecha solicitada: {doc.due_date}")
 	for user in task["users"]:
 		if _eligible(doc, state, task, user):
-			yield chat.Notice(user, "service-" + stage, labels, path, details=info, link=("打开办理", "Abrir y gestionar"))
+			yield chat.Notice(
+				user, "service-" + stage, labels, path, details=info, link=("打开办理", "Abrir y gestionar")
+			)
 
 
 def _key(doc, task, user, reminder=False):
@@ -115,13 +143,18 @@ def _key(doc, task, user, reminder=False):
 def _logs(keys):
 	if not keys or not frappe.db.exists("DocType", chat.LOG):
 		return {}
-	return {v.name: v for v in frappe.get_all(chat.LOG, filters={"name": ["in", keys]},
-		fields=["name", "status", "creation"])}
+	return {
+		v.name: v
+		for v in frappe.get_all(
+			chat.LOG, filters={"name": ["in", keys]}, fields=["name", "status", "creation"]
+		)
+	}
 
 
 def _history(doc, state, user, opened):
-	events = [(e, e["details"]["service_task"]) for e in state["audit"]
-		if e.get("details", {}).get("service_task")]
+	events = [
+		(e, e["details"]["service_task"]) for e in state["audit"] if e.get("details", {}).get("service_task")
+	]
 	items = []
 	for i, (event, task) in enumerate(events):
 		if task["stage"] not in LABELS:
@@ -131,21 +164,40 @@ def _history(doc, state, user, opened):
 			items.append((task, person, following))
 	keys = [_key(doc, task, person) for task, person, _ in items]
 	digests = [_key(doc, task, person, True) for task, person, _ in items]
-	viewed = {v.name: v.creation for v in frappe.get_all("View Log", filters={"name": ["in", keys]},
-		fields=["name", "creation"])} if keys else {}
+	viewed = (
+		{
+			v.name: v.creation
+			for v in frappe.get_all("View Log", filters={"name": ["in", keys]}, fields=["name", "creation"])
+		}
+		if keys
+		else {}
+	)
 	logs = _logs(keys + digests)
-	people = {u.name: u.full_name for u in frappe.get_all("User", filters={"name": ["in",
-		list({p for _, p, _ in items if p})]}, fields=["name", "full_name"])} if keys else {}
+	people = (
+		{
+			u.name: u.full_name
+			for u in frappe.get_all(
+				"User",
+				filters={"name": ["in", list({p for _, p, _ in items if p})]},
+				fields=["name", "full_name"],
+			)
+		}
+		if keys
+		else {}
+	)
 	rows = []
 	for (task, person, following), key, reminder in zip(items, keys, digests, strict=True):
 		log = logs.get(key)
 		result = ""
 		if following:
-			if following["by"] != person or (following["action"] in ("service_reassign", "revise_demand")
-				and task["stage"] != "revise"):
+			if following["by"] != person or (
+				following["action"] in ("service_reassign", "revise_demand") and task["stage"] != "revise"
+			):
 				result = "closed"
 			elif following["action"] in ("service_return", "service_finance_return") or (
-				following["action"] == "decide_demand" and following["details"]["demand"]["state"] == demand.RETURNED):
+				following["action"] == "decide_demand"
+				and following["details"]["demand"]["state"] == demand.RETURNED
+			):
 				result = "returned"
 			else:
 				result = "done"
@@ -155,9 +207,18 @@ def _history(doc, state, user, opened):
 			entry.update(dict(viewed_by=user, reference_doctype=rec.REQUEST, reference_name=doc.name))
 			entry.insert(ignore_permissions=True, set_name=key, ignore_if_duplicate=True)
 			viewed[key] = get_datetime(entry.creation)
-		rows.append(dict(stage=task["stage"], person=people.get(person), sent=log.creation if log else None,
-			status=log.status if log else "Unsent", viewed=viewed.get(key), result=result,
-			finished=following["at"] if following else None, reminder=logs[reminder].status if reminder in logs else None))
+		rows.append(
+			dict(
+				stage=task["stage"],
+				person=people.get(person),
+				sent=log.creation if log else None,
+				status=log.status if log else "Unsent",
+				viewed=viewed.get(key),
+				result=result,
+				finished=following["at"] if following else None,
+				reminder=logs[reminder].status if reminder in logs else None,
+			)
+		)
 	return rows
 
 
@@ -178,11 +239,19 @@ def receipts(name: str, revision: str = "", trade: str = "", version: int = 0):
 		else:
 			revision = ""
 	else:
-		_allow(doc.owner == user or user == "Administrator" or service.participant(doc, state)
-			or demand._reviewer_allowed(doc, state))
+		_allow(
+			doc.owner == user
+			or user == "Administrator"
+			or service.participant(doc, state)
+			or demand._reviewer_allowed(doc, state)
+		)
 		if work.get("stage") == "serviceFinance":
 			revision = ""
-	opened = revision if revision and task and task["revision"] == revision and _eligible(doc, state, task, user) else ""
+	opened = (
+		revision
+		if revision and task and task["revision"] == revision and _eligible(doc, state, task, user)
+		else ""
+	)
 	rows = _history(doc, state, user, opened)
 	return [r for r in rows if r["stage"] == "serviceFinance"] if trade else rows
 
@@ -200,17 +269,27 @@ def _scan(dry_run):
 	pending = defaultdict(list)
 	rows = frappe.qb.DocType(rec.REQUEST)
 	from frappe.query_builder import CustomFunction
+
 	extract = CustomFunction("JSON_EXTRACT", ["document", "path"])
-	requests = (frappe.qb.from_(rows).select(rows.name)
-		.where((rows.source_type == "Manual") & (rows.status == "Sourcing") & (rows.eligible == 0)
-			& extract(rows.payload, "$.service.executing_unit").notnull())).run(pluck=True)
+	requests = (
+		frappe.qb.from_(rows)
+		.select(rows.name)
+		.where(
+			(rows.source_type == "Manual")
+			& (rows.status == "Sourcing")
+			& (rows.eligible == 0)
+			& extract(rows.payload, "$.service.executing_unit").notnull()
+		)
+	).run(pluck=True)
 	for name in requests:
 		doc = rec.request_doc(name)
 		state = json.loads(doc.payload)
 		task = _latest(state)
 		if not task or task["stage"] not in LABELS:
 			continue
-		logs = _logs([_key(doc, task, user, reminder) for user in task["users"] for reminder in (False, True)])
+		logs = _logs(
+			[_key(doc, task, user, reminder) for user in task["users"] for reminder in (False, True)]
+		)
 		for user in task["users"]:
 			receipt = logs.get(_key(doc, task, user))
 			if not receipt or receipt.status != "Sent" or _key(doc, task, user, True) in logs:
@@ -235,15 +314,18 @@ def _reminded_today(user):
 	# Include queued/failed receipts: an uncertain send must not lead to a second message.
 	midnight = datetime.now(_local_zone(user)).replace(hour=0, minute=0, second=0, microsecond=0)
 	start = midnight.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
-	return frappe.db.exists(chat.LOG, {"user": user, "notification_period": "approval:" + REMIND,
-		"creation": [">=", start]})
+	return frappe.db.exists(
+		chat.LOG, {"user": user, "notification_period": "approval:" + REMIND, "creation": [">=", start]}
+	)
 
 
 def due(user, created):
 	zone = _local_zone(user)
 	now = datetime.now(zone)
 	sent = get_datetime(created).replace(tzinfo=ZoneInfo(get_system_timezone())).astimezone(zone)
-	return now.weekday() < 5 and (now.hour, now.minute) >= (9, 30) and now.hour < 11 and sent.date() < now.date()
+	return (
+		now.weekday() < 5 and (now.hour, now.minute) >= (9, 30) and now.hour < 11 and sent.date() < now.date()
+	)
 
 
 def _remind(user, batch):
@@ -258,10 +340,20 @@ def _remind(user, batch):
 		links.append((chat.plain(doc.group_request), task["stage"], _route(doc, state, task["stage"])))
 	if not members:
 		return
+
 	def body(i):
-		return "\n\n".join(f"[{ref} · {LABELS[stage][i]}](https://deeplinkerp.com/desk/{path})"
-			for ref, stage, path in links[:-1])
+		return "\n\n".join(
+			f"[{ref} · {LABELS[stage][i]}](https://deeplinkerp.com/desk/{path})"
+			for ref, stage, path in links[:-1]
+		)
+
 	ref, stage, path = links[-1]
-	notice = chat.Notice(user, REMIND, ("内部服务待办", "Servicios internos pendientes"), path,
-		details=(body(0), body(1)), link=tuple(f"{ref} · {label}" for label in LABELS[stage]))
+	notice = chat.Notice(
+		user,
+		REMIND,
+		("内部服务待办", "Servicios internos pendientes"),
+		path,
+		details=(body(0), body(1)),
+		link=tuple(f"{ref} · {label}" for label in LABELS[stage]),
+	)
 	return chat.deliver_digest(rec.REQUEST, str(len(members)), members, notice)

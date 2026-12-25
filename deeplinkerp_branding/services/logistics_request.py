@@ -59,15 +59,20 @@ def add_purchase_context(rows, *, demands=False, prices=False, balances=False):
 	for row in rows:
 		if row.purchase_order and row.po_line:
 			wanted[row.purchase_order, row.po_line].append(row)
-	if not (wanted and frappe.has_permission("Purchase Order", "read")
+	if not (
+		wanted
+		and frappe.has_permission("Purchase Order", "read")
 		and can_read_fields("Purchase Order", {"company", "supplier", "items"})
-		and can_read_fields("Purchase Order Item", {"description", "item_name"}, "Purchase Order")):
+		and can_read_fields("Purchase Order Item", {"description", "item_name"}, "Purchase Order")
+	):
 		return
 	found = defaultdict(list)
 	prices = prices and _read_prices()
 	fields = ["name", "company", "supplier", "items.name as po_line", "items.item_name", "items.description"]
 	show_net = bool(frappe.conf.get("procurement_settlement_start") and demands)
-	can_quantities = (balances or show_net) and can_read_fields("Purchase Order Item", {"qty", "received_qty"}, "Purchase Order")
+	can_quantities = (balances or show_net) and can_read_fields(
+		"Purchase Order Item", {"qty", "received_qty"}, "Purchase Order"
+	)
 	balances = balances and can_quantities
 	if can_quantities:
 		fields.extend(["items.qty", "items.received_qty"])
@@ -92,6 +97,7 @@ def add_purchase_context(rows, *, demands=False, prices=False, balances=False):
 				found[line.name].append(row)
 	if by_line and show_net:
 		from .bu_delivery import net_quantities
+
 		net = net_quantities(list(found))
 		for items in found.values():
 			for row in items:
@@ -115,16 +121,29 @@ def _add_demands(found):
 		return
 	by_request = defaultdict(list)
 	for link in frappe.get_all(
-		rec.ORDER_LINK, filters={"purchase_order": ["in", list(found)], "parenttype": rec.REQUEST},
-		fields=["parent", "purchase_order"], limit=0,
+		rec.ORDER_LINK,
+		filters={"purchase_order": ["in", list(found)], "parenttype": rec.REQUEST},
+		fields=["parent", "purchase_order"],
+		limit=0,
 	):
 		by_request[link.parent].extend(found[link.purchase_order])
 	if not by_request:
 		return
 	for doc in frappe.get_all(
-		rec.REQUEST, filters={"name": ["in", list(by_request)], "status": "Ordered"},
-		fields=["name", "title", "due_date", "company", "beneficiary_company", "group_request",
-			"source_type", "source_name", "payload"], limit=0,
+		rec.REQUEST,
+		filters={"name": ["in", list(by_request)], "status": "Ordered"},
+		fields=[
+			"name",
+			"title",
+			"due_date",
+			"company",
+			"beneficiary_company",
+			"group_request",
+			"source_type",
+			"source_name",
+			"payload",
+		],
+		limit=0,
 	):
 		if rec.visible(doc):
 			for row in by_request[doc.name]:
@@ -135,7 +154,9 @@ def _add_demands(found):
 def available(search: str = "", company: str = "", start: int = 0):
 	frappe.has_permission("DLP Shipment", "create", throw=True)
 	breakdown = {}
-	rows, physical, held = orders.shipping_candidates(company, search=search, drafts=True, breakdown=breakdown)
+	rows, physical, held = orders.shipping_candidates(
+		company, search=search, drafts=True, breakdown=breakdown
+	)
 	offset = max(start, 0)
 	prices = _read_prices()
 	result = []
@@ -205,24 +226,38 @@ def _pricing(row, gross, draft):
 	units = Decimal(weight or str(gross or 0)) if basis == "kg" else Decimal(1)
 	rate = "" if draft and row.get("rate") in (None, "") else _money(row.get("rate"))
 	extra = _money(row.get("extra") or 0)
-	op._check(draft or (units > 0 and Decimal(rate) > 0),
-		"请核对报价和计费重量", "Revisa la tarifa y el peso facturable")
+	op._check(
+		draft or (units > 0 and Decimal(rate) > 0),
+		"请核对报价和计费重量",
+		"Revisa la tarifa y el peso facturable",
+	)
 	amount = ""
 	if rate and units:
 		base = (Decimal(rate) * units).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 		amount = _money(base + Decimal(extra))
 		op._check(draft or Decimal(amount) > 0, "报价合计须大于零", "El total debe ser positivo")
-	return dict(basis=basis, weight=weight, rate=rate, extra=extra, amount=amount,
-		billed_kg=str(units) if basis == "kg" else "")
+	return dict(
+		basis=basis,
+		weight=weight,
+		rate=rate,
+		extra=extra,
+		amount=amount,
+		billed_kg=str(units) if basis == "kg" else "",
+	)
 
 
 def _proposal(data, *, draft=False):
 	quotes = data.get("quotes", [])
 	index = data.get("recommended")
 	reason = str(data.get("recommendation") or "").strip()
-	op._check(type(index) is int and 0 <= index < len(quotes), "请选择推荐方案", "Elige una oferta recomendada")
-	op._check(len(reason) <= 500 and (draft or len(quotes) > 1 or reason),
-		"单一报价请说明原因，理由限 500 字", "Justifica la oferta única (máximo 500 caracteres)")
+	op._check(
+		type(index) is int and 0 <= index < len(quotes), "请选择推荐方案", "Elige una oferta recomendada"
+	)
+	op._check(
+		len(reason) <= 500 and (draft or len(quotes) > 1 or reason),
+		"单一报价请说明原因，理由限 500 字",
+		"Justifica la oferta única (máximo 500 caracteres)",
+	)
 	rows = data.get("splits")
 	op._check(isinstance(rows, list) and 0 < len(rows) <= len(op.UNITS))
 	splits = []
@@ -231,10 +266,13 @@ def _proposal(data, *, draft=False):
 		pct = row.get("pct")
 		splits.append(dict(bu=row["bu"], pct="" if draft and pct in ("", None) else _money(pct)))
 	if not draft:
-		op._check(len({r["bu"] for r in splits}) == len(splits)
+		op._check(
+			len({r["bu"] for r in splits}) == len(splits)
 			and all(r["bu"] in op.UNITS and Decimal(r["pct"]) > 0 for r in splits)
 			and sum(Decimal(r["pct"]) for r in splits) == 100,
-			"请选择不同的承担 BU，分摊比例须为正且合计 100%", "Elige BU distintas con porcentajes positivos que sumen 100 %")
+			"请选择不同的承担 BU，分摊比例须为正且合计 100%",
+			"Elige BU distintas con porcentajes positivos que sumen 100 %",
+		)
 	return dict(recommended=index, recommendation=reason, splits=splits)
 
 
@@ -254,12 +292,16 @@ def _quotes(rows, name, *, draft=False, gross=0):
 	op._check(isinstance(rows, list) and len(rows) <= 50 and all(isinstance(r, dict) for r in rows))
 	result = []
 	for r in rows:
-		if draft and "basis" not in r and not (
-			r.get("carrier")
-			or r.get("days")
-			or r.get("amount") not in ("", None)
-			or r.get("included")
-			or r.get("attachment")
+		if (
+			draft
+			and "basis" not in r
+			and not (
+				r.get("carrier")
+				or r.get("days")
+				or r.get("amount") not in ("", None)
+				or r.get("included")
+				or r.get("attachment")
+			)
 		):
 			continue
 		carrier = str(r.get("carrier") or "").strip()
@@ -361,8 +403,17 @@ def save(payload: dict | str, name: str = "", modified: str = ""):
 	previous = json.loads(doc.transport_data or "{}")
 	quotes = _quotes(payload.get("quotes", []), name, draft=True, gross=doc.gross_kg)
 	proposal = {}
-	if "splits" in previous or "recommended" in payload or "splits" in payload or any("basis" in q for q in quotes):
-		op._check(all("basis" in q for q in quotes), "请刷新页面后重新填写报价", "Actualiza la página y revisa las ofertas")
+	if (
+		"splits" in previous
+		or "recommended" in payload
+		or "splits" in payload
+		or any("basis" in q for q in quotes)
+	):
+		op._check(
+			all("basis" in q for q in quotes),
+			"请刷新页面后重新填写报价",
+			"Actualiza la página y revisa las ofertas",
+		)
 		proposal = _proposal({**payload, "quotes": quotes}, draft=True)
 	doc.mode = quotes[proposal.get("recommended", 0)]["mode"] if quotes else "快递"
 	doc.transport_data = json.dumps(
@@ -384,8 +435,13 @@ def save(payload: dict | str, name: str = "", modified: str = ""):
 def can_dispatch(doc, data):
 	"""The caller also checks shipment write access, including all cargo companies."""
 	if (
-		not doc.transport_data or doc.archive or doc.oa_root or doc.oa_batch
-		or doc.approval != "已通过" or doc.delivered_on or data.get("choice") is None
+		not doc.transport_data
+		or doc.archive
+		or doc.oa_root
+		or doc.oa_batch
+		or doc.approval != "已通过"
+		or doc.delivered_on
+		or data.get("choice") is None
 		or doc.stage not in ("待发货", "运输中", "已到港", "清关中", "派送中")
 	):
 		return False
@@ -490,7 +546,9 @@ def _dispatch_values(doc, data, changes, *, confirming=False, correcting=False):
 		# Retain provenance so replacing a saved draft guide only clears suggested dates.
 		suggested = changes.get("dhl_fields")
 		if not confirming and isinstance(suggested, list) and doc.mode == "快递" and fields.get("tracking"):
-			fields["dhl_fields"] = [k for k in ("date", "handoff_on", "eta") if k in suggested and fields.get(k)]
+			fields["dhl_fields"] = [
+				k for k in ("date", "handoff_on", "eta") if k in suggested and fields.get(k)
+			]
 	elif "date" in changes:
 		# Once dispatched, correct the actual departure on the shipment, never its planned date.
 		fields["departed_on"] = tracking_date(_text(changes["date"]))
@@ -524,11 +582,20 @@ def save_dispatch(name: str, modified: str, fields: dict | str, previous_trackin
 		from . import logistics_arrival as arrival
 		from .logistics_payables import guard_withdrawal
 
-		if pending or set(changes) != {"tracking"} or not values.get("tracking") or previous_tracking != doc.tracking:
+		if (
+			pending
+			or set(changes) != {"tracking"}
+			or not values.get("tracking")
+			or previous_tracking != doc.tracking
+		):
 			frappe.throw(_("请刷新后核对原运单号和新运单号"))
 		if previous_tracking == values["tracking"]:
 			return doc.stage
-		if doc.cost_batch or doc.receipts or frappe.db.exists(arrival.packing.DOCTYPE, arrival._id({"key": "shipment:" + name})):
+		if (
+			doc.cost_batch
+			or doc.receipts
+			or frappe.db.exists(arrival.packing.DOCTYPE, arrival._id({"key": "shipment:" + name}))
+		):
 			frappe.throw(_("本票已有核算批次或收货记录，请先核对原单"))
 		guard_withdrawal(name)
 		# Scans are keyed to the old guide. The carrier cache can still serve other tickets.
@@ -548,10 +615,16 @@ def save_dispatch(name: str, modified: str, fields: dict | str, previous_trackin
 		_record_shipping(doc, data, values)
 	data["history"].append(
 		dict(
-			action="waybill_corrected" if previous_tracking else "dispatch_saved" if pending else "shipping_updated",
+			action="waybill_corrected"
+			if previous_tracking
+			else "dispatch_saved"
+			if pending
+			else "shipping_updated",
 			**({"previous_tracking": previous_tracking} if previous_tracking else {}),
 			**({"date_changes": date_changes} if date_changes else {}),
-			actor=frappe.session.user, at=now(), date=today(),
+			actor=frappe.session.user,
+			at=now(),
+			date=today(),
 			tracking=values.get("tracking") or values.get("bill") or values.get("containers"),
 		)
 	)
@@ -624,7 +697,9 @@ def apply_action(doc, action, options, reason, date, *, proxy_for=None):
 	if proxy_for:
 		event.update(proxy_for=proxy_for, date=today())
 	if action in ("approve", "request"):
-		event.update({k: data[k] for k in ("recommended", "recommendation", "splits", "allocation") if k in data})
+		event.update(
+			{k: data[k] for k in ("recommended", "recommendation", "splits", "allocation") if k in data}
+		)
 		event.update(
 			quotes=data["quotes"],
 			choice=data.get("choice"),

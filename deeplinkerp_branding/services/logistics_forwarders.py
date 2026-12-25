@@ -226,9 +226,7 @@ def _track(provider, number):
 
 def refresh_waybill(provider, number):
 	key = _key(provider, number)
-	value = dict(
-		_track(provider, number), provider=provider, number=number, updated=str(now_datetime())[:16]
-	)
+	value = dict(_track(provider, number), provider=provider, number=number, updated=str(now_datetime())[:16])
 	error = value.get("error")
 	if error:
 		prior = frappe.cache.get_value(key) or {}

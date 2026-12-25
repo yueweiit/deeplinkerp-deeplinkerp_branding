@@ -52,10 +52,16 @@ def _recipient(dt, cfg, user):
 	row = receivers[0]
 	if row.get("ambiguous") or not row.get("enabled") or row.get("user") != user:
 		return
-	if frappe.db.exists("User", {
-		"name": user, "enabled": 1, "user_type": "System User",
-		"dingtalk_user_id": row["user_id"], "custom_dingtalk_identity_verified": 1,
-	}):
+	if frappe.db.exists(
+		"User",
+		{
+			"name": user,
+			"enabled": 1,
+			"user_type": "System User",
+			"dingtalk_user_id": row["user_id"],
+			"custom_dingtalk_identity_verified": 1,
+		},
+	):
 		return row
 
 
@@ -72,13 +78,26 @@ def _reserve_many(doctype, members, notice):
 			if frappe.db.exists(LOG, code):
 				frappe.db.rollback()
 				return {}
-			frappe.get_doc({
-				"doctype": LOG, "reference_doctype": doctype, "reference_name": name,
-				"user": notice.user, "delivery_channel": PRIVATE, "notification_channel": PRIVATE,
-				"notification_period": "approval:" + ("sales-proof" if str(revision).startswith("proof:") and notice.phase == "sales-review" else notice.phase),
-				"dingtalk_config": CONFIG,
-				"reason": notice.labels[0], "status": "Queued", "dingtalk_status": "Pending",
-			}).insert(ignore_permissions=True, set_name=code)
+			frappe.get_doc(
+				{
+					"doctype": LOG,
+					"reference_doctype": doctype,
+					"reference_name": name,
+					"user": notice.user,
+					"delivery_channel": PRIVATE,
+					"notification_channel": PRIVATE,
+					"notification_period": "approval:"
+					+ (
+						"sales-proof"
+						if str(revision).startswith("proof:") and notice.phase == "sales-review"
+						else notice.phase
+					),
+					"dingtalk_config": CONFIG,
+					"reason": notice.labels[0],
+					"status": "Queued",
+					"dingtalk_status": "Pending",
+				}
+			).insert(ignore_permissions=True, set_name=code)
 			reserved[name] = code
 		frappe.db.commit()
 		return reserved
@@ -125,10 +144,15 @@ def _send(name, notice, codes):
 		# No API response, personal data or payroll fields in error logs.
 		status, problem = "Failed", type(exc).__name__
 	for code in codes:
-		frappe.db.set_value(LOG, code, {
-			"status": status, "dingtalk_status": "Sent" if status == "Sent" else "Failed",
-			"dingtalk_error": problem,
-		})
+		frappe.db.set_value(
+			LOG,
+			code,
+			{
+				"status": status,
+				"dingtalk_status": "Sent" if status == "Sent" else "Failed",
+				"dingtalk_error": problem,
+			},
+		)
 	frappe.db.commit()
 	return status
 

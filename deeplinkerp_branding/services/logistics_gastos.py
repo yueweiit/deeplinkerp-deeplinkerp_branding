@@ -263,19 +263,31 @@ def _guide_basis(item, row, source):
 	# Approvals can advance without changing the statement or the consignment.
 	sheet = row.get("excel") or {}
 	return arrival.packing._digest(
-		item.corp_id, item.process_instance_id, item.originator_user_id, _lines(item.form),
+		item.corp_id,
+		item.process_instance_id,
+		item.originator_user_id,
+		_lines(item.form),
 		[(note, [a.get("fileId") for a in op.get("attachments") or []]) for op, note in _comments(item)],
-		row["key"], row.get("company"), row.get("destination"), sheet.get("label"), sheet.get("goods"),
-		source.get("id"), source.get("fields"),
+		row["key"],
+		row.get("company"),
+		row.get("destination"),
+		sheet.get("label"),
+		sheet.get("goods"),
+		source.get("id"),
+		source.get("fields"),
 	)
 
 
 def _manifest_digest(item):
 	# Keep approval transitions out of the fingerprint. The reviewed evidence and amounts must stay identical.
 	return arrival.packing._digest(
-		_guide_basis(item, {"key": ""}, {}), item.business_id,
-		sorted((str(d["file_id"]), d["sha256"]) for d in item.documents if d["attachment_origin"] == "comment"
-			or str(d["file_name"]).lower().endswith(".xlsx")),
+		_guide_basis(item, {"key": ""}, {}),
+		item.business_id,
+		sorted(
+			(str(d["file_id"]), d["sha256"])
+			for d in item.documents
+			if d["attachment_origin"] == "comment" or str(d["file_name"]).lower().endswith(".xlsx")
+		),
 	)
 
 
@@ -285,7 +297,8 @@ def _approved_plan(item, row, charge, head, source, files):
 		"""SELECT batch, version, new_value FROM `tabOverseas Cost Audit Log`
 		WHERE field_name=%s AND action_type='EDIT' AND operator_name='Administrator'
 		AND JSON_VALUE(new_value,'$.guide')=%s ORDER BY creation DESC LIMIT 1""",
-		(GUIDE_REVIEW + item.business_id, charge.guide), as_dict=True,
+		(GUIDE_REVIEW + item.business_id, charge.guide),
+		as_dict=True,
 	)
 	if not plans:
 		return None
@@ -297,12 +310,15 @@ def _approved_plan(item, row, charge, head, source, files):
 	if files != {proof["file_id"]: proof["sha256"]}:
 		raise Review("changed_document")
 	if (
-		record.batch != arrival._batch(row) or record.version != head["current_version"]
-		or head.get("waybill_no") != charge.guide or plan["expense_approval"] != charge.approval
+		record.batch != arrival._batch(row)
+		or record.version != head["current_version"]
+		or head.get("waybill_no") != charge.guide
+		or plan["expense_approval"] != charge.approval
 		or (plan["logistics_approval"] or "") != (source.get("approval_no") or "")
 		or plan["basis_digest"] != _guide_basis(item, row, source)
 		or (plan.get("manifest_digest") and plan["manifest_digest"] != _manifest_digest(item))
-		or plan["currency"] != charge.currency or plan["total_cents"] != gastos._cents(charge.amount)
+		or plan["currency"] != charge.currency
+		or plan["total_cents"] != gastos._cents(charge.amount)
 		or [(s["company"], s["cents"]) for s in plan["allocation"]] != [(charge.company, plan["total_cents"])]
 	):
 		raise Review("changed_target")
@@ -370,7 +386,10 @@ def _plan(batch, version, charge, previous, *, reviewed=None):
 	rules = fees._query_rules(batch, version)
 	protected = [r for r in rules if is_final(r) or r.source_binding_id]
 	if protected and not (
-		reviewed and reviewed.get("manifest_digest") and charge.get("guide") and charge.slot == DHL_LABEL
+		reviewed
+		and reviewed.get("manifest_digest")
+		and charge.get("guide")
+		and charge.slot == DHL_LABEL
 		and all(r.logical_fee_key == "international_express_fee" for r in protected)
 	):
 		raise Review("settlement_in_use")
@@ -387,16 +406,23 @@ def _plan(batch, version, charge, previous, *, reviewed=None):
 				raise Review("amount_conflict")
 		for key, alias in DESTINATION_SLOTS.items():
 			components = [r for r in rules if fees.map_historical_fee_key(r, charge.mode) == key]
-			if reviewed and (alias not in editable or (not components and view["values"][alias]["amount"] not in (None, ""))):
+			if reviewed and (
+				alias not in editable
+				or (not components and view["values"][alias]["amount"] not in (None, ""))
+			):
 				raise Review("changed_fee")
 			if len(components) > 1 or any(
 				not fees.fee_is_active(r)
 				or r.amount_status not in ("MISSING", "ESTIMATED")
 				or (r.amount and not reviewed)
-				or (reviewed and (
-					r.currency != "MXN" or not str(r.amount_revision).startswith("oa:")
-					or r.scope_revision != r.amount_revision
-				))
+				or (
+					reviewed
+					and (
+						r.currency != "MXN"
+						or not str(r.amount_revision).startswith("oa:")
+						or r.scope_revision != r.amount_revision
+					)
+				)
 				or frappe.db.exists("Overseas Cost Fee Evidence", {"fee_rule": r.name})
 				for r in components
 			):
@@ -671,9 +697,16 @@ def _apply(item, row, charge, previous, new, missing, dry_run, *, selection=None
 		costs.save_receiving_fees(**change, origin=origin)
 		rules = fees._query_rules(batch, version)
 		(rule,) = [r for r in rules if r.logical_fee_key == key]
-		if plan and not plan.get("preserve_zero") and {
-			r.logical_fee_key for r in rules if r.amount_status == "INCLUDED" and r.included_in_fee_key == key
-		} != DESTINATION_SLOTS.keys():
+		if (
+			plan
+			and not plan.get("preserve_zero")
+			and {
+				r.logical_fee_key
+				for r in rules
+				if r.amount_status == "INCLUDED" and r.included_in_fee_key == key
+			}
+			!= DESTINATION_SLOTS.keys()
+		):
 			raise Review("verify_amount")
 		if (
 			rule.amount_status != "ESTIMATED"
@@ -789,7 +822,8 @@ def _review_manifest(item, parts, references, plans):
 	digest = _manifest_digest(item)
 	proofs = {str(d["file_id"]): d["sha256"] for d in item.documents if _available(d)}
 	used = Counter(
-		p["receipt"]["evidence"]["sha256"] for p in plans.values()
+		p["receipt"]["evidence"]["sha256"]
+		for p in plans.values()
 		if p.get("manifest_digest") and p.get("financial_action") != GUIDE_NEEDS_PROOF
 	)
 	for part in parts:
@@ -800,9 +834,11 @@ def _review_manifest(item, parts, references, plans):
 		if not references and not plan.get("manifest_digest"):
 			continue
 		if (
-			plan.get("manifest_digest") != digest or plan.get("reference_guides", []) != references
+			plan.get("manifest_digest") != digest
+			or plan.get("reference_guides", []) != references
 			or plan.get("source_company") != COMPANIES.get(part.entity)
-			or plan.get("total_cents") != part.cents or len(plan.get("allocation", [])) != 1
+			or plan.get("total_cents") != part.cents
+			or len(plan.get("allocation", [])) != 1
 		):
 			part.hold = "changed_target"
 			continue
@@ -873,8 +909,7 @@ def _guide_charge(item, part, row, url, dry_run):
 		raise Review("missing_guide_proof")
 	digests = {d["sha256"] for d in docs}
 	if not part.get("reviewed") and any(
-		d["sha256"] in digests and str(d["file_id"]) not in part.proofs
-		for d in item.documents
+		d["sha256"] in digests and str(d["file_id"]) not in part.proofs for d in item.documents
 	):
 		raise Review("changed_document")
 	new, missing = _documents(url, frappe._dict(documents=docs), None)
@@ -1045,13 +1080,16 @@ def _guide_reviews(items):
 			WHERE a.field_name IN %s AND a.action_type='EDIT' AND a.operator_name='Administrator'
 			ORDER BY a.creation
 			""",
-			(keys,), as_dict=True,
+			(keys,),
+			as_dict=True,
 		):
 			plan = json.loads(row.new_value)
 			number = row.field_name.removeprefix(prefix)
 			if (
-				plan["expense_approval"] == number and (plan["logistics_approval"] or "") == (row.source_approval_no or "")
-				and plan["guide"] == row.waybill_no and arrival.costs.can_access(batch=row.batch)
+				plan["expense_approval"] == number
+				and (plan["logistics_approval"] or "") == (row.source_approval_no or "")
+				and plan["guide"] == row.waybill_no
+				and arrival.costs.can_access(batch=row.batch)
 			):
 				plans[number][row.waybill_no] = plan
 	return plans
@@ -1067,15 +1105,18 @@ def _reviewed_guides(item, parts, plans):
 		totals[line["company"]] += gastos._cents(line["amount"])
 	proofs = {str(d["file_id"]): d["sha256"] for d in item.documents if _available(d)}
 	attachments = {
-		(note[:10], str(doc["fileId"])) for op, note in _comments(item)
-		for doc in op.get("attachments") or [] if doc.get("fileId")
+		(note[:10], str(doc["fileId"]))
+		for op, note in _comments(item)
+		for doc in op.get("attachments") or []
+		if doc.get("fileId")
 	}
 	for guide in guides:
 		plan = plans.get(guide["guide"])
 		if plan and plan.get("financial_action") == GUIDE_NEEDS_PROOF:
 			# Project a decision made after the last daily run without altering the original OA report.
 			if (
-				guide.get("reason") == "check_breakdown" and guide["status"] == "review"
+				guide.get("reason") == "check_breakdown"
+				and guide["status"] == "review"
 				and plan.get("source_company") == guide["company"]
 				and plan.get("manifest_digest") == _manifest_digest(item)
 				and plan.get("total_cents") == gastos._cents(guide["amount"])
@@ -1086,7 +1127,11 @@ def _reviewed_guides(item, parts, plans):
 					guide.update(company=share["company"], reason="missing_guide_proof")
 			continue
 		if not plan or guide.get("reason") not in (
-			None, "check_shipment", "company_mismatch", "amount_conflict", "check_existing"
+			None,
+			"check_shipment",
+			"company_mismatch",
+			"amount_conflict",
+			"check_existing",
 		):
 			continue
 		if guide["status"] not in ("pending", "review"):
@@ -1103,7 +1148,8 @@ def _reviewed_guides(item, parts, plans):
 			continue
 		shares = {s["company"]: s["cents"] for s in plan["allocation"]}
 		if (
-			not shares or (not reviewed and not shares.keys() <= totals.keys())
+			not shares
+			or (not reviewed and not shares.keys() <= totals.keys())
 			or sum(shares.values()) != plan["total_cents"]
 		):
 			continue

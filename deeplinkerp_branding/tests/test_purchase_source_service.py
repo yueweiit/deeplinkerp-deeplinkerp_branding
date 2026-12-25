@@ -1,12 +1,14 @@
 """Native boundary tests: source evidence must not bypass purchase permissions."""
+
 import json
 import unittest
-from contextlib import contextmanager, ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 import frappe
+
 from deeplinkerp_branding.services import purchase_cashier_http
 from deeplinkerp_branding.services import purchase_source_service as service
 
@@ -638,7 +640,9 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 				operating_expenses, "_oa_connection", return_value=SimpleNamespace(_connection=object())
 			),
 			patch.object(
-				purchase_cashier_http, "_request", return_value={"items": [{**applicant, "status": "unknown"}]}
+				purchase_cashier_http,
+				"_request",
+				return_value={"items": [{**applicant, "status": "unknown"}]},
 			),
 			patch.object(service, "_cashier_snapshot", return_value=[]),
 			patch.object(
@@ -1207,4 +1211,5 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 		projection.assert_called_once()
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+	unittest.main()

@@ -40,18 +40,34 @@ def _settings():
 		connected = bool(ocean_sync.api_key())
 	express = logistics_mydhl.access()
 	express["forwarder_run"] = logistics_forwarders.last_run()
-	return dict(ocean=ocean, sea=connected, dhl=express["mydhl"] or bool(logistics_dhl._credential()), **express)
+	return dict(
+		ocean=ocean, sea=connected, dhl=express["mydhl"] or bool(logistics_dhl._credential()), **express
+	)
 
 
 @frappe.whitelist(methods=["GET"])
 def home(
-	query: str = "", start: int = 0, tab: str = "", purchase_order: str = "",
-	view: str = "", year: str = "", mode: str = "", stage: str = "", sort: str = "",
+	query: str = "",
+	start: int = 0,
+	tab: str = "",
+	purchase_order: str = "",
+	view: str = "",
+	year: str = "",
+	mode: str = "",
+	stage: str = "",
+	sort: str = "",
 ):
 	frappe.has_permission("DLP Shipment", "read", throw=True)
 	result = logistics_ledger.register(
-		query=query, purchase_order=purchase_order, start=start, inbox=tab or "all",
-		view="combined" if view == "combined" else "", year=year, mode=mode, stage=stage, sort=sort,
+		query=query,
+		purchase_order=purchase_order,
+		start=start,
+		inbox=tab or "all",
+		view="combined" if view == "combined" else "",
+		year=year,
+		mode=mode,
+		stage=stage,
+		sort=sort,
 	)
 	for row in result["rows"]:
 		if row.get("international") and row.get("destination"):
@@ -72,7 +88,14 @@ def home(
 		years=result["years"],
 		editor={
 			k: result[k]
-			for k in ("template_fields", "goods_fields", "packing", "work_fields", "work_states", "work_dates")
+			for k in (
+				"template_fields",
+				"goods_fields",
+				"packing",
+				"work_fields",
+				"work_states",
+				"work_dates",
+			)
 		},
 		total=result["total"],
 		companies=companies,
@@ -167,8 +190,13 @@ def detail(name: str):
 	if result["international"] and doc.stage != "草稿":
 		for field in ("origin", "destination"):
 			result[field] = display_address(result[field])
-	if result["international"] and doc.approval == "已通过" and not (doc.archive or doc.oa_root or doc.oa_batch):
+	if (
+		result["international"]
+		and doc.approval == "已通过"
+		and not (doc.archive or doc.oa_root or doc.oa_batch)
+	):
 		from .logistics_payables import can_request
+
 		result["can_request_freight"] = can_request() and routes.scope_allows(doc.company)
 	result["can_dispatch"] = bool(write and can_dispatch(doc, data))
 	if result["can_dispatch"]:
@@ -230,8 +258,24 @@ def batch_tracking(batch: str):
 	return {
 		key: row.get(key)
 		for key in (
-			"stage", "mode", "carrier", "tracking", "bill", "containers", "eta", "exception", "forwarder_track",
-			"destination", "handoff_on", "departed_on", "delivered_on", "milestones", "scans", "dhl", "dhl_tracks", "history",
+			"stage",
+			"mode",
+			"carrier",
+			"tracking",
+			"bill",
+			"containers",
+			"eta",
+			"exception",
+			"forwarder_track",
+			"destination",
+			"handoff_on",
+			"departed_on",
+			"delivered_on",
+			"milestones",
+			"scans",
+			"dhl",
+			"dhl_tracks",
+			"history",
 		)
 	}
 

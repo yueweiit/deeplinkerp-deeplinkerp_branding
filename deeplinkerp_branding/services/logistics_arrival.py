@@ -204,8 +204,12 @@ def confirm(key: str, revision: str, received: str, boxes: str, issue: str = "ok
 	native = None
 	if kind == packing.SHIPMENT:
 		native = load(name)
-		if (native.stage != row["stage"] or native.company != row["company"] or native.archive
-			or (native.tracking or native.containers or native.bill) != row.get("tracking")):
+		if (
+			native.stage != row["stage"]
+			or native.company != row["company"]
+			or native.archive
+			or (native.tracking or native.containers or native.bill) != row.get("tracking")
+		):
 			frappe.throw(_("物流状态已变更"))
 	elif kind == costs.BATCH:
 		if not costs.can_access("write", name):
@@ -327,9 +331,14 @@ def _manual_proof(doc, file):
 
 def _proof_revision(doc, file):
 	meta = _manual_proof(doc, file)
-	if not meta or meta.get("payment_revision") or not (
-		frappe.session.user == doc.get("owner") == file.owner
-		or frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+	if (
+		not meta
+		or meta.get("payment_revision")
+		or not (
+			frappe.session.user == doc.get("owner") == file.owner
+			or frappe.session.user == "Administrator"
+			or "System Manager" in frappe.get_roles()
+		)
 	):
 		return
 	return packing._digest(doc.get("name"), doc.get("modified"), file.name, file.content_hash)
@@ -374,8 +383,11 @@ def _panel(row):
 		result["payment_proofs"] = []
 		result["fee_links"] = logistics_fee_links.visible(row=row, payment_proofs=result["payment_proofs"])
 	if not batch:
-		if (_can_upload(row, None, draft=True) and costs.can_access("create")
-			and frappe.has_permission("Overseas Cost Item", "create")):
+		if (
+			_can_upload(row, None, draft=True)
+			and costs.can_access("create")
+			and frappe.has_permission("Overseas Cost Item", "create")
+		):
 			return _draft_panel(row, result)
 		return result
 	result["batch"] = batch
@@ -403,13 +415,21 @@ def _panel(row):
 	if result["upload"] or result.get("fee_links"):
 		try:
 			current = receiving_fees(batch, version)[0]
-			result["estimates"] = current if result["upload"] else {
-				"values": {slot: dict(fee, editable=False) for slot, fee in current.get("values", {}).items()}
-			}
+			result["estimates"] = (
+				current
+				if result["upload"]
+				else {
+					"values": {
+						slot: dict(fee, editable=False) for slot, fee in current.get("values", {}).items()
+					}
+				}
+			)
 		except ValueError:
 			# Keep document intake available when settlement sources need manual review.
 			result["estimates"] = {}
-	if (row.get("key") or "").startswith("shipment:") and re.search(r"DHL|敦豪", row.get("carrier") or "", re.I):
+	if (row.get("key") or "").startswith("shipment:") and re.search(
+		r"DHL|敦豪", row.get("carrier") or "", re.I
+	):
 		from .logistics_gastos import DHL_LABEL
 
 		shipment = load(_source(row)[1], permission="read")
@@ -482,9 +502,13 @@ def _draft_panel(row, result):
 		values["bill"]["reference"] = row["estimate"]
 		if row.get("estimate_currency") in ("USD", "MXN"):
 			values["bill"]["currency"] = row["estimate_currency"]
-	result.update(draft=str(doc.modified), upload=True, sea=mode == "SEA",
+	result.update(
+		draft=str(doc.modified),
+		upload=True,
+		sea=mode == "SEA",
 		fee_slots={slot: label for slot, label in slots.values()},
-		estimates=dict(values=values, can_add_local=True))
+		estimates=dict(values=values, can_add_local=True),
+	)
 	if doc.tracking and frappe.db.exists(costs.BATCH, {"waybill_no": doc.tracking}):
 		result["same_guide"] = True
 	return result
@@ -567,12 +591,16 @@ def _expense_file(*, payment=None):
 	if not part or not part.filename:
 		frappe.throw(_("请选择费用资料"))
 	content = part.read()
-	if payment and (len(content) > 5 * 1024 * 1024 or not re.fullmatch(
-		r"[^/\\\x00-\x1f]{1,136}\.(?:pdf|png|jpe?g)", part.filename, re.I
-	) or len(part.filename) > 140):
+	if payment and (
+		len(content) > 5 * 1024 * 1024
+		or not re.fullmatch(r"[^/\\\x00-\x1f]{1,136}\.(?:pdf|png|jpe?g)", part.filename, re.I)
+		or len(part.filename) > 140
+	):
 		frappe.throw(_("请上传 5 MB 以内的 PDF、PNG 或 JPG"))
 	ext = expense_extension(part.filename, content)
-	if payment and part.filename.rsplit(".", 1)[-1].lower() not in ({"jpg", "jpeg"} if ext == "jpeg" else {ext}):
+	if payment and part.filename.rsplit(".", 1)[-1].lower() not in (
+		{"jpg", "jpeg"} if ext == "jpeg" else {ext}
+	):
 		frappe.throw(_("凭证内容与文件格式不符"))
 	file = frappe.get_doc(
 		doctype="File",
@@ -589,10 +617,14 @@ def _expense_file(*, payment=None):
 		if payment and (statement := payment["freight"].get("statement_id")):
 			from . import logistics_payables
 
-			if any(d["id"] != payment["id"] and d["applicant"] == payment["applicant"]
-				and d["freight"].get("statement_id") == statement and d.get("proof_hash") == file.content_hash
+			if any(
+				d["id"] != payment["id"]
+				and d["applicant"] == payment["applicant"]
+				and d["freight"].get("statement_id") == statement
+				and d.get("proof_hash") == file.content_hash
 				and logistics_payables.op._stored_proof(d).file_url == file.file_url
-				for d in logistics_payables._payments()):
+				for d in logistics_payables._payments()
+			):
 				return file
 		frappe.throw(_("该文件已存在，请在费用与凭证中核对"))
 	return file
@@ -672,7 +704,9 @@ def upload(key: str, revision: str, slot: str):
 	# Registration already committed. A preview lookup failure must not invite a second upload.
 	try:
 		if frappe.has_permission(ATTACHMENT, "read", doc=doc["name"]):
-			proof = frappe.db.get_value(ATTACHMENT, doc["name"], ["name", "file_url", *PROOF_FIELDS], as_dict=True)
+			proof = frappe.db.get_value(
+				ATTACHMENT, doc["name"], ["name", "file_url", *PROOF_FIELDS], as_dict=True
+			)
 			_link_proofs([proof])
 			doc.update({k: proof[k] for k in ("url", "proof_revision") if proof.get(k)})
 	except Exception:
@@ -682,21 +716,40 @@ def upload(key: str, revision: str, slot: str):
 
 def _locked_proof(batch, version, attachment, revision):
 	"""Restrict the exception to costing's delete permission to one exact, owned upload."""
-	if not frappe.db.get_value(ATTACHMENT, {
-		"name": attachment, "batch": batch, "version": version, "source_type": "Manual",
-	}, "name", for_update=True):
+	if not frappe.db.get_value(
+		ATTACHMENT,
+		{
+			"name": attachment,
+			"batch": batch,
+			"version": version,
+			"source_type": "Manual",
+		},
+		"name",
+		for_update=True,
+	):
 		frappe.throw(_("凭证已变更，请重新打开运单"))
 	doc = frappe.get_doc(ATTACHMENT, attachment, for_update=True)
 	doc.check_permission("write")
-	files = frappe.db.get_values("File", {
-		"attached_to_doctype": ATTACHMENT, "attached_to_name": doc.name,
-	}, "name", for_update=True)
+	files = frappe.db.get_values(
+		"File",
+		{
+			"attached_to_doctype": ATTACHMENT,
+			"attached_to_name": doc.name,
+		},
+		"name",
+		for_update=True,
+	)
 	if len(files) != 1:
 		frappe.throw(_("请先核对凭证与附件的关联"))
 	file = frappe.get_doc("File", files[0][0], for_update=True)
 	file.check_permission("read")
-	if (not file.is_private or file.is_folder or file.file_url != doc.file_url
-		or not revision or _proof_revision(doc, file) != revision):
+	if (
+		not file.is_private
+		or file.is_folder
+		or file.file_url != doc.file_url
+		or not revision
+		or _proof_revision(doc, file) != revision
+	):
 		raise frappe.PermissionError
 	file.validate_protected_file()
 	return doc, file
@@ -710,16 +763,42 @@ def _pending_links(doc, file, *, replacing=None):
 			return None
 		frappe.throw(_("该凭证已用于付款申请，请保留原件"))
 	links = []
-	for evidence in frappe.db.get_values("Overseas Cost Fee Evidence", {"attachment": doc.name},
-		["batch", "version", "fee_rule", "evidence_role", "validation_status", "is_final",
-			"validated_at", "attachment_fingerprint"], as_dict=True, for_update=True):
-		rule = evidence.fee_rule and frappe.db.get_value("Overseas Cost Allocation Rule", evidence.fee_rule,
+	for evidence in frappe.db.get_values(
+		"Overseas Cost Fee Evidence",
+		{"attachment": doc.name},
+		[
+			"batch",
+			"version",
+			"fee_rule",
+			"evidence_role",
+			"validation_status",
+			"is_final",
+			"validated_at",
+			"attachment_fingerprint",
+		],
+		as_dict=True,
+		for_update=True,
+	):
+		rule = evidence.fee_rule and frappe.db.get_value(
+			"Overseas Cost Allocation Rule",
+			evidence.fee_rule,
 			["name", "batch", "version", "amount_status", "is_final", "source_binding_id"],
-			as_dict=True, for_update=True)
-		if (evidence.validation_status != "PENDING" or evidence.is_final or evidence.validated_at
-			or evidence.attachment_fingerprint or not rule or rule.is_final or rule.source_binding_id
+			as_dict=True,
+			for_update=True,
+		)
+		if (
+			evidence.validation_status != "PENDING"
+			or evidence.is_final
+			or evidence.validated_at
+			or evidence.attachment_fingerprint
+			or not rule
+			or rule.is_final
+			or rule.source_binding_id
 			or rule.amount_status not in ("ESTIMATED", "MISSING")
-			or not (doc.batch == rule.batch == evidence.batch and doc.version == rule.version == evidence.version)):
+			or not (
+				doc.batch == rule.batch == evidence.batch and doc.version == rule.version == evidence.version
+			)
+		):
 			if replacing:
 				return None
 			frappe.throw(_("该凭证已用于核算，请保留原件"))
@@ -746,20 +825,36 @@ def replace_payment_proof(payment, old, new, filename):
 		return False
 	doc = frappe.get_doc(ATTACHMENT, attachment, for_update=True)
 	meta = _manual_proof(doc, old)
-	if not (doc.batch == batch and doc.version == version and doc.source_type == "Manual"
-		and doc.file_url == old.file_url and meta and frappe.has_permission(ATTACHMENT, "write", doc=doc)):
+	if not (
+		doc.batch == batch
+		and doc.version == version
+		and doc.source_type == "Manual"
+		and doc.file_url == old.file_url
+		and meta
+		and frappe.has_permission(ATTACHMENT, "write", doc=doc)
+	):
 		return False
 	view, _editable = receiving_fees(batch, version, lock=True)
 	if not view.get("can_add_local") or _pending_links(doc, old, replacing=payment["id"]) is None:
 		return False
 	# Preserve the exact old File and its parent for history. Current readers resolve by parent AND URL.
-	frappe.db.set_value("File", new.name, {"attached_to_doctype": ATTACHMENT,
-		"attached_to_name": attachment, "attached_to_field": "file_url"})
+	frappe.db.set_value(
+		"File",
+		new.name,
+		{"attached_to_doctype": ATTACHMENT, "attached_to_name": attachment, "attached_to_field": "file_url"},
+	)
 	meta["payment_revision"] = payment["version"] + 1
-	frappe.db.set_value(ATTACHMENT, attachment, {"file_name": filename, "file_url": new.file_url,
-		"parse_result_json": _replacement_meta(meta)})
-	frappe.db.set_value("Overseas Cost Fee Evidence", {"attachment": attachment},
-		"source_revision", frappe.db.get_value(ATTACHMENT, attachment, "modified"))
+	frappe.db.set_value(
+		ATTACHMENT,
+		attachment,
+		{"file_name": filename, "file_url": new.file_url, "parse_result_json": _replacement_meta(meta)},
+	)
+	frappe.db.set_value(
+		"Overseas Cost Fee Evidence",
+		{"attachment": attachment},
+		"source_revision",
+		frappe.db.get_value(ATTACHMENT, attachment, "modified"),
+	)
 	frappe.get_doc(costs.BATCH, batch).add_comment("Info", _("按财务退回更正物流凭证 {0}").format(attachment))
 	return True
 
@@ -769,16 +864,30 @@ def _replace_proof(original):
 	file = _expense_file()
 	meta = frappe.parse_json(original.parse_result_json)
 	new = frappe.get_doc(
-		doctype=ATTACHMENT, batch=original.batch, version=original.version, source_type="Manual",
-		attachment_type=original.attachment_type, source_doc_no=original.source_doc_no,
-		parse_status="Draft", parse_result_json=_replacement_meta(meta),
-		file_name=frappe.request.files["evidence"].filename[:140], file_url=file.file_url,
+		doctype=ATTACHMENT,
+		batch=original.batch,
+		version=original.version,
+		source_type="Manual",
+		attachment_type=original.attachment_type,
+		source_doc_no=original.source_doc_no,
+		parse_status="Draft",
+		parse_result_json=_replacement_meta(meta),
+		file_name=frappe.request.files["evidence"].filename[:140],
+		file_url=file.file_url,
 	).insert()
 	# Inserting the Attach field binds the private File. Fail closed if that association changed.
-	if not frappe.db.get_value("File", {
-		"name": file.name, "attached_to_doctype": ATTACHMENT, "attached_to_name": new.name,
-		"file_url": new.file_url, "is_private": 1,
-	}, "name", for_update=True):
+	if not frappe.db.get_value(
+		"File",
+		{
+			"name": file.name,
+			"attached_to_doctype": ATTACHMENT,
+			"attached_to_name": new.name,
+			"file_url": new.file_url,
+			"is_private": 1,
+		},
+		"name",
+		for_update=True,
+	):
 		frappe.throw(_("凭证关联失败，请重新打开运单"))
 	return new
 
@@ -798,7 +907,11 @@ def correct_proof(key: str, revision: str, attachment: str, proof_revision: str,
 	doc, file = _locked_proof(batch, header.current_version, attachment, proof_revision)
 	links = _pending_links(doc, file)
 	new = _replace_proof(doc) if action == "replace" else None
-	message = _("替换物流凭证 {0} → {1}").format(doc.name, new.name) if new else _("删除物流凭证 {0}").format(doc.name)
+	message = (
+		_("替换物流凭证 {0} → {1}").format(doc.name, new.name)
+		if new
+		else _("删除物流凭证 {0}").format(doc.name)
+	)
 	fee_service.unlink_fee_evidence_for_attachment(doc.name, reason=message)
 	if new:
 		for rule, role in links:

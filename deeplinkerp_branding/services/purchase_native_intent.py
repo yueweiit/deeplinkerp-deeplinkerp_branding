@@ -7,9 +7,6 @@ prospective only: no historical task is adopted and no cancellation is enabled.
 
 from __future__ import annotations
 
-from frappe import _ as _i18n
-
-
 import hashlib
 import json
 import re
@@ -25,6 +22,7 @@ from types import CodeType, FunctionType
 from typing import TYPE_CHECKING
 
 import frappe
+from frappe import _ as _i18n
 from frappe.utils import caching as _request_caching
 
 from . import purchase_repost_boundary as boundary
@@ -1154,7 +1152,8 @@ def _clear_log_table(doctype, days=90):
 		# Before native try/sql_ddl (which commits before CREATE and also drops
 		# a temporary table in except). Reject even an empty current namespace.
 		frappe.throw(
-			_i18n("原生库存同步审计不支持按创建时间重建日志表，请使用受保护的常规日志清理"), frappe.PermissionError
+			_i18n("原生库存同步审计不支持按创建时间重建日志表，请使用受保护的常规日志清理"),
+			frappe.PermissionError,
 		)
 	return log_settings._dlp_purchase_retention_original(doctype, days=days)
 

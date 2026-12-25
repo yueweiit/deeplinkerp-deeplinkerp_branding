@@ -8,10 +8,19 @@ from frappe.utils.caching import request_cache
 
 ROLE = "Factory Inventory Viewer"
 STOCK_REPORTS = frozenset(("Stock Balance", "Stock Ledger"))
-SCOPED_SHARE_TYPES = frozenset((
-	"Item", "Bin", "Warehouse", "Company", "Stock Entry", "Stock Ledger Entry",
-	"Stock Reconciliation", "Inventory Original Location Snapshot", "Prepared Report",
-))
+SCOPED_SHARE_TYPES = frozenset(
+	(
+		"Item",
+		"Bin",
+		"Warehouse",
+		"Company",
+		"Stock Entry",
+		"Stock Ledger Entry",
+		"Stock Reconciliation",
+		"Inventory Original Location Snapshot",
+		"Prepared Report",
+	)
+)
 
 
 @request_cache
@@ -56,10 +65,9 @@ def _catalog_item_condition(catalog, company: str) -> str:
 	def literals(values):
 		return ", ".join(frappe.db.escape(value, percent=False) for value in sorted(values))
 
-	exact = {
-		code for code in catalog.molds if catalog.assign(code).company == company
-	} | {
-		code for code, products in catalog.components.items()
+	exact = {code for code in catalog.molds if catalog.assign(code).company == company} | {
+		code
+		for code, products in catalog.components.items()
 		if any(catalog.products.get(product) == company for product in products)
 	}
 	terms = [f"`tabItem`.name IN ({literals(exact)})"] if exact else []
@@ -93,10 +101,12 @@ def has_item_permission(doc, user=None, ptype=None) -> bool:
 		return True
 	if ptype == "create" and doc.is_new():
 		return condition != "1 = 0"
-	return bool(frappe.db.sql(
-		f"SELECT 1 FROM `tabItem` WHERE name = %s AND {condition} LIMIT 1",
-		(doc.name,),
-	))
+	return bool(
+		frappe.db.sql(
+			f"SELECT 1 FROM `tabItem` WHERE name = %s AND {condition} LIMIT 1",
+			(doc.name,),
+		)
+	)
 
 
 def _require_scope(company: str, doctype: str, name: str) -> None:
@@ -106,7 +116,9 @@ def _require_scope(company: str, doctype: str, name: str) -> None:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if doctype == "Item":
 		# Shared materials may have unrelated company default fields on the full Item document.
-		if frappe.has_permission("Item", "read") and frappe.get_list("Item", filters={"name": name}, pluck="name"):
+		if frappe.has_permission("Item", "read") and frappe.get_list(
+			"Item", filters={"name": name}, pluck="name"
+		):
 			return
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
@@ -120,8 +132,13 @@ def validate_inventory_share(doc, method=None):
 
 @frappe.whitelist()
 def stock_balance(
-	item_code, warehouse, posting_date=None, posting_time=None, with_valuation_rate=False,
-	with_serial_no=False, inventory_dimensions_dict=None,
+	item_code,
+	warehouse,
+	posting_date=None,
+	posting_time=None,
+	with_valuation_rate=False,
+	with_serial_no=False,
+	inventory_dimensions_dict=None,
 ):
 	from erpnext.stock.utils import get_stock_balance
 
@@ -134,8 +151,13 @@ def stock_balance(
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		with_serial_no = False
 	return get_stock_balance(
-		item_code, warehouse, posting_date, posting_time, with_valuation_rate,
-		with_serial_no, inventory_dimensions_dict,
+		item_code,
+		warehouse,
+		posting_date,
+		posting_time,
+		with_valuation_rate,
+		with_serial_no,
+		inventory_dimensions_dict,
 	)
 
 
@@ -154,13 +176,17 @@ def latest_stock_qty(item_code, warehouse=None):
 		leaves = frappe.get_list(
 			"Warehouse",
 			filters={"company": company, "is_group": 0, "lft": [">=", lft], "rgt": ["<=", rgt]},
-			pluck="name", limit_page_length=0,
+			pluck="name",
+			limit_page_length=0,
 		)
 		if not leaves:
 			return None
 		bin_filters["warehouse"] = ["in", leaves]
 	rows = frappe.get_list(
-		"Bin", filters=bin_filters, fields=[{"SUM": "actual_qty", "as": "qty"}], order_by=None,
+		"Bin",
+		filters=bin_filters,
+		fields=[{"SUM": "actual_qty", "as": "qty"}],
+		order_by=None,
 	)
 	return rows[0]["qty"] if rows else None
 
@@ -185,7 +211,10 @@ def stock_entry_warehouse_details(args):
 def _report_is_stock(report_name):
 	from frappe.desk.query_report import get_reference_report
 
-	return bool(report_name and get_reference_report(frappe.get_cached_doc("Report", report_name)).name in STOCK_REPORTS)
+	return bool(
+		report_name
+		and get_reference_report(frappe.get_cached_doc("Report", report_name)).name in STOCK_REPORTS
+	)
 
 
 def has_prepared_report_permission(doc, user=None, ptype=None):
@@ -194,7 +223,9 @@ def has_prepared_report_permission(doc, user=None, ptype=None):
 	if company is None or not _report_is_stock(doc.report_name):
 		return True
 	filters = frappe.parse_json(doc.filters) or {}
-	return bool(company and doc.owner == user and isinstance(filters, dict) and filters.get("company") == company)
+	return bool(
+		company and doc.owner == user and isinstance(filters, dict) and filters.get("company") == company
+	)
 
 
 def _scope_report_filters(report_name, filters):
@@ -224,8 +255,15 @@ def _scope_report_filters(report_name, filters):
 @frappe.whitelist()
 @frappe.read_only()
 def run_stock_report(
-	report_name: str, filters=None, user=None, ignore_prepared_report=False, custom_columns=None,
-	is_tree=False, parent_field=None, are_default_filters=True, js_filters=None,
+	report_name: str,
+	filters=None,
+	user=None,
+	ignore_prepared_report=False,
+	custom_columns=None,
+	is_tree=False,
+	parent_field=None,
+	are_default_filters=True,
+	js_filters=None,
 ):
 	from frappe.desk.query_report import run
 
@@ -233,8 +271,15 @@ def run_stock_report(
 	if scoped is not None:
 		filters, user, are_default_filters = scoped, frappe.session.user, False
 	return run(
-		report_name, filters, user, ignore_prepared_report, custom_columns, is_tree,
-		parent_field, are_default_filters, js_filters,
+		report_name,
+		filters,
+		user,
+		ignore_prepared_report,
+		custom_columns,
+		is_tree,
+		parent_field,
+		are_default_filters,
+		js_filters,
 	)
 
 

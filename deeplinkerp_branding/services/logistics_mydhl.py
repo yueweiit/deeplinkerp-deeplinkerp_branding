@@ -126,7 +126,8 @@ def _matches(data, number):
 def dispatch_preview(tracking):
 	numbers = [n.strip().upper() for n in tracking.splitlines() if n.strip()]
 	if (
-		not 1 <= len(numbers) <= 10 or len(set(numbers)) != len(numbers)
+		not 1 <= len(numbers) <= 10
+		or len(set(numbers)) != len(numbers)
 		or any(not re.fullmatch(r"(?=.*[0-9])[A-Z0-9-]{10,11}", n) for n in numbers)
 	):
 		return {"error": "invalid"}

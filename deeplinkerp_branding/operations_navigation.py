@@ -4,11 +4,14 @@ from base64 import b64encode
 
 import frappe
 
-LOGO = "data:image/svg+xml;base64," + b64encode(b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+LOGO = (
+	"data:image/svg+xml;base64,"
+	+ b64encode(b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <rect width="32" height="32" rx="8" fill="#006fca"/>
 <g stroke="#fff" fill="none" stroke-width="2" stroke-linejoin="round">
 <path d="M24 12V9a1 1 0 0 0-1.3-1l-14 3A2 2 0 0 0 7 13v9a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V13a1 1 0 0 0-1-1H8"/>
 <path d="M25 16h-5a2 2 0 0 0 0 4h5" /></g></svg>""").decode()
+)
 
 PAGES = (
 	("wage", "工资申请", "Solicitud de nómina", "wallet"),
@@ -27,8 +30,10 @@ def _insert_payables(items, pages, after, route, es):
 		return
 	label = "Pagos de logística" if es else "物流应付"
 	pages[route] = dict(title=label, freight=True, modified="2026-12-22 09:00:00")
-	items.insert(index + 1, dict(type="Link", icon="receipt", label=label, link_type="Page",
-		link_to=route, child=0, indent=0))
+	items.insert(
+		index + 1,
+		dict(type="Link", icon="receipt", label=label, link_type="Page", link_to=route, child=0, indent=0),
+	)
 
 
 def boot(info):
@@ -52,7 +57,18 @@ def boot(info):
 		area = "stock" if "stock" in sidebars else "organization"
 		if area in sidebars:
 			items = [r for r in sidebars[area].get("items", []) if r.get("link_to") != route]
-			items.insert(1, dict(type="Link", icon="package", label=label, link_type="Page", link_to=route, child=0, indent=0))
+			items.insert(
+				1,
+				dict(
+					type="Link",
+					icon="package",
+					label=label,
+					link_type="Page",
+					link_to=route,
+					child=0,
+					indent=0,
+				),
+			)
 			sidebars[area] = dict(sidebars[area], items=items)
 		pages[route] = dict(title=label, bu=True, modified="2026-12-21 15:00:00")
 	company_access = frappe.has_permission("Company", "read")
@@ -68,9 +84,19 @@ def boot(info):
 		info["company_directory"] = [name for name in ENTITIES.values() if name in info["company_labels"]]
 	g = scope.grants
 	all_requests = frappe.session.user == "Administrator"
-	enabled = dict(wage=g["payroll"] or scope.admin, review=all_requests or g["approval"] or g["salary-approval"] or g.get("finance") or g.get("salary-finance")
-		or g.get("payment") or g.get("salary-payment") or scope.get("countersign"),
-		desk=all_requests or g["cashier"] or g["salary-cashier"], access=scope.admin)
+	enabled = dict(
+		wage=g["payroll"] or scope.admin,
+		review=all_requests
+		or g["approval"]
+		or g["salary-approval"]
+		or g.get("finance")
+		or g.get("salary-finance")
+		or g.get("payment")
+		or g.get("salary-payment")
+		or scope.get("countersign"),
+		desk=all_requests or g["cashier"] or g["salary-cashier"],
+		access=scope.admin,
+	)
 	title = "Operaciones" if es else "运营"
 	links = []
 	for key, zh, spanish, icon in PAGES:
@@ -80,7 +106,9 @@ def boot(info):
 			continue
 		label = spanish if es else zh
 		route = "operations-" + key
-		links.append(dict(type="Link", icon=icon, label=label, link_type="Page", link_to=route, child=0, indent=0))
+		links.append(
+			dict(type="Link", icon=icon, label=label, link_type="Page", link_to=route, child=0, indent=0)
+		)
 		pages[route] = dict(title=label, modified="2026-12-17 10:00:00")
 	for area, key, zh, spanish, icon in (
 		("organization", "units", "业务单元", "Unidades de negocio", "network"),
@@ -111,10 +139,26 @@ def boot(info):
 	info["page_info"] = {**info.get("page_info", {}), **pages}
 	if not scope.companies and not g["settlement"]:
 		return
-	info["workspace_sidebar_item"] = {**sidebars, title.lower(): dict(
-		label=title, module="Deeplinkerp Branding", app="deeplinkerp_branding", items=links)}
+	info["workspace_sidebar_item"] = {
+		**sidebars,
+		title.lower(): dict(
+			label=title, module="Deeplinkerp Branding", app="deeplinkerp_branding", items=links
+		),
+	}
 	icons = [i for i in info.get("desktop_icons", []) if i.get("name") != "DLP Operations"]
 	idx = next((n for n, item in enumerate(icons) if item.get("name") == "Finance Center"), len(icons))
-	icons.insert(idx, dict(name="DLP Operations", app="deeplinkerp_branding", icon_type="Link", label=title,
-		link_type="Workspace Sidebar", link_to=title, hidden=0, standard=1, logo_url=LOGO))
+	icons.insert(
+		idx,
+		dict(
+			name="DLP Operations",
+			app="deeplinkerp_branding",
+			icon_type="Link",
+			label=title,
+			link_type="Workspace Sidebar",
+			link_to=title,
+			hidden=0,
+			standard=1,
+			logo_url=LOGO,
+		),
+	)
 	info["desktop_icons"] = icons

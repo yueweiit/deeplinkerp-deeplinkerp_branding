@@ -27,12 +27,21 @@ def read_projection(resource: str, params: dict | None = None) -> dict | list | 
 	url = url.rstrip("/").rsplit("/", 1)[0] + "/" + resource
 	try:
 		with get_request_session(max_retries=0) as session:
-			response = session.get(url, params=params, timeout=(2, 4),
-				headers={"Authorization": authorization}, allow_redirects=False)
+			response = session.get(
+				url,
+				params=params,
+				timeout=(2, 4),
+				headers={"Authorization": authorization},
+				allow_redirects=False,
+			)
 			response.raise_for_status()
 			payload = response.json()
 	except (RequestException, ValueError):
 		raise MesCatalogUnavailable from None
-	if not isinstance(payload, dict) or not payload.get("success") or not isinstance(payload.get("data"), (dict, list)):
+	if (
+		not isinstance(payload, dict)
+		or not payload.get("success")
+		or not isinstance(payload.get("data"), (dict, list))
+	):
 		raise MesCatalogUnavailable
 	return payload["data"]

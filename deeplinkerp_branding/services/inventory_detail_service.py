@@ -27,18 +27,76 @@ SNAPSHOT_DOCTYPE = "Inventory Original Location Snapshot"
 # Stock counts and product ownership are independent of the factories' receiving checklists.
 FREQUENT_MATERIALS = {
 	"YW MOLDES": (
-		"ET0002", "ET0003", "FL000149", "FL000155", "FL000114", "YL00032", "YL00001",
-		"YL000058", "YL000060", "WJ00070", "GJ000706", "BS0004", "FL000391", "FL000390",
-		"NFC1020064602", "FL000321", "FL000429", "FL000428", "FL000427", "FL000430",
-		"FL000113", "FL003014", "FL003016", "FL000023", "FL002878", "FL003160", "FL003356",
-		"FL003353", "FL003354", "FL003355", "FL003333", "FL003364", "FL003365", "FL003366",
-		"FL003367", "FL003393", "FL000028", "FL000027", "FL000323", "FL003377",
+		"ET0002",
+		"ET0003",
+		"FL000149",
+		"FL000155",
+		"FL000114",
+		"YL00032",
+		"YL00001",
+		"YL000058",
+		"YL000060",
+		"WJ00070",
+		"GJ000706",
+		"BS0004",
+		"FL000391",
+		"FL000390",
+		"NFC1020064602",
+		"FL000321",
+		"FL000429",
+		"FL000428",
+		"FL000427",
+		"FL000430",
+		"FL000113",
+		"FL003014",
+		"FL003016",
+		"FL000023",
+		"FL002878",
+		"FL003160",
+		"FL003356",
+		"FL003353",
+		"FL003354",
+		"FL003355",
+		"FL003333",
+		"FL003364",
+		"FL003365",
+		"FL003366",
+		"FL003367",
+		"FL003393",
+		"FL000028",
+		"FL000027",
+		"FL000323",
+		"FL003377",
 	),
 	"YUEWEI MX": (
-		"YL000097", "YL000098", "YL000070", "YL000102", "YL000103", "YL000100", "YL000200",
-		"YL000101", "FL003348", "FL003349", "FL003350", "FL003351", "FL003352", "FL003390",
-		"FL003381", "FL003391", "FL003384", "FL003559", "FL003560", "FL003542", "FL003543",
-		"FL003544", "FL003545", "FL003546", "FL003547", "FL003548", "FL003549", "FL003400",
+		"YL000097",
+		"YL000098",
+		"YL000070",
+		"YL000102",
+		"YL000103",
+		"YL000100",
+		"YL000200",
+		"YL000101",
+		"FL003348",
+		"FL003349",
+		"FL003350",
+		"FL003351",
+		"FL003352",
+		"FL003390",
+		"FL003381",
+		"FL003391",
+		"FL003384",
+		"FL003559",
+		"FL003560",
+		"FL003542",
+		"FL003543",
+		"FL003544",
+		"FL003545",
+		"FL003546",
+		"FL003547",
+		"FL003548",
+		"FL003549",
+		"FL003400",
 		"FL003401",
 	),
 }
@@ -457,27 +515,31 @@ def _warehouse_display_fields(row: dict[str, Any]) -> dict[str, str]:
 
 
 def _is_location_code(value: str) -> bool:
-	return bool(re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", value) and any(char.isdigit() for char in value))
+	return bool(
+		re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", value) and any(char.isdigit() for char in value)
+	)
 
 
 def _category_group_metadata(row: dict[str, Any]) -> dict[str, Any]:
-	return {
-		fieldname: row.get(fieldname) or ""
-		for fieldname in (
-			"item_code",
-			"item_name",
-			"color",
-			"company",
-			"warehouse",
-			"stock_uom",
-			"item_group",
-			"dpci",
-			"external_code",
-			"original_identifier_alias",
-		)
-	} | _warehouse_display_fields(row) | {
-		"actual_qty": float(row.get("actual_qty") or 0), "_snapshot_locations": []
-	}
+	return (
+		{
+			fieldname: row.get(fieldname) or ""
+			for fieldname in (
+				"item_code",
+				"item_name",
+				"color",
+				"company",
+				"warehouse",
+				"stock_uom",
+				"item_group",
+				"dpci",
+				"external_code",
+				"original_identifier_alias",
+			)
+		}
+		| _warehouse_display_fields(row)
+		| {"actual_qty": float(row.get("actual_qty") or 0), "_snapshot_locations": []}
+	)
 
 
 def _truthy(value: Any) -> bool:
@@ -503,11 +565,17 @@ def _category_payload_filters(filters: dict[str, Any], context: dict[str, Any]) 
 	scope = context.get("quick_scope")
 	return {
 		**filters,
-		"_warehouse_scope": (frozenset(context["warehouses"]) | ({""} if context.get("count_warehouse") else set()))
-			if context.get("warehouse_is_group") else None,
+		"_warehouse_scope": (
+			frozenset(context["warehouses"]) | ({""} if context.get("count_warehouse") else set())
+		)
+		if context.get("warehouse_is_group")
+		else None,
 		**({"keyword": "", "item_code": ""} if scope is not None else {}),
-		**({"keyword": "", "item_code": "", "item_name": "", "specifications": ""}
-			if context.get("frequent_materials") else {}),
+		**(
+			{"keyword": "", "item_code": "", "item_name": "", "specifications": ""}
+			if context.get("frequent_materials")
+			else {}
+		),
 	}
 
 
@@ -516,7 +584,7 @@ def _matches_category_filters(group: dict[str, Any], filters: dict[str, Any]) ->
 		return False
 	if _truthy(filters.get("only_with_stock")):
 		qty = float(group.get("actual_qty") or 0)
-		if (qty <= 0 if _truthy(filters.get("positive_qty_only")) else abs(qty) <= 1e-9):
+		if qty <= 0 if _truthy(filters.get("positive_qty_only")) else abs(qty) <= 1e-9:
 			return False
 	return _matches_item_search(group, filters)
 
@@ -718,14 +786,19 @@ def _attach_display_item_groups(payload: dict[str, Any], category: str) -> None:
 	if not root or not names or frappe is None:
 		return
 	source_groups = frappe.get_list(
-		"Item Group", filters={"name": ["in", names]},
-		fields=["name", "lft", "rgt"], limit_page_length=0,
+		"Item Group",
+		filters={"name": ["in", names]},
+		fields=["name", "lft", "rgt"],
+		limit_page_length=0,
 	)
 	if not source_groups:
 		return
 	products = frappe.get_list(
-		"Item Group", filters={"parent_item_group": root},
-		fields=["name", "lft", "rgt"], order_by="lft", limit_page_length=0,
+		"Item Group",
+		filters={"parent_item_group": root},
+		fields=["name", "lft", "rgt"],
+		order_by="lft",
+		limit_page_length=0,
 	)
 	display_names = {}
 	for source in source_groups:
@@ -739,7 +812,12 @@ def _attach_display_item_groups(payload: dict[str, Any], category: str) -> None:
 
 def _category_export_headers(category: str = "", *, all_companies: bool = False) -> tuple[str, ...]:
 	if category in COLOR_INVENTORY_CATEGORIES:
-		headers = (*CATEGORY_EXPORT_HEADERS[:2], "颜色", CATEGORY_EXPORT_HEADERS[-1], *CATEGORY_EXPORT_HEADERS[2:-1])
+		headers = (
+			*CATEGORY_EXPORT_HEADERS[:2],
+			"颜色",
+			CATEGORY_EXPORT_HEADERS[-1],
+			*CATEGORY_EXPORT_HEADERS[2:-1],
+		)
 	else:
 		headers = CATEGORY_EXPORT_HEADERS
 	if all_companies:
@@ -788,7 +866,9 @@ def build_categorized_inventory_xlsx(payload: dict[str, Any]) -> bytes:
 
 	for row_number, group in enumerate(payload.get("groups") or [], start=2):
 		sheet.append(_category_export_values(group, include_color=include_color, all_companies=all_companies))
-		sheet.cell(row_number, (7 if include_color else 5) + int(all_companies)).number_format = _number_format(group.get("stock_uom"), group.get("actual_qty"))
+		sheet.cell(
+			row_number, (7 if include_color else 5) + int(all_companies)
+		).number_format = _number_format(group.get("stock_uom"), group.get("actual_qty"))
 		for column in range(1, len(headers) + 1):
 			sheet.cell(row_number, column).alignment = Alignment(vertical="center", wrap_text=True)
 
@@ -832,15 +912,24 @@ def build_categorized_inventory_xlsx_streaming(
 		header.append(cell)
 	sheet.append(header)
 	for group in groups:
-		cells = [WriteOnlyCell(sheet, value=value) for value in _category_export_values(group, include_color=include_color, all_companies=all_companies)]
+		cells = [
+			WriteOnlyCell(sheet, value=value)
+			for value in _category_export_values(
+				group, include_color=include_color, all_companies=all_companies
+			)
+		]
 		for cell in cells:
 			cell.alignment = Alignment(vertical="center", wrap_text=True)
-		cells[(6 if include_color else 4) + int(all_companies)].number_format = _number_format(group.get("stock_uom"), group.get("actual_qty"))
+		cells[(6 if include_color else 4) + int(all_companies)].number_format = _number_format(
+			group.get("stock_uom"), group.get("actual_qty")
+		)
 		sheet.append(cells)
 	with SpooledTemporaryFile(max_size=8 * 1024 * 1024, mode="w+b") as output:
 		workbook.save(output)
 		if output.tell() > MAX_EXPORT_FILE_BYTES:
-			raise ValueError(_("导出文件超过 {0} MB，请增加筛选条件。").format(MAX_EXPORT_FILE_BYTES // (1024 * 1024)))
+			raise ValueError(
+				_("导出文件超过 {0} MB，请增加筛选条件。").format(MAX_EXPORT_FILE_BYTES // (1024 * 1024))
+			)
 		output.seek(0)
 		return output.read()
 
@@ -934,7 +1023,11 @@ def _bom_component_relation(company: str) -> str:
 
 
 def _load_bom_usage_statuses(
-	item_codes: Iterable[str], *, company: str = "", mes_codes: frozenset[str] | None = None, mes_complete: bool = False,
+	item_codes: Iterable[str],
+	*,
+	company: str = "",
+	mes_codes: frozenset[str] | None = None,
+	mes_complete: bool = False,
 ) -> dict[str, str]:
 	"""Combine the factory's MES recipes and active ERP BOM components for permitted items."""
 	codes = tuple(sorted({_text(code) for code in item_codes if _text(code)}))
@@ -1041,7 +1134,9 @@ def _list_snapshot_options(company: str) -> list[dict[str, Any]]:
 	)
 
 
-def _category_group_bounds(category: str, selected_group: str = "") -> tuple[tuple[int, int], tuple[int, int]] | None:
+def _category_group_bounds(
+	category: str, selected_group: str = ""
+) -> tuple[tuple[int, int], tuple[int, int]] | None:
 	"""Validate once, retaining category options separately from selected inventory."""
 	definition = get_category_definition(category)
 	root_name = definition["root_item_group"]
@@ -1095,29 +1190,42 @@ def _accessible_inventory_companies_and_warehouses() -> tuple[tuple[str, ...], d
 	if not companies:
 		return (), {}
 	rows = frappe.get_list(
-		"Warehouse", filters={"company": ["in", companies], "is_group": 0, "disabled": 0},
-		fields=["name", "company"], limit_page_length=0,
+		"Warehouse",
+		filters={"company": ["in", companies], "is_group": 0, "disabled": 0},
+		fields=["name", "company"],
+		limit_page_length=0,
 	)
 	return companies, {row["name"]: row["company"] for row in rows if row["company"] in companies}
 
 
 def _category_warehouse_scope(
-	company: str, warehouses: tuple[str, ...], selected: str, *, allowed_companies: tuple[str, ...] | None = None
+	company: str,
+	warehouses: tuple[str, ...],
+	selected: str,
+	*,
+	allowed_companies: tuple[str, ...] | None = None,
 ) -> tuple[tuple[str, ...], bool]:
 	if not selected or selected in warehouses:
 		return warehouses, False
 	warehouse = frappe.get_doc("Warehouse", selected)
 	warehouse.check_permission("read")
-	company_allowed = warehouse.company in allowed_companies if allowed_companies is not None else warehouse.company == company
+	company_allowed = (
+		warehouse.company in allowed_companies
+		if allowed_companies is not None
+		else warehouse.company == company
+	)
 	if not company_allowed or not int(warehouse.is_group or 0) or _truthy(getattr(warehouse, "disabled", 0)):
 		frappe.throw(_("没有权限查看所选仓库。"), frappe.PermissionError)
 	descendants = frappe.get_list(
 		"Warehouse",
 		filters={
-			"company": warehouse.company, "is_group": 0,
-			"lft": [">", warehouse.lft], "rgt": ["<", warehouse.rgt],
+			"company": warehouse.company,
+			"is_group": 0,
+			"lft": [">", warehouse.lft],
+			"rgt": ["<", warehouse.rgt],
 		},
-		fields=["name"], limit_page_length=0,
+		fields=["name"],
+		limit_page_length=0,
 	)
 	allowed = set(warehouses)
 	return tuple(row["name"] for row in descendants if row["name"] in allowed), True
@@ -1144,9 +1252,13 @@ def _quick_lookup_enabled(company: str, filters: dict[str, Any]) -> bool:
 
 # MES injection colors are part of the full article code. Blindaje 1020 is ABS, not PC.
 _MOLDES_INJECTION = {
-	"NHA1010": ("02", "negro"), "NFA1010": ("02", "negro"), "NFB1010": ("02", "negro"),
+	"NHA1010": ("02", "negro"),
+	"NFA1010": ("02", "negro"),
+	"NFB1010": ("02", "negro"),
 	"NBD1010": ("02", "negro"),
-	"NHA1020": ("04", "blanco"), "NFA1020": ("04", "blanco"), "NFB1020": ("04", "blanco"),
+	"NHA1020": ("04", "blanco"),
+	"NFA1020": ("04", "blanco"),
+	"NFB1020": ("04", "blanco"),
 }
 
 
@@ -1163,7 +1275,12 @@ def _moldes_stage(catalog, code, color):
 	base = code[:7]
 	if base in _MOLDES_INJECTION:
 		suffix, label = _MOLDES_INJECTION[base]
-		if len(code) == 13 and code[7:].isdigit() and code.endswith(suffix) and _text(color).casefold() == label:
+		if (
+			len(code) == 13
+			and code[7:].isdigit()
+			and code.endswith(suffix)
+			and _text(color).casefold() == label
+		):
 			return "semi_finished"
 		return "review"
 	if base in ("NFA3020", "NFB3020", "NHA3020"):
@@ -1180,9 +1297,12 @@ def _moldes_classifications(category, items, catalog, filters, groups):
 	product = _text(filters.get("product_code"))
 	scope = set(items)
 	links, stages = {}, {}
-	for row in frappe.get_list("Item", fields=["name", "item_group", "custom_item_classification"],
+	for row in frappe.get_list(
+		"Item",
+		fields=["name", "item_group", "custom_item_classification"],
 		filters={"custom_item_classification": ["like", marker + "%"], "disabled": 0, "is_stock_item": 1},
-		limit_page_length=0):
+		limit_page_length=0,
+	):
 		code = row["name"]
 		tag = row["custom_item_classification"]
 		if tag == marker:
@@ -1259,15 +1379,21 @@ def _moldes_items(category, warehouses, items, filters, count, catalog, verified
 	if not codes:
 		return ()
 	color = _inventory_color_field(category) if category == "semi_finished" else ""
-	rows = frappe.get_list("Item", filters={"name": ["in", codes], "disabled": 0, "is_stock_item": 1},
-		fields=["name", color] if color else ["name"], limit_page_length=0)
+	rows = frappe.get_list(
+		"Item",
+		filters={"name": ["in", codes], "disabled": 0, "is_stock_item": 1},
+		fields=["name", color] if color else ["name"],
+		limit_page_length=0,
+	)
 	selected = []
 	for row in rows:
 		code = row["name"]
 		value = row.get(color)
 		if color and code == verified.get(code) and not _text(value):
 			value = _MOLDES_INJECTION[code[:7]][1]
-		stage = stages.get(code) or _moldes_stage(catalog, verified.get(code, code) if finished else code, value)
+		stage = stages.get(code) or _moldes_stage(
+			catalog, verified.get(code, code) if finished else code, value
+		)
 		if stage == view or (view == "review" and code in stocked and stage not in allowed):
 			selected.append(code)
 	return tuple(selected)
@@ -1278,18 +1404,38 @@ def _counted_catalog(warehouses, items, filters, *, history):
 	if not warehouses:
 		return (), set()
 	location = ["in", warehouses]
-	stocked = set(frappe.get_list("Bin", filters={"warehouse": location, "actual_qty": ["!=", 0]},
-		pluck="item_code", limit_page_length=0))
+	stocked = set(
+		frappe.get_list(
+			"Bin",
+			filters={"warehouse": location, "actual_qty": ["!=", 0]},
+			pluck="item_code",
+			limit_page_length=0,
+		)
+	)
 	codes = stocked.copy()
 	if history and frappe.has_permission("Stock Ledger Entry", "read"):
-		codes.update(frappe.get_list("Stock Ledger Entry", filters={"warehouse": location,
-			"is_cancelled": 0, "qty_after_transaction": [">", 0]}, pluck="item_code",
-			distinct=True, order_by="item_code", limit_page_length=0))
+		codes.update(
+			frappe.get_list(
+				"Stock Ledger Entry",
+				filters={"warehouse": location, "is_cancelled": 0, "qty_after_transaction": [">", 0]},
+				pluck="item_code",
+				distinct=True,
+				order_by="item_code",
+				limit_page_length=0,
+			)
+		)
 	if history:
-		codes.update(frappe.get_list("Item", filters=[
-			["Item Default", "default_warehouse", "in", warehouses],
-			["Item Default", "parentfield", "=", "item_defaults"],
-		], pluck="name", limit_page_length=0))
+		codes.update(
+			frappe.get_list(
+				"Item",
+				filters=[
+					["Item Default", "default_warehouse", "in", warehouses],
+					["Item Default", "parentfield", "=", "item_defaults"],
+				],
+				pluck="name",
+				limit_page_length=0,
+			)
+		)
 	if filters.get("product_code") or filters.get("item_group"):
 		codes.intersection_update(items)
 	return tuple(sorted(codes)), stocked
@@ -1311,10 +1457,15 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 	factory = stock_catalog() if factory_lookup else None
 	mes_codes = factory.component_codes(company) if factory else None
 	# Established clients still validate the original aggregate scope.
-	bom_scope = {
-		"company": company, "mes_codes": mes_codes,
-		"mes_complete": bool(factory and factory.has_complete_recipes(company)),
-	} if factory_lookup and filters.get("bom_usage_scope") == "company" else {}
+	bom_scope = (
+		{
+			"company": company,
+			"mes_codes": mes_codes,
+			"mes_complete": bool(factory and factory.has_complete_recipes(company)),
+		}
+		if factory_lookup and filters.get("bom_usage_scope") == "company"
+		else {}
+	)
 	selected_group = _text(filters.get("item_group"))
 	trade_finished = category == "finished_goods" and filters.get("business_unit") and not quick
 	if trade_finished:
@@ -1336,22 +1487,30 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 	if category == "material" and not frequent:
 		roots = [
 			frappe.db.get_value("Item Group", definition["root_item_group"], ["lft", "rgt"], as_dict=True)
-			for key, definition in CATEGORY_DEFINITIONS.items() if key != "material"
+			for key, definition in CATEGORY_DEFINITIONS.items()
+			if key != "material"
 		]
-		if not moldes_material and any(root and group_lft >= int(root["lft"]) and group_rgt <= int(root["rgt"]) for root in roots):
+		if not moldes_material and any(
+			root and group_lft >= int(root["lft"]) and group_rgt <= int(root["rgt"]) for root in roots
+		):
 			raise ValueError(_("所选物料组不属于物料库存明细。"))
 		active_roots = [(int(root["lft"]), int(root["rgt"])) for root in roots if root]
 		if active_roots:
-			clauses = [f"(child.lft >= %(ex_lft_{index})s AND child.rgt <= %(ex_rgt_{index})s)" for index in range(len(active_roots))]
+			clauses = [
+				f"(child.lft >= %(ex_lft_{index})s AND child.rgt <= %(ex_rgt_{index})s)"
+				for index in range(len(active_roots))
+			]
 			values = {
 				field: bound
 				for index, (lft, rgt) in enumerate(active_roots)
 				for field, bound in ((f"ex_lft_{index}", lft), (f"ex_rgt_{index}", rgt))
 			}
 			excluded_groups = tuple(
-				row["name"] for row in frappe.db.sql(
+				row["name"]
+				for row in frappe.db.sql(
 					"SELECT child.name FROM `tabItem Group` child WHERE " + " OR ".join(clauses),
-					values, as_dict=True,
+					values,
+					as_dict=True,
 				)
 			)
 	companies = (company,)
@@ -1366,12 +1525,24 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 		warehouses = tuple(warehouse_companies)
 	else:
 		warehouses = _accessible_warehouses(company)
-	group_options = _list_category_item_groups({
-		"group_lft": category_bounds[0], "group_rgt": category_bounds[1], "excluded_groups": excluded_groups,
-	})
-	selected_groups = group_options if category_bounds == (group_lft, group_rgt) else _list_category_item_groups({
-		"group_lft": group_lft, "group_rgt": group_rgt, "excluded_groups": excluded_groups,
-	})
+	group_options = _list_category_item_groups(
+		{
+			"group_lft": category_bounds[0],
+			"group_rgt": category_bounds[1],
+			"excluded_groups": excluded_groups,
+		}
+	)
+	selected_groups = (
+		group_options
+		if category_bounds == (group_lft, group_rgt)
+		else _list_category_item_groups(
+			{
+				"group_lft": group_lft,
+				"group_rgt": group_rgt,
+				"excluded_groups": excluded_groups,
+			}
+		)
+	)
 	product_context = {}
 	if frequent:
 		items, group_options, product_context = _frequent_material_scope(
@@ -1379,13 +1550,19 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 		)
 	elif quick:
 		from .inventory_product_catalog import scoped_items
+
 		# MOLDES remaps historical codes and filters stages after this scope.
 		if company == MOLDES and category in COLOR_INVENTORY_CATEGORIES:
 			keyword = ""
 		items, product_context = scoped_items(
-			category, company, selected_groups, scope, factory,
+			category,
+			company,
+			selected_groups,
+			scope,
+			factory,
 			group_filter=bool(filters.get("item_group")),
-			product_code=filters.get("product_code") if category != "material" else "", mes_codes=mes_codes,
+			product_code=filters.get("product_code") if category != "material" else "",
+			mes_codes=mes_codes,
 			keyword=keyword,
 		)
 	else:
@@ -1433,7 +1610,9 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 		"quick_scope": scope,
 		"bom_scope": bom_scope,
 		"frequent_materials": frequent,
-		"snapshot_key": "" if all_companies or quick or frequent or product_context.get("moldes_stage") else _text(filters.get("snapshot_key")) or _latest_snapshot_key(company),
+		"snapshot_key": ""
+		if all_companies or quick or frequent or product_context.get("moldes_stage")
+		else _text(filters.get("snapshot_key")) or _latest_snapshot_key(company),
 		"category": category,
 		"color_field": _inventory_color_field(category),
 		"sku_field": bool(quick and _readable_inventory_item_field("custom_sku")),
@@ -1449,8 +1628,11 @@ def _category_query_context(category: str, filters: dict[str, Any], *, keyword: 
 def _scope_general_material_stock(context: dict[str, Any]) -> None:
 	from .mexico_factory import MOLDES, branch_for
 
-	warehouses = tuple(name for name, location in context["quick_scope"].locations.items()
-		if branch_for(location.get("display_warehouse", ""), context["company"]) == "material")
+	warehouses = tuple(
+		name
+		for name, location in context["quick_scope"].locations.items()
+		if branch_for(location.get("display_warehouse", ""), context["company"]) == "material"
+	)
 	if not warehouses:
 		return
 	context["general_material_warehouses"] = warehouses
@@ -1461,19 +1643,36 @@ def _scope_general_material_stock(context: dict[str, Any]) -> None:
 	if context["company"] != MOLDES:
 		return
 	# Moldes counts injection components as materials in this warehouse. Keep other balances at their own stage.
-	codes = frappe.get_list("Bin", filters={"warehouse": ["in", warehouses], "actual_qty": ["!=", 0]},
-		pluck="item_code", distinct=True, limit_page_length=0)
+	codes = frappe.get_list(
+		"Bin",
+		filters={"warehouse": ["in", warehouses], "actual_qty": ["!=", 0]},
+		pluck="item_code",
+		distinct=True,
+		limit_page_length=0,
+	)
 	if not codes:
 		return
-	items = frappe.get_list("Item", filters={"name": ["in", codes], "disabled": 0, "is_stock_item": 1},
-		fields=["name", "item_group"], limit_page_length=0)
+	items = frappe.get_list(
+		"Item",
+		filters={"name": ["in", codes], "disabled": 0, "is_stock_item": 1},
+		fields=["name", "item_group"],
+		limit_page_length=0,
+	)
 	if not items:
 		return
-	groups = frappe.get_list("Item Group", filters={"name": ["in", sorted({i["item_group"] for i in items})]},
-		fields=["name", "lft", "rgt"], order_by="lft", limit_page_length=0)
-	context["item_group_options"] = list(dict.fromkeys([*context["item_group_options"], *(g["name"] for g in groups)]))
-	selected_groups = {g["name"] for g in groups
-		if context["group_lft"] <= g["lft"] and g["rgt"] <= context["group_rgt"]}
+	groups = frappe.get_list(
+		"Item Group",
+		filters={"name": ["in", sorted({i["item_group"] for i in items})]},
+		fields=["name", "lft", "rgt"],
+		order_by="lft",
+		limit_page_length=0,
+	)
+	context["item_group_options"] = list(
+		dict.fromkeys([*context["item_group_options"], *(g["name"] for g in groups)])
+	)
+	selected_groups = {
+		g["name"] for g in groups if context["group_lft"] <= g["lft"] and g["rgt"] <= context["group_rgt"]
+	}
 	extra = {i["name"] for i in items if i["item_group"] in selected_groups}.difference(context["items"])
 	if extra:
 		context["physical_only_items"] = tuple(sorted(extra))
@@ -1484,23 +1683,53 @@ def _scope_general_material_stock(context: dict[str, Any]) -> None:
 
 def _frequent_material_scope(company, groups, warehouses, selected_groups):
 	codes = FREQUENT_MATERIALS.get(company, ())
-	rows = frappe.get_list("Item", filters={"name": ["in", codes], "item_group": ["in", groups],
-		"is_stock_item": 1, "disabled": 0}, fields=["name", "item_group"], limit_page_length=0) if codes and groups else []
+	rows = (
+		frappe.get_list(
+			"Item",
+			filters={"name": ["in", codes], "item_group": ["in", groups], "is_stock_item": 1, "disabled": 0},
+			fields=["name", "item_group"],
+			limit_page_length=0,
+		)
+		if codes and groups
+		else []
+	)
 	options = sorted({row["item_group"] for row in rows})
 	allowed = set(selected_groups)
 	items = tuple(row["name"] for row in rows if row["item_group"] in allowed)
-	bins = frappe.get_list("Bin", filters={"item_code": ["in", items], "warehouse": ["in", warehouses]},
-		pluck="name", limit_page_length=0) if items and warehouses else []
-	custom_fields = {f for f in ITEM_SEARCH_FIELDS.values() if f.startswith("custom_") and _readable_inventory_item_field(f)}
+	bins = (
+		frappe.get_list(
+			"Bin",
+			filters={"item_code": ["in", items], "warehouse": ["in", warehouses]},
+			pluck="name",
+			limit_page_length=0,
+		)
+		if items and warehouses
+		else []
+	)
+	custom_fields = {
+		f
+		for f in ITEM_SEARCH_FIELDS.values()
+		if f.startswith("custom_") and _readable_inventory_item_field(f)
+	}
 	return items, options, {"readable_bins": tuple(bins), "frequent_readable_fields": custom_fields}
 
 
 def _load_category_stock_rows(context: dict[str, Any]) -> list[dict[str, Any]]:
 	warehouses = context["warehouses"]
 	items = context["items"]
-	excluded_clause = "AND item.item_group NOT IN %(excluded_groups)s" if context.get("excluded_groups") else ""
-	color_value = "COALESCE(item.custom_specifications, '')" if context.get("color_field") == "custom_specifications" else "''"
-	warehouse_company_clause = "warehouse.company IN %(companies)s" if context.get("all_companies") else "warehouse.company = %(company)s"
+	excluded_clause = (
+		"AND item.item_group NOT IN %(excluded_groups)s" if context.get("excluded_groups") else ""
+	)
+	color_value = (
+		"COALESCE(item.custom_specifications, '')"
+		if context.get("color_field") == "custom_specifications"
+		else "''"
+	)
+	warehouse_company_clause = (
+		"warehouse.company IN %(companies)s"
+		if context.get("all_companies")
+		else "warehouse.company = %(company)s"
+	)
 	if not items or (context.get("all_companies") and not warehouses):
 		return []
 	if warehouses:
@@ -1562,8 +1791,14 @@ def _load_category_stock_rows(context: dict[str, Any]) -> list[dict[str, Any]]:
 def _load_category_snapshot_rows(context: dict[str, Any]) -> list[dict[str, Any]]:
 	if not context["snapshot_key"] or not context["warehouses"] or not context["items"]:
 		return []
-	excluded_clause = "AND item.item_group NOT IN %(excluded_groups)s" if context.get("excluded_groups") else ""
-	color_value = "COALESCE(item.custom_specifications, '')" if context.get("color_field") == "custom_specifications" else "''"
+	excluded_clause = (
+		"AND item.item_group NOT IN %(excluded_groups)s" if context.get("excluded_groups") else ""
+	)
+	color_value = (
+		"COALESCE(item.custom_specifications, '')"
+		if context.get("color_field") == "custom_specifications"
+		else "''"
+	)
 	return frappe.db.sql(
 		f"""
         SELECT
@@ -1611,16 +1846,26 @@ def _trade_finished_items(warehouses):
 
 	if not warehouses:
 		return {}
-	bins = frappe.get_list("Bin", filters={"warehouse": ["in", warehouses]}, pluck="item_code", limit_page_length=0)
+	bins = frappe.get_list(
+		"Bin", filters={"warehouse": ["in", warehouses]}, pluck="item_code", limit_page_length=0
+	)
 	if not bins:
 		return {}
-	groups = frappe.get_list("Item Group", filters={"name": ["in", sorted(SELLER_FINISHED_GROUPS)]},
-		pluck="name", limit_page_length=0)
+	groups = frappe.get_list(
+		"Item Group",
+		filters={"name": ["in", sorted(SELLER_FINISHED_GROUPS)]},
+		pluck="name",
+		limit_page_length=0,
+	)
 	if not groups:
 		return {}
 	extra = {}
-	for row in frappe.get_list("Item", filters={"disabled": 0, "is_stock_item": 1, "item_group": ["in", groups],
-		"name": ["in", bins]}, fields=["name", "item_group"], limit_page_length=0):
+	for row in frappe.get_list(
+		"Item",
+		filters={"disabled": 0, "is_stock_item": 1, "item_group": ["in", groups], "name": ["in", bins]},
+		fields=["name", "item_group"],
+		limit_page_length=0,
+	):
 		if seller_finished(row["name"], row["item_group"]):
 			extra.setdefault(row["item_group"], []).append(row["name"])
 	return extra
@@ -1634,26 +1879,38 @@ def _list_category_item_groups(context: dict[str, Any]) -> list[str]:
 	if context.get("excluded_groups"):
 		filters["name"] = ["not in", context["excluded_groups"]]
 	rows = frappe.get_list(
-		"Item Group", filters=filters, fields=["name"], order_by="lft", limit_page_length=0,
+		"Item Group",
+		filters=filters,
+		fields=["name"],
+		order_by="lft",
+		limit_page_length=0,
 	)
 	return [_text(row.get("name")) for row in rows if _text(row.get("name"))]
 
 
 def _material_group_options(context: dict[str, Any], filters: dict[str, Any]) -> list[str]:
 	groups, warehouses = context["item_group_options"], context["warehouses"]
-	items = (_accessible_category_items(groups) if _text(filters.get("item_group")) else context["items"])
+	items = _accessible_category_items(groups) if _text(filters.get("item_group")) else context["items"]
 	if not items or not warehouses:
 		return []
 	quantity_filter = ""
 	if _truthy(filters.get("only_with_stock")):
-		quantity_filter = "AND bin.actual_qty > 0" if _truthy(filters.get("positive_qty_only")) else "AND ABS(bin.actual_qty) > 0.000000001"
+		quantity_filter = (
+			"AND bin.actual_qty > 0"
+			if _truthy(filters.get("positive_qty_only"))
+			else "AND ABS(bin.actual_qty) > 0.000000001"
+		)
 	params = {"warehouses": warehouses, "items": items}
 	bin_filter = _warehouse_bin_filter(context, params)
-	rows = frappe.db.sql(f"""
+	rows = frappe.db.sql(
+		f"""
 		SELECT DISTINCT item.item_group
 		FROM `tabBin` bin INNER JOIN `tabItem` item ON item.name = bin.item_code
 		WHERE bin.warehouse IN %(warehouses)s AND bin.item_code IN %(items)s {quantity_filter} {bin_filter}
-	""", params, as_dict=True)
+	""",
+		params,
+		as_dict=True,
+	)
 	visible = {row["item_group"] for row in rows}
 	return [name for name in groups if name in visible and name != "All Item Groups"]
 
@@ -1689,7 +1946,9 @@ def _inventory_color_sql(context, params):
 	return "COALESCE(item.custom_specifications, '')"
 
 
-def _category_candidate_query(context: dict[str, Any], filters: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
+def _category_candidate_query(
+	context: dict[str, Any], filters: dict[str, Any]
+) -> tuple[str, str, dict[str, Any]]:
 	scope = context.get("quick_scope")
 	if scope is not None and not filters.get("exact_sku") and context.get("items"):
 		from .inventory_quick_lookup import exact_sku
@@ -1722,18 +1981,30 @@ def _category_candidate_query(context: dict[str, Any], filters: dict[str, Any]) 
 		AND item_group.lft >= %(group_lft)s AND item_group.rgt <= %(group_rgt)s
 		{excluded}
 	"""
-	if context.get("moldes_stage") or context.get("frequent_materials") or (context.get("product_catalog") and context.get("quick_scope")):
+	if (
+		context.get("moldes_stage")
+		or context.get("frequent_materials")
+		or (context.get("product_catalog") and context.get("quick_scope"))
+	):
 		# Explicit factory components can belong to a different legacy Item Group.
 		group_conditions = "item.disabled = 0 AND item.is_stock_item = 1 AND item.name IN %(items)s"
-	bin_company_scope = """
+	bin_company_scope = (
+		"""
 		AND EXISTS (SELECT 1 FROM `tabWarehouse` stock_owner
 			WHERE stock_owner.name = bin.warehouse AND stock_owner.is_group = 0
 			AND stock_owner.company IN %(companies)s)
-	""" if context.get("all_companies") else ""
+	"""
+		if context.get("all_companies")
+		else ""
+	)
 	bin_company_scope += _warehouse_bin_filter(context, params)
 	only_stock = _truthy(filters.get("only_with_stock"))
 	if only_stock:
-		quantity_condition = "bin.actual_qty > 0" if _truthy(filters.get("positive_qty_only")) else "ABS(bin.actual_qty) > 0.000000001"
+		quantity_condition = (
+			"bin.actual_qty > 0"
+			if _truthy(filters.get("positive_qty_only"))
+			else "ABS(bin.actual_qty) > 0.000000001"
+		)
 		base = f"""
 			SELECT item.name AS item_code, bin.warehouse, bin.actual_qty
 			FROM `tabItem` item
@@ -1804,21 +2075,29 @@ def _category_candidate_query(context: dict[str, Any], filters: dict[str, Any]) 
 		conditions.append("candidate.warehouse = %(warehouse)s")
 	if location := _text(filters.get("warehouse_location")):
 		params["location_warehouses"] = _matching_warehouse_locations(context, location)
-		conditions.append("candidate.warehouse IN %(location_warehouses)s" if params["location_warehouses"] else "1 = 0")
+		conditions.append(
+			"candidate.warehouse IN %(location_warehouses)s" if params["location_warehouses"] else "1 = 0"
+		)
 	if scope is not None and params["exact_sku"]:
 		conditions.append("candidate.item_code = %(exact_sku)s")
 	if params["keyword"]:
 		search_fields = list(ITEM_SEARCH_FIELDS.values())
 		if context.get("frequent_materials"):
-			search_fields = [f for f in search_fields if not f.startswith("custom_") or f in context["frequent_readable_fields"]]
+			search_fields = [
+				f
+				for f in search_fields
+				if not f.startswith("custom_") or f in context["frequent_readable_fields"]
+			]
 		if scope is not None and context.get("sku_field"):
 			search_fields.append("custom_sku")
-		values = [f"COALESCE(item.{field}, '')" for field in search_fields if field != "custom_specifications"]
+		values = [
+			f"COALESCE(item.{field}, '')" for field in search_fields if field != "custom_specifications"
+		]
 		if "custom_specifications" in search_fields and context.get("color_field") == "custom_specifications":
 			values.append(_inventory_color_sql(context, params))
-		conditions.append("(" + " OR ".join(
-			f"INSTR(LOWER({value}), LOWER(%(keyword)s)) > 0" for value in values
-		) + ")")
+		conditions.append(
+			"(" + " OR ".join(f"INSTR(LOWER({value}), LOWER(%(keyword)s)) > 0" for value in values) + ")"
+		)
 	if params["item_name"]:
 		conditions.append("INSTR(LOWER(COALESCE(item.item_name, '')), LOWER(%(item_name)s)) > 0")
 	if params["product_name"]:
@@ -1829,8 +2108,11 @@ def _category_candidate_query(context: dict[str, Any], filters: dict[str, Any]) 
 		column = _model_column(context)
 		conditions.append(f"BINARY TRIM({column}) = BINARY %(model)s" if column else "1 = 0")
 	if params["specifications"]:
-		conditions.append(f"INSTR(LOWER({_inventory_color_sql(context, params)}), LOWER(%(specifications)s)) > 0"
-			if context.get("color_field") else "1 = 0")
+		conditions.append(
+			f"INSTR(LOWER({_inventory_color_sql(context, params)}), LOWER(%(specifications)s)) > 0"
+			if context.get("color_field")
+			else "1 = 0"
+		)
 	if params["reference_location"]:
 		conditions.append("""
 			EXISTS (SELECT 1 FROM `tabInventory Original Location Snapshot` location
@@ -1869,7 +2151,11 @@ def _model_column(context: dict[str, Any]) -> str:
 
 def _matching_warehouse_locations(context: dict[str, Any], term: str) -> tuple[str, ...]:
 	if scope := context.get("quick_scope"):
-		locations = {name: row["warehouse_location"] for name, row in scope.locations.items() if row["warehouse_location"]}
+		locations = {
+			name: row["warehouse_location"]
+			for name, row in scope.locations.items()
+			if row["warehouse_location"]
+		}
 	else:
 		locations = _warehouse_location_codes(context["warehouses"])
 	exact = tuple(name for name, location in locations.items() if location.casefold() == term.casefold())
@@ -1879,15 +2165,23 @@ def _matching_warehouse_locations(context: dict[str, Any], term: str) -> tuple[s
 def _warehouse_location_codes(warehouses: tuple[str, ...]) -> dict[str, str]:
 	if not warehouses:
 		return {}
-	rows = frappe.db.sql("""
+	rows = frappe.db.sql(
+		"""
 		SELECT warehouse.name AS warehouse, warehouse.warehouse_name,
 			parent.name AS parent_warehouse, parent.warehouse_name AS parent_warehouse_name
 		FROM `tabWarehouse` warehouse
 		LEFT JOIN `tabWarehouse` parent ON parent.name = warehouse.parent_warehouse
 			AND parent.company = warehouse.company AND parent.is_group = 1
 		WHERE warehouse.name IN %(warehouses)s AND warehouse.is_group = 0
-	""", {"warehouses": warehouses}, as_dict=True)
-	return {row["warehouse"]: code for row in rows if (code := _warehouse_display_fields(row)["warehouse_location"])}
+	""",
+		{"warehouses": warehouses},
+		as_dict=True,
+	)
+	return {
+		row["warehouse"]: code
+		for row in rows
+		if (code := _warehouse_display_fields(row)["warehouse_location"])
+	}
 
 
 @_whitelist(methods=["GET"])
@@ -1901,8 +2195,20 @@ def search_inventory_filter_options(
 		raise ValueError(_("不支持的库存筛选条件。"))
 	parsed = _parse_filters(filters)
 	scope_filters = {
-		key: parsed[key] for key in ("business_unit", "company", "warehouse", "quick_lookup", "all_companies", "item_group",
-			"stock_stage", "product_code", "product_name", "only_frequent") if key in parsed and key != field
+		key: parsed[key]
+		for key in (
+			"business_unit",
+			"company",
+			"warehouse",
+			"quick_lookup",
+			"all_companies",
+			"item_group",
+			"stock_stage",
+			"product_code",
+			"product_name",
+			"only_frequent",
+		)
+		if key in parsed and key != field
 	}
 	company = _resolve_company(scope_filters.get("company"))
 	_require_company_permission(company)
@@ -1916,15 +2222,21 @@ def search_inventory_filter_options(
 	from_query, where, params = _category_candidate_query(context, scope_filters)
 	condition = "AND" if where else "WHERE"
 	params.update(option_term=_text(txt)[:140], option_value=_text(value))
-	predicate = "BINARY TRIM({0}) = BINARY %(option_value)s" if value else (
-		"INSTR(LOWER(TRIM({0})), LOWER(%(option_term)s)) > 0"
+	predicate = (
+		"BINARY TRIM({0}) = BINARY %(option_value)s"
+		if value
+		else ("INSTR(LOWER(TRIM({0})), LOWER(%(option_term)s)) > 0")
 	)
-	rows = frappe.db.sql(f"""
+	rows = frappe.db.sql(
+		f"""
 		SELECT DISTINCT BINARY TRIM({column}) AS option_value
 		{from_query} {where} {condition} {predicate.format(column)}
 			AND TRIM({column}) <> ''
 		ORDER BY option_value LIMIT 50
-	""", params, as_dict=True)
+	""",
+		params,
+		as_dict=True,
+	)
 	values = [row["option_value"] for row in rows]
 	names = [value.decode() if isinstance(value, bytes) else value for value in values]
 	return [{"value": name, "label": name} for name in names]
@@ -1939,7 +2251,10 @@ def _paged_category_candidates(
 		return [], 0
 	if (context.get("warehouse_is_group") or context.get("all_companies")) and not context["warehouses"]:
 		return [], 0
-	if _text(filters.get("reference_location") or filters.get("original_location")) and not context["snapshot_key"]:
+	if (
+		_text(filters.get("reference_location") or filters.get("original_location"))
+		and not context["snapshot_key"]
+	):
 		return [], 0
 	if _text(filters.get("specifications")) and not context.get("color_field"):
 		return [], 0
@@ -1950,21 +2265,28 @@ def _paged_category_candidates(
 	from_query, where, params = _category_candidate_query(context, filters)
 	total = (
 		int(frappe.db.sql(f"SELECT COUNT(*) AS total {from_query} {where}", params, as_dict=True)[0]["total"])
-		if known_total is None else known_total
+		if known_total is None
+		else known_total
 	)
 	if not total:
 		return [], 0
 	params["start"] = _parse_start(filters.get("_start"))
 	params["page_length"] = _request_page_length(filters.get("_page_length"))
 	color_value = _inventory_color_sql(context, params)
-	warehouse_company_clause = "warehouse.company IN %(companies)s" if context.get("all_companies") else "warehouse.company = %(company)s"
+	warehouse_company_clause = (
+		"warehouse.company IN %(companies)s"
+		if context.get("all_companies")
+		else "warehouse.company = %(company)s"
+	)
 	product_join = ""
 	order_prefix = "(ABS(candidate.actual_qty) <= 0.000000001)"
 	category = context.get("category")
+
 	def optional_id(field):
 		if context.get("frequent_materials") and field not in context["frequent_readable_fields"]:
 			return "''"
 		return f"COALESCE(item.{field}, '')"
+
 	if category and category != "material":
 		params["product_root"] = get_category_definition(category)["root_item_group"]
 		product_join = """
@@ -1991,7 +2313,8 @@ def _paged_category_candidates(
 			{where}
 			ORDER BY {order_prefix}, candidate.item_code, candidate.warehouse
 			LIMIT %(page_length)s OFFSET %(start)s""",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 	return rows, total
 
@@ -2007,9 +2330,11 @@ def _paged_category_snapshots(context: dict[str, Any], pairs: set[tuple[str, str
 			AND (snapshot.item_code, snapshot.warehouse) IN %(pairs)s
 			ORDER BY snapshot.item_code, snapshot.warehouse, snapshot.original_location""",
 		{
-			"company": context["company"], "snapshot_key": context["snapshot_key"],
+			"company": context["company"],
+			"snapshot_key": context["snapshot_key"],
 			"pairs": tuple(sorted(pairs)),
-		}, as_dict=True,
+		},
+		as_dict=True,
 	)
 	return rows
 
@@ -2028,16 +2353,22 @@ def _category_snapshot_summary(context: dict[str, Any]) -> dict[str, Any]:
 			AND item_group.lft >= %(group_lft)s AND item_group.rgt <= %(group_rgt)s
 			{excluded} GROUP BY snapshot.snapshot_key""",
 		{
-			"company": context["company"], "snapshot_key": context["snapshot_key"],
-			"warehouses": context["warehouses"], "items": context["items"],
-			"group_lft": context["group_lft"], "group_rgt": context["group_rgt"],
+			"company": context["company"],
+			"snapshot_key": context["snapshot_key"],
+			"warehouses": context["warehouses"],
+			"items": context["items"],
+			"group_lft": context["group_lft"],
+			"group_rgt": context["group_rgt"],
 			"excluded_groups": context.get("excluded_groups") or ("",),
-		}, as_dict=True,
+		},
+		as_dict=True,
 	)
 	return rows[0] if rows else {}
 
 
-def _build_paged_category_payload(category: str, filters: dict[str, Any], start: Any, page_length: Any) -> dict[str, Any]:
+def _build_paged_category_payload(
+	category: str, filters: dict[str, Any], start: Any, page_length: Any
+) -> dict[str, Any]:
 	keyword = "" if filters.get("exact_sku") else _text(filters.get("keyword"))
 	context = _category_query_context(category, filters, keyword=keyword)
 	missing_group = _text(context.get("missing_item_group"))
@@ -2045,7 +2376,12 @@ def _build_paged_category_payload(category: str, filters: dict[str, Any], start:
 	parsed_length = _request_page_length(page_length)
 	group_options = [] if missing_group else context["item_group_options"]
 	scope = context.get("quick_scope")
-	if group_options and category == "material" and scope is not None and not context.get("frequent_materials"):
+	if (
+		group_options
+		and category == "material"
+		and scope is not None
+		and not context.get("frequent_materials")
+	):
 		group_options = _material_group_options(context, filters)
 	page_filters = {**filters, "_start": parsed_start, "_page_length": parsed_length}
 	rows, total = ([], 0) if missing_group else _paged_category_candidates(context, page_filters)
@@ -2053,27 +2389,40 @@ def _build_paged_category_payload(category: str, filters: dict[str, Any], start:
 	snapshots = _paged_category_snapshots(context, pairs) if pairs else []
 	statuses = _load_bom_usage_statuses((row["item_code"] for row in rows), **context.get("bom_scope", {}))
 	payload = build_categorized_inventory_payload(
-		rows, snapshots, category=category, filters=_category_payload_filters(filters, context),
-		bom_usage_statuses=statuses, start=0, page_length=None, preserve_order=category != "material",
+		rows,
+		snapshots,
+		category=category,
+		filters=_category_payload_filters(filters, context),
+		bom_usage_statuses=statuses,
+		start=0,
+		page_length=None,
+		preserve_order=category != "material",
 	)
 	_attach_display_item_groups(payload, category)
 	_apply_quick_scope(payload, context)
 	summary = _category_snapshot_summary(context) if not missing_group else {}
-	payload.update({
-		"snapshot_key": summary.get("snapshot_key") or "",
-		"snapshot_date": summary.get("snapshot_date") or "",
-		"total_count": total,
-		"page_count": len(payload["groups"]),
-		"start": parsed_start,
-		"page_length": parsed_length,
-		"has_previous": parsed_start > 0,
-		"has_next": parsed_start + len(rows) < total,
-		"company": context["company"],
-		"inventory_scope": "accessible_companies" if context.get("all_companies") else "company",
-		"item_group_options": group_options,
-		"bom_usage_scope": "company" if context.get("bom_scope") else BOM_USAGE_SCOPE,
-	})
-	if category == "material" and not _quick_lookup_enabled(context["company"], filters) and not context.get("all_companies") and not context.get("frequent_materials"):
+	payload.update(
+		{
+			"snapshot_key": summary.get("snapshot_key") or "",
+			"snapshot_date": summary.get("snapshot_date") or "",
+			"total_count": total,
+			"page_count": len(payload["groups"]),
+			"start": parsed_start,
+			"page_length": parsed_length,
+			"has_previous": parsed_start > 0,
+			"has_next": parsed_start + len(rows) < total,
+			"company": context["company"],
+			"inventory_scope": "accessible_companies" if context.get("all_companies") else "company",
+			"item_group_options": group_options,
+			"bom_usage_scope": "company" if context.get("bom_scope") else BOM_USAGE_SCOPE,
+		}
+	)
+	if (
+		category == "material"
+		and not _quick_lookup_enabled(context["company"], filters)
+		and not context.get("all_companies")
+		and not context.get("frequent_materials")
+	):
 		payload["snapshot_options"] = _list_snapshot_options(context["company"])
 	if missing_group:
 		payload["warning"] = _("ERP 未维护分类物料组：{0}").format(missing_group)
@@ -2084,8 +2433,10 @@ def _build_paged_category_payload(category: str, filters: dict[str, Any], start:
 		catalog = context["product_catalog"] if "product_catalog" in context else active_series()
 		if catalog is not None:
 			payload["product_options"] = [
-				s.option() for s in catalog
-				if s.company == context["company"] or (not s.company and any(s.matches(category, code) for code in context["items"]))
+				s.option()
+				for s in catalog
+				if s.company == context["company"]
+				or (not s.company and any(s.matches(category, code) for code in context["items"]))
 			]
 		set_location_edit_permissions(payload["groups"], scope)
 	payload.update(_movement_permission_payload())
@@ -2128,10 +2479,18 @@ def _iter_categorized_export_groups(
 			return
 		pairs = {(_text(row.get("item_code")), _text(row.get("warehouse"))) for row in rows}
 		snapshots = _paged_category_snapshots(context, pairs)
-		statuses = _load_bom_usage_statuses((row["item_code"] for row in rows), **context.get("bom_scope", {}))
+		statuses = _load_bom_usage_statuses(
+			(row["item_code"] for row in rows), **context.get("bom_scope", {})
+		)
 		payload = build_categorized_inventory_payload(
-			rows, snapshots, category=category, filters=_category_payload_filters(filters, context),
-			bom_usage_statuses=statuses, start=0, page_length=None, preserve_order=category != "material",
+			rows,
+			snapshots,
+			category=category,
+			filters=_category_payload_filters(filters, context),
+			bom_usage_statuses=statuses,
+			start=0,
+			page_length=None,
+			preserve_order=category != "material",
 		)
 		_attach_display_item_groups(payload, category)
 		_apply_quick_scope(payload, context)
@@ -2151,10 +2510,16 @@ def _build_categorized_export_content(
 	for group in groups:
 		buffered.append(group)
 		if len(buffered) > EXPORT_STREAM_THRESHOLD:
-			return build_categorized_inventory_xlsx_streaming(title, chain(buffered, groups), category=category, all_companies=all_companies)
-	content = build_categorized_inventory_xlsx({"category": category, "title": title, "all_companies": all_companies, "groups": buffered})
+			return build_categorized_inventory_xlsx_streaming(
+				title, chain(buffered, groups), category=category, all_companies=all_companies
+			)
+	content = build_categorized_inventory_xlsx(
+		{"category": category, "title": title, "all_companies": all_companies, "groups": buffered}
+	)
 	if len(content) > MAX_EXPORT_FILE_BYTES:
-		raise ValueError(_("导出文件超过 {0} MB，请增加筛选条件。").format(MAX_EXPORT_FILE_BYTES // (1024 * 1024)))
+		raise ValueError(
+			_("导出文件超过 {0} MB，请增加筛选条件。").format(MAX_EXPORT_FILE_BYTES // (1024 * 1024))
+		)
 	return content
 
 
@@ -2245,11 +2610,21 @@ def _readable_reversal_operations(rows):
 	meta = frappe.get_meta("Bin")
 	if not meta.has_field(field) or field not in meta.get_permitted_fieldnames(permission_type="read"):
 		return {}
-	records = frappe.get_list("Bin", filters={
-		"item_code": ["in", sorted({code for code, _ in pairs})], "warehouse": ["in", sorted({wh for _, wh in pairs})],
-		field: ["is", "set"],
-	}, fields=["item_code", "warehouse", field], limit_page_length=0)
-	return {(r["item_code"], r["warehouse"]): r[field] for r in records if (r["item_code"], r["warehouse"]) in pairs}
+	records = frappe.get_list(
+		"Bin",
+		filters={
+			"item_code": ["in", sorted({code for code, _ in pairs})],
+			"warehouse": ["in", sorted({wh for _, wh in pairs})],
+			field: ["is", "set"],
+		},
+		fields=["item_code", "warehouse", field],
+		limit_page_length=0,
+	)
+	return {
+		(r["item_code"], r["warehouse"]): r[field]
+		for r in records
+		if (r["item_code"], r["warehouse"]) in pairs
+	}
 
 
 def _attach_reversal_progress(payload, selections=None):
@@ -2320,7 +2695,9 @@ def build_movement_item_spec(
 		if not source_warehouse:
 			raise ValueError(_("{0}缺少来源仓库。").format(item_code))
 		if quantity - float(actual_qty or 0) > 1e-9:
-			raise ValueError(_("{0}的移动数量超过来源仓实时库存 {1:g}。").format(item_code, float(actual_qty or 0)))
+			raise ValueError(
+				_("{0}的移动数量超过来源仓实时库存 {1:g}。").format(item_code, float(actual_qty or 0))
+			)
 	if purpose in {"Material Receipt", "Material Transfer"} and not target_warehouse:
 		raise ValueError(_("请选择目标仓库。"))
 	if purpose == "Material Transfer" and source_warehouse == target_warehouse:
@@ -2581,7 +2958,9 @@ def get_categorized_inventory_detail(
 	_require_categorized_inventory_read_permission()
 	parsed = _parse_filters(filters, **kwargs)
 	company = _resolve_company(parsed.get("company"))
-	if category == "material" and (_truthy(parsed.get("only_frequent")) or _quick_lookup_enabled(company, parsed)):
+	if category == "material" and (
+		_truthy(parsed.get("only_frequent")) or _quick_lookup_enabled(company, parsed)
+	):
 		return get_inventory_detail_page(category, parsed, start, page_length, progress_selections)
 	parsed.pop("quick_lookup", None)
 	parsed["company"] = company

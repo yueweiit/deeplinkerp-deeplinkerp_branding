@@ -60,10 +60,39 @@ EXTRA_DATES = {"arrived_on", "picked_on", "signed_on"}
 WORK_DATES = set(TEMPLATE_DATES) | EXTRA_DATES
 ACTUAL_DATES = {"departed_on", "delivered_on", "handoff_on", "loaded_on", *EXTRA_DATES}
 EXTRA_FIELDS = {
-	"handoff_on", "origin", "loaded_on", "port_from", "port_to", "vessel", "container_type", "customs_agent",
-	"seal", "free_days", "flight", "air_bill", "airport_from", "airport_to", "chargeable_kg",
-	"net_kg", "volume", "ddp_terms", "ddp_fee", "ddp_extra", "tax", "receiver", "supplier",
-	"company_hint", "customs", "customs_currency", "tax_currency", "ddp_fee_currency", "ddp_extra_currency", "misc_fee", "insurance", "pickup_fee", "unit_price",
+	"handoff_on",
+	"origin",
+	"loaded_on",
+	"port_from",
+	"port_to",
+	"vessel",
+	"container_type",
+	"customs_agent",
+	"seal",
+	"free_days",
+	"flight",
+	"air_bill",
+	"airport_from",
+	"airport_to",
+	"chargeable_kg",
+	"net_kg",
+	"volume",
+	"ddp_terms",
+	"ddp_fee",
+	"ddp_extra",
+	"tax",
+	"receiver",
+	"supplier",
+	"company_hint",
+	"customs",
+	"customs_currency",
+	"tax_currency",
+	"ddp_fee_currency",
+	"ddp_extra_currency",
+	"misc_fee",
+	"insurance",
+	"pickup_fee",
+	"unit_price",
 	*EXTRA_DATES,
 }
 ITEM_KEYS = (set(GOODS_FIELDS) - {"number"}) | {"box", "box_kg"}
@@ -85,7 +114,9 @@ def _digest(*parts):
 
 def _revision(original, sheet, batch=None):
 	if batch:
-		original = _digest(original, batch.current_version, batch.waybill_no, batch.sea_bill_no, batch.container_no)
+		original = _digest(
+			original, batch.current_version, batch.waybill_no, batch.sea_bill_no, batch.container_no
+		)
 	return _digest(original, str(sheet.modified) if sheet else "")
 
 
@@ -163,8 +194,10 @@ def _tracking(original, previous, changes, *, approval_no=""):
 		value = _text(raw)
 		if key == "tracking":
 			if value and (
-				value == approval_no or len(value) > 140
-				or not value.isprintable() or not re.search(r"[A-Za-z0-9]", value)
+				value == approval_no
+				or len(value) > 140
+				or not value.isprintable()
+				or not re.search(r"[A-Za-z0-9]", value)
 			):
 				frappe.throw(_("请填写有效的运单号或柜号，不能使用钉钉审批号"))
 		if value and key == "status" and value not in STATES:
@@ -173,10 +206,24 @@ def _tracking(original, previous, changes, *, approval_no=""):
 			value = tracking_date(value)
 			if key in ACTUAL_DATES and value > today():
 				frappe.throw(_("实际日期不能晚于今天"))
-		if key in {
-			"total", "net_kg", "volume", "chargeable_kg", "ddp_fee", "ddp_extra", "tax", "customs",
-			"misc_fee", "insurance", "pickup_fee", "unit_price",
-		} and value:
+		if (
+			key
+			in {
+				"total",
+				"net_kg",
+				"volume",
+				"chargeable_kg",
+				"ddp_fee",
+				"ddp_extra",
+				"tax",
+				"customs",
+				"misc_fee",
+				"insurance",
+				"pickup_fee",
+				"unit_price",
+			}
+			and value
+		):
 			value = _quantity(value, zero=True)
 		if (key == "currency" or key.endswith("_currency")) and value:
 			value = value.upper()
@@ -497,8 +544,10 @@ def _waybill_change(name, change, *, receipt=False):
 
 	fields = change.get("fields")
 	if (
-		set(change) != {"ref", "fields"} or set(change["ref"]) != {"batch", "revision"}
-		or not isinstance(fields, dict) or (not fields and not receipt)
+		set(change) != {"ref", "fields"}
+		or set(change["ref"]) != {"batch", "revision"}
+		or not isinstance(fields, dict)
+		or (not fields and not receipt)
 	):
 		frappe.throw(_("只能更新跟进字段"))
 	source = _waybill_source(name)
@@ -640,7 +689,9 @@ def _save(batch, *, approval_reviews=None, receipt_checks=None):
 			frappe.throw(_(STALE))
 		seen.add(key)
 		if kind == costs.BATCH:
-			version, source = _waybill_change(name, change, receipt=bool(receipt_checks and name in receipt_checks))
+			version, source = _waybill_change(
+				name, change, receipt=bool(receipt_checks and name in receipt_checks)
+			)
 		elif native:
 			_source_doc, original, version = _source_shipment(name, True)
 			if "fields" in change or "goods" not in change:

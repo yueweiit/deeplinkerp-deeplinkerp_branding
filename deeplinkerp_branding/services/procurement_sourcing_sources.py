@@ -9,14 +9,23 @@ import frappe
 from frappe.utils import flt
 
 from . import procurement_demand_approval as demand
-from .procurement_source_kind import require_goods
 from . import procurement_sourcing_record as rec
 from . import procurement_sourcing_terms as terms
+from .procurement_source_kind import require_goods
 from .purchase_source_service import _native
 
 
-def upsert_source(source_name, company, source_version, lines, source_ref=None, requested_amount=None,
-		currency=None, due_date=None, eligible=True):
+def upsert_source(
+	source_name,
+	company,
+	source_version,
+	lines,
+	source_ref=None,
+	requested_amount=None,
+	currency=None,
+	due_date=None,
+	eligible=True,
+):
 	"""Trusted intake only; return a stable request name, or None for an unadmitted source."""
 	source_name = terms.plain(source_name, required=True)
 	version = terms.plain(source_version, required=True)
@@ -47,16 +56,28 @@ def upsert_source(source_name, company, source_version, lines, source_ref=None, 
 	if company and not frappe.db.exists("Company", company):
 		company = None
 	if isinstance(source_ref, dict):
-		source_ref = {k: terms.plain(source_ref[k], limit=240) for k in ("business_id", "process_instance_id", "oa_code", "corp_id")
-			if k in source_ref}
+		source_ref = {
+			k: terms.plain(source_ref[k], limit=240)
+			for k in ("business_id", "process_instance_id", "oa_code", "corp_id")
+			if k in source_ref
+		}
 	else:
 		source_ref = terms.plain(source_ref, limit=500)
 	try:
 		budget = float(requested_amount)
 	except (TypeError, ValueError, OverflowError):
 		budget = None
-	return _replace(doc, state, version, company, terms.source_lines(lines), source_ref,
-		budget if budget is not None and isfinite(budget) else None, terms.plain(currency), terms.iso_date(due_date))
+	return _replace(
+		doc,
+		state,
+		version,
+		company,
+		terms.source_lines(lines),
+		source_ref,
+		budget if budget is not None and isfinite(budget) else None,
+		terms.plain(currency),
+		terms.iso_date(due_date),
+	)
 
 
 def confirm(material_request):
@@ -67,7 +88,9 @@ def confirm(material_request):
 	mr.check_permission("read")
 	_native("Company", mr.company)
 	key = rec.key_for("Material Request", mr.name)
-	doc, state = _current("Material Request", mr.name, frappe.db.get_value(rec.REQUEST, key, "name", for_update=True))
+	doc, state = _current(
+		"Material Request", mr.name, frappe.db.get_value(rec.REQUEST, key, "name", for_update=True)
+	)
 	if not doc.is_new():
 		rec.require_write_scope(doc, state)
 	if doc.status == "Ordered":
@@ -84,8 +107,18 @@ def save_shortage(mr, doc, state, lines, version):
 	state["requester"] = mr.owner
 	rec.require_write_scope(doc, {"lines": lines, "offers": []})
 	purpose = str(mr.get("remarks") or mr.get("title") or mr.name).strip()[:140] or mr.name
-	return _replace(doc, state, version, mr.company, lines, mr.name, None, None, terms.iso_date(mr.schedule_date),
-		demand_title=purpose)
+	return _replace(
+		doc,
+		state,
+		version,
+		mr.company,
+		lines,
+		mr.name,
+		None,
+		None,
+		terms.iso_date(mr.schedule_date),
+		demand_title=purpose,
+	)
 
 
 def check_shortage(doc):
@@ -94,6 +127,7 @@ def check_shortage(doc):
 	state = json.loads(doc.payload)
 	if state.get("shortage_selection"):
 		from .procurement_sourcing_shortages import check_selection
+
 		return check_selection(doc, mr)
 	_, version = _shortage(mr)
 	if version != doc.source_version:
@@ -104,11 +138,23 @@ def purchase_open_quantities(requests):
 	# Native ordered_qty is in stock units. Draft orders reserve stock units separately.
 	reserved = defaultdict(float)
 	if requests:
-		for r in frappe.get_all("Purchase Order Item", filters={"material_request": ["in", [m.name for m in requests]], "docstatus": 0},
-				fields=["material_request_item", "stock_qty"], limit_page_length=0):
+		for r in frappe.get_all(
+			"Purchase Order Item",
+			filters={"material_request": ["in", [m.name for m in requests]], "docstatus": 0},
+			fields=["material_request_item", "stock_qty"],
+			limit_page_length=0,
+		):
 			reserved[r.material_request_item] += r.stock_qty
-	return {r.name: flt((r.stock_qty - max(r.ordered_qty or 0, r.received_qty or 0)
-		- reserved[r.name]) / r.conversion_factor, r.precision("qty")) for m in requests for r in m.items if r.conversion_factor > 0}
+	return {
+		r.name: flt(
+			(r.stock_qty - max(r.ordered_qty or 0, r.received_qty or 0) - reserved[r.name])
+			/ r.conversion_factor,
+			r.precision("qty"),
+		)
+		for m in requests
+		for r in m.items
+		if r.conversion_factor > 0
+	}
 
 
 def allocate_stock(remaining, company, line):
@@ -130,6 +176,7 @@ def _shortage(mr):
 		quantities = purchase_open_quantities([mr])
 	else:
 		from .material_request_workspace import ISSUE_TYPES, get_workspace
+
 		if mr.material_request_type not in ISSUE_TYPES:
 			terms.fail("This Material Request does not represent a confirmed shortage.")
 		view = get_workspace([mr.name])[mr.name]
@@ -147,15 +194,25 @@ def shortage_lines(mr, quantities):
 	lines = []
 	for row in mr.items:
 		if quantities.get(row.name, 0) > 0:
-			lines.append({"key": row.name, "item_code": row.item_code, "item_name": row.item_name,
-				"specification": row.description, "qty": quantities[row.name], "uom": row.uom})
+			lines.append(
+				{
+					"key": row.name,
+					"item_code": row.item_code,
+					"item_name": row.item_name,
+					"specification": row.description,
+					"qty": quantities[row.name],
+					"uom": row.uom,
+				}
+			)
 	lines = terms.source_lines(lines)
 	by_name = {r.name: r for r in mr.items}
 	for line in lines:
 		item = by_name[line["key"]]
 		line["purchase_mr"] = mr.material_request_type == "Purchase"
 		line["warehouse"] = item.warehouse if line["purchase_mr"] else _issue_location(mr, item)
-	version = hashlib.sha256(rec.encode([mr.company, mr.schedule_date, mr.get("remarks"), mr.get("title"), lines]).encode()).hexdigest()
+	version = hashlib.sha256(
+		rec.encode([mr.company, mr.schedule_date, mr.get("remarks"), mr.get("title"), lines]).encode()
+	).hexdigest()
 	return lines, version
 
 
@@ -167,18 +224,39 @@ def _current(kind, source, exists):
 
 
 def _replace(doc, state, version, company, lines, ref, amount, currency, due, *, demand_title=None):
-	facts = {"source_version": version, "company": company, "due_date": due, "lines": [l["source"] for l in lines]}
-	if ((doc.eligible or state.get(demand.KEY)) and facts == state.get("source_facts")
-		and not (demand_title and demand.needs_review(doc, state))):
+	facts = {
+		"source_version": version,
+		"company": company,
+		"due_date": due,
+		"lines": [l["source"] for l in lines],
+	}
+	if (
+		(doc.eligible or state.get(demand.KEY))
+		and facts == state.get("source_facts")
+		and not (demand_title and demand.needs_review(doc, state))
+	):
 		if (state.get("requested_amount"), state.get("source_ref"), doc.currency) != (amount, ref, currency):
 			doc.currency = currency
 			state.update(requested_amount=amount, source_ref=ref)
-			rec.persist(doc, state, "Source display updated", requested_amount=amount, currency=currency, source_ref=ref)
+			rec.persist(
+				doc,
+				state,
+				"Source display updated",
+				requested_amount=amount,
+				currency=currency,
+				source_ref=ref,
+			)
 		return doc.name
 	doc.eligible, doc.status = 1, "Sourcing"
 	doc.source_version, doc.company, doc.currency, doc.due_date = version, company, currency, due
-	state.update(lines=lines, source_facts=facts,
-		source_ref=ref, requested_amount=amount, observation=[version, True], participants=[])
+	state.update(
+		lines=lines,
+		source_facts=facts,
+		source_ref=ref,
+		requested_amount=amount,
+		observation=[version, True],
+		participants=[],
+	)
 	state.pop("submission", None)
 	state.pop("decision", None)
 	if demand_title:
@@ -188,8 +266,16 @@ def _replace(doc, state, version, company, lines, ref, amount, currency, due, *,
 		demand.open_review(doc, state)
 	else:
 		state["offers"] = terms.seed_offers(lines)
-	return rec.persist(doc, state, "Source admitted" if doc.is_new() else "Source refreshed", evidence=facts,
-		requested_amount=amount, currency=currency, source_ref=ref, demand=state.get(demand.KEY))
+	return rec.persist(
+		doc,
+		state,
+		"Source admitted" if doc.is_new() else "Source refreshed",
+		evidence=facts,
+		requested_amount=amount,
+		currency=currency,
+		source_ref=ref,
+		demand=state.get(demand.KEY),
+	)
 
 
 def correct(doc, state, company, changes, additions):
@@ -198,9 +284,13 @@ def correct(doc, state, company, changes, additions):
 	new_rows = {}
 	for fields in additions:
 		key = terms.plain(fields.get("key"), required=True)
-		basis = {"item_code":terms.plain(fields.get("item_code"), required=True), "uom":terms.plain(fields.get("uom"), required=True),
-			"qty":terms.number(fields.get("qty"), "qty", positive=True), "specification":terms.plain(fields.get("specification"), limit=8000),
-			"item_name":terms.plain(fields.get("item_name"), limit=8000)}
+		basis = {
+			"item_code": terms.plain(fields.get("item_code"), required=True),
+			"uom": terms.plain(fields.get("uom"), required=True),
+			"qty": terms.number(fields.get("qty"), "qty", positive=True),
+			"specification": terms.plain(fields.get("specification"), limit=8000),
+			"item_name": terms.plain(fields.get("item_name"), limit=8000),
+		}
 		if key in known:
 			if known[key].get("supplement_input") != basis:
 				terms.fail("This supplemental line key was already used with different demand data.")
@@ -235,8 +325,12 @@ def correct(doc, state, company, changes, additions):
 		seen.add(key)
 		line = terms.by_key(state["lines"], "key", key)
 		updates = {k: terms.plain(fields[k], required=True) for k in ("item_code", "uom") if k in fields}
-		if (state.get(demand.KEY) and line.get("item_code") and "item_code" in updates
-			and updates["item_code"] != line["item_code"]):
+		if (
+			state.get(demand.KEY)
+			and line.get("item_code")
+			and "item_code" in updates
+			and updates["item_code"] != line["item_code"]
+		):
 			# The quantity/unit editor has no authority to bypass a code correction preview.
 			terms.denied()
 		if "qty" in fields:
@@ -259,8 +353,16 @@ def correct(doc, state, company, changes, additions):
 		if not line["item_code"]:
 			terms.fail("Choose a known item and a unique supplemental line.")
 		terms.item_terms(line)
-		line.update(source=None, origin="Supplement", supplement_input=basis, rate=None, supplier=None, currency=None,
-			recorded_by=frappe.session.user, recorded_at=frappe.utils.now())
+		line.update(
+			source=None,
+			origin="Supplement",
+			supplement_input=basis,
+			rate=None,
+			supplier=None,
+			currency=None,
+			recorded_by=frappe.session.user,
+			recorded_at=frappe.utils.now(),
+		)
 		state["lines"].append(line)
 		changed.append(dict(line))
 	if changed:

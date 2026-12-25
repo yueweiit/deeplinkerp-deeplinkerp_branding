@@ -58,7 +58,8 @@ def can_review(doc):
 	assigned = (doc.approvers or "").splitlines()
 	if user == "Administrator":
 		return bool(
-			doc.transport_data and not (doc.oa_root or doc.oa_batch)
+			doc.transport_data
+			and not (doc.oa_root or doc.oa_batch)
 			and set(assigned).intersection(approvers(doc))
 		)
 	return user in assigned and user in approvers(doc)

@@ -67,8 +67,10 @@ def _display_rows(content):
 def source_rows(files, source, year, mode, query, date_from, date_to, stage="", *, unified=False):
 	# 同号只能作为核对线索，不代替归档或确认收货公司。
 	shipments = defaultdict(list)
-	docs = [] if unified else frappe.get_list(
-		"DLP Shipment", fields=["name", "company", "tracking", "containers"], limit=0
+	docs = (
+		[]
+		if unified
+		else frappe.get_list("DLP Shipment", fields=["name", "company", "tracking", "containers"], limit=0)
 	)
 	for doc in docs:
 		if scope_allows(doc.company):
@@ -117,12 +119,16 @@ def source_rows(files, source, year, mode, query, date_from, date_to, stage="", 
 				continue
 			rows.append(
 				dict(
-					**({
-						"file_id": item.name,
-						"source_key": r["source_key"],
-						"decision": r["decision"],
-						"working": r["working"],
-					} if unified else {}),
+					**(
+						{
+							"file_id": item.name,
+							"source_key": r["source_key"],
+							"decision": r["decision"],
+							"working": r["working"],
+						}
+						if unified
+						else {}
+					),
 					label=label,
 					sheet_ref=r["sheet_ref"],
 					edited=r["edited"],

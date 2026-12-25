@@ -9,6 +9,7 @@ from __future__ import annotations
 try:
 	from frappe import _
 except ImportError:
+
 	def _(message):
 		return message
 
@@ -31,7 +32,9 @@ OUTSOURCE_SERVICE_CODE = "DLP-SVC-OUTSOURCING"
 OUTSOURCE_SERVICE_NAME = "外包服务 / Servicio subcontratado"
 OUTSOURCE_SERVICE_GROUP = "Services"
 OUTSOURCE_SERVICE_UOM = "Nos"
-SERVICE_COUNT_UNITS = frozenset({"nos", "个", "件", "pieza", "piezas", "pza", "pzas", "pc", "pcs", "个：pieza", "件：pieza"})
+SERVICE_COUNT_UNITS = frozenset(
+	{"nos", "个", "件", "pieza", "piezas", "pza", "pzas", "pc", "pcs", "个：pieza", "件：pieza"}
+)
 SCOPE_FIELDS = ("corp_id", "process_code", "execution_region", "source_organization", "purchase_type")
 PROCESSOR_ALIASES = {
 	"processor_name": ("processor_name", "processor", "加工商名称", "加工商名字", "加工商姓名", "加工商"),
@@ -260,7 +263,10 @@ def _duplicate_billing(items, reasons):
 			signature = tuple(
 				row.get(key) for key in ("processor_name", "processing_materials", "odt", "sales_order_no")
 			)
-			signature += tuple(Decimal(value) if value is not None else None for value in (source_qty(row), row.get("amount")))
+			signature += tuple(
+				Decimal(value) if value is not None else None
+				for value in (source_qty(row), row.get("amount"))
+			)
 			if signature in signatures:
 				reasons.append("加工商明细存在重复行，请核对重复计费")
 			signatures.add(signature)
@@ -275,12 +281,17 @@ def _duplicate_billing(items, reasons):
 		for processor in processing:
 			if contract.oa.normalized(processor.get("processing_materials")) in materials and all(
 				left is not None and right is not None and Decimal(left) == Decimal(right)
-				for left, right in ((good.get("qty"), source_qty(processor)), (good.get("amount"), processor.get("amount")))
+				for left, right in (
+					(good.get("qty"), source_qty(processor)),
+					(good.get("amount"), processor.get("amount")),
+				)
 			):
 				reasons.append("货物与加工商明细可能对同一材料重复计费，请核对原单")
 
 
-def build_plan(source, rule=None, *, processors=None, draft_policy=False, service_group=None, service_uom=None):
+def build_plan(
+	source, rule=None, *, processors=None, draft_policy=False, service_group=None, service_uom=None
+):
 	"""Build a canonical plan with blockers, independently versioned from source.
 
 	A rule is usable only within its exact scope. Standard drafts use the line
@@ -377,10 +388,14 @@ def build_plan(source, rule=None, *, processors=None, draft_policy=False, servic
 				"source_row_key": _text(raw.get("source_row_key")) or f"items:{index}",
 			}
 		)
-	if processing and not draft_policy and (
-		not trusted_rule
-		or not _text(trusted_rule.get("item_group"))
-		or not _text(trusted_rule.get("purchase_uom"))
+	if (
+		processing
+		and not draft_policy
+		and (
+			not trusted_rule
+			or not _text(trusted_rule.get("item_group"))
+			or not _text(trusted_rule.get("purchase_uom"))
+		)
 	):
 		reasons.append("加工服务的物料组和采购单位待确认，请确认精确范围的适配规则")
 	for index, raw in enumerate(processing, 1):
@@ -392,7 +407,11 @@ def build_plan(source, rule=None, *, processors=None, draft_policy=False, servic
 			reasons.append(label + "加工商名称或加工材料待完善")
 		if draft_policy and not raw.get("processing_materials"):
 			reasons.append(label + "加工内容待核对")
-		uom = (service_uom or OUTSOURCE_SERVICE_UOM) if draft_policy else _text(trusted_rule.get("purchase_uom"))
+		uom = (
+			(service_uom or OUTSOURCE_SERVICE_UOM)
+			if draft_policy
+			else _text(trusted_rule.get("purchase_uom"))
+		)
 		if draft_policy and raw.get("uom") and contract.oa.normalized(raw["uom"]) not in SERVICE_COUNT_UNITS:
 			uom = raw["uom"]  # Never turn a measured service into one item at the full line amount.
 		if not draft_policy and raw.get("uom") and raw["uom"] != uom:
@@ -417,13 +436,19 @@ def build_plan(source, rule=None, *, processors=None, draft_policy=False, servic
 			metadata["original_billing"] = {key: raw.get(key) for key in ("qty", "uom", "rate", "amount")}
 		items.append(
 			{
-				"item_code": OUTSOURCE_SERVICE_CODE if draft_policy else _text(trusted_rule.get("service_item_code")) or SERVICE_ITEM_CODE,
-				"item_name": OUTSOURCE_SERVICE_NAME if draft_policy else _text(trusted_rule.get("service_item_name")) or SERVICE_ITEM_NAME,
+				"item_code": OUTSOURCE_SERVICE_CODE
+				if draft_policy
+				else _text(trusted_rule.get("service_item_code")) or SERVICE_ITEM_CODE,
+				"item_name": OUTSOURCE_SERVICE_NAME
+				if draft_policy
+				else _text(trusted_rule.get("service_item_name")) or SERVICE_ITEM_NAME,
 				**numbers,
 				"uom": uom,
 				"description": description,
 				"is_stock_item": 0,
-				"item_group": (service_group or OUTSOURCE_SERVICE_GROUP) if draft_policy else _text(trusted_rule.get("item_group")),
+				"item_group": (service_group or OUTSOURCE_SERVICE_GROUP)
+				if draft_policy
+				else _text(trusted_rule.get("item_group")),
 				"source_row_key": raw["source_row_key"],
 				**refs,
 				**metadata,
@@ -460,8 +485,14 @@ def build_plan(source, rule=None, *, processors=None, draft_policy=False, servic
 		"blocking_reasons": list(dict.fromkeys(reasons)),
 	}
 	if draft_policy:
-		plan["amount_basis"] = "zero_price_draft" if any(row.get("price_defaulted") for row in items) else "detail_sum"
-		if plan["amount_basis"] == "detail_sum" and total is not None and (requested is None or Decimal(requested) != Decimal(total)):
+		plan["amount_basis"] = (
+			"zero_price_draft" if any(row.get("price_defaulted") for row in items) else "detail_sum"
+		)
+		if (
+			plan["amount_basis"] == "detail_sum"
+			and total is not None
+			and (requested is None or Decimal(requested) != Decimal(total))
+		):
 			plan["amount_adjustment"] = {"requested": requested, "detail_total": total}
 	if date_adjustment:
 		plan["date_adjustment"] = date_adjustment

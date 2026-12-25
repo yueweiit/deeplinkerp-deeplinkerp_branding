@@ -11,9 +11,15 @@ ROOT = Path(__file__).parents[1]
 
 class OperatingExpenseAssetsTest(unittest.TestCase):
 	def test_business_title_is_operating_expenses_without_route_rename(self):
-		values = json.loads((ROOT / "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json").read_text())
+		values = json.loads(
+			(
+				ROOT
+				/ "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json"
+			).read_text()
+		)
 		self.assertEqual(values["title"], "运营支出")
 		self.assertEqual(values["name"], "operating-expenses")
+
 	def test_page_metadata_uses_only_existing_finance_roles(self):
 		page = (
 			ROOT / "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json"
@@ -33,8 +39,12 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 		self.assertIn(drawer, files)
 		self.assertIn(provider, files)
 		self.assertIn(provider + "?v=0.0.14", hooks.app_include_js)
-		self.assertIn("/assets/deeplinkerp_branding/js/compact_list.js?v=proc-split-20261213-1", hooks.app_include_js)
-		self.assertIn("/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.11", hooks.app_include_css)
+		self.assertIn(
+			"/assets/deeplinkerp_branding/js/compact_list.js?v=proc-split-20261213-1", hooks.app_include_js
+		)
+		self.assertIn(
+			"/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.11", hooks.app_include_css
+		)
 		self.assertLess(files.index(shell), files.index(drawer))
 		self.assertLess(files.index(drawer), files.index(provider))
 		self.assertIn(drawer + "?v=0.0.25", hooks.app_include_js)

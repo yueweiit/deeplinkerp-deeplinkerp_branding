@@ -5,11 +5,23 @@ import re
 import frappe
 
 from .operations import (
-	COMPANIES, FINANCE, SOURCE, UNITS, _allow, _check, _open, _persist, _scope, _string, _text,
+	COMPANIES,
+	FINANCE,
+	SOURCE,
+	UNITS,
+	_allow,
+	_check,
+	_open,
+	_persist,
+	_scope,
+	_string,
+	_text,
 )
 
 EXTRA = {
-	"MX008": "ZHENGHONG MX", "CN007": "佛山凌锐模具有限公司", "CN008": "广州凌翔电子产品有限公司西安分公司",
+	"MX008": "ZHENGHONG MX",
+	"CN007": "佛山凌锐模具有限公司",
+	"CN008": "广州凌翔电子产品有限公司西安分公司",
 	"CN009": "汉美源科技（佛山）有限公司",
 }
 ENTITIES = {**COMPANIES, **EXTRA}
@@ -32,8 +44,12 @@ def unit_name(code):
 def finance_units(reg):
 	owners = reg.get("group_finance", {}).get("owners", {})
 	return {
-		code: dict(co=primary, label=unit_name(code), owner=reg["owners"].get(code) or owners.get(code, ""),
-			companies=["CN006", primary] if code == "BUMX008" else [primary])
+		code: dict(
+			co=primary,
+			label=unit_name(code),
+			owner=reg["owners"].get(code) or owners.get(code, ""),
+			companies=["CN006", primary] if code == "BUMX008" else [primary],
+		)
 		for code, (primary, *_) in FINANCE_UNITS.items()
 	}
 
@@ -64,8 +80,16 @@ def _registry(lock=False):
 	row = frappe.db.get_value(SOURCE, REGISTRY, FIELDS, as_dict=True, for_update=lock)
 	if row:
 		return _open(row)
-	return dict(id=REGISTRY, version=0, type="directory", aliases={}, owners={}, applicant=frappe.session.user,
-		payer="MX001", parts=[])
+	return dict(
+		id=REGISTRY,
+		version=0,
+		type="directory",
+		aliases={},
+		owners={},
+		applicant=frappe.session.user,
+		payer="MX001",
+		parts=[],
+	)
 
 
 def _labels(reg, names):
@@ -114,7 +138,9 @@ def import_owners(owners, *, version=None, shipping=None):
 	_check(version == reg["version"] or (version is None and not reg["owners"]))
 	changed = [k for k, v in clean.items() if reg["owners"].get(k) != v]
 	reg.update(owners=clean, shipping=refs)
-	return _persist(reg, "owners", "bu:directory", "directory", "", units=changed, shipping=list(shipping or {}))
+	return _persist(
+		reg, "owners", "bu:directory", "directory", "", units=changed, shipping=list(shipping or {})
+	)
 
 
 def access():
@@ -130,6 +156,7 @@ def set_agency(unit: str, rate: str, signer: str, starts: str, enabled: int, ver
 
 	s = access()
 	from .bu_procurement import active
+
 	_allow(s.admin and unit in UNITS and unit.startswith("BUMX") and CENTER in UNITS)
 	reg = _registry(True)
 	_check(reg["version"] == version, "配置已更新，请刷新", "Actualiza la configuración")
@@ -161,8 +188,14 @@ def set_stock_warehouses(unit: str, warehouses: dict | str, version: int):
 	_check(isinstance(selection, dict))
 	for name, category in selection.items():
 		_allow(name in choices)
-		_check(category == "" or (isinstance(category, str) and category in CATEGORY_DEFINITIONS
-			and choices[name]["category"] in ("", category)))
+		_check(
+			category == ""
+			or (
+				isinstance(category, str)
+				and category in CATEGORY_DEFINITIONS
+				and choices[name]["category"] in ("", category)
+			)
+		)
 	reg = _registry(True)
 	_check(reg["version"] == version, "配置已更新，请刷新", "Actualiza la configuración")
 	links = reg.setdefault("stock_warehouses", {})
@@ -187,6 +220,7 @@ def set_stock_warehouses(unit: str, warehouses: dict | str, version: int):
 @frappe.whitelist(methods=["POST"])
 def directory(section: str = ""):
 	from .agency_fulfilment import suppliers_for_center
+
 	s = access()
 	reg = _registry()
 	labels = _labels(reg, _companies())
@@ -198,23 +232,46 @@ def directory(section: str = ""):
 		for unit in units.values():
 			unit["companies"] = [c for c in unit["companies"] if c in companies]
 	else:
-		units = {k: dict(co=co, label=unit_name(k), owner=reg["owners"].get(k, ""))
-			for k, (co, *_) in UNITS.items()}
+		units = {
+			k: dict(co=co, label=unit_name(k), owner=reg["owners"].get(k, ""))
+			for k, (co, *_) in UNITS.items()
+		}
 	stock = {}
 	if section == "units" and s.admin:
 		options = _warehouse_choices(labels)
 		stock["warehouse_options"] = options
 		for code, row in units.items():
-			row["warehouses"] = {name: kind for name, kind in reg.get("stock_warehouses", {}).get(code, {}).items()
-				if name in options}
-	shipping = {k: dict(code=r["code"], name=r["name"], use=_text(r["zh"], r["es"]))
-		for k, r in reg.get("shipping", {}).items() if k in companies}
-	return dict(labels=labels, authorized=list(companies if reporting else s.companies), label_limit=LABEL_LIMIT, companies=companies, shipping=shipping,
-		center_ready=(len(suppliers_for_center()) == 1 if s.admin and "BUCN007" in units
-			and frappe.has_permission("Supplier", "read") else None),
-		units=units, unit_labels=unit_labels(reg, units), version=reg["version"], edit=s.admin, finance=s.finance,
+			row["warehouses"] = {
+				name: kind
+				for name, kind in reg.get("stock_warehouses", {}).get(code, {}).items()
+				if name in options
+			}
+	shipping = {
+		k: dict(code=r["code"], name=r["name"], use=_text(r["zh"], r["es"]))
+		for k, r in reg.get("shipping", {}).items()
+		if k in companies
+	}
+	return dict(
+		labels=labels,
+		authorized=list(companies if reporting else s.companies),
+		label_limit=LABEL_LIMIT,
+		companies=companies,
+		shipping=shipping,
+		center_ready=(
+			len(suppliers_for_center()) == 1
+			if s.admin and "BUCN007" in units and frappe.has_permission("Supplier", "read")
+			else None
+		),
+		units=units,
+		unit_labels=unit_labels(reg, units),
+		version=reg["version"],
+		edit=s.admin,
+		finance=s.finance,
 		**stock,
-		agency={k:v for k,v in reg.get("agency", {}).items() if k in units and s.admin and "BUCN007" in units})
+		agency={
+			k: v for k, v in reg.get("agency", {}).items() if k in units and s.admin and "BUCN007" in units
+		},
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -227,8 +284,11 @@ def rename_label(code: str, label: str, version: int):
 	names = dict(frappe.get_all("Company", fields=["name", "abbr"], as_list=True))
 	others = _labels(reg, names)
 	others.pop(ENTITIES[code], None)
-	_check(label.casefold() not in {x.casefold() for x in [*others, *others.values()]},
-		"与其他公司重名", "Nombre duplicado")
+	_check(
+		label.casefold() not in {x.casefold() for x in [*others, *others.values()]},
+		"与其他公司重名",
+		"Nombre duplicado",
+	)
 	reg["aliases"][code] = label
 	_persist(reg, "alias", "bu:directory", "directory", "", code=code, label=label)
 	return directory()

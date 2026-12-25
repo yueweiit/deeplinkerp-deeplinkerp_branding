@@ -104,7 +104,8 @@ def worklist(
 		rows=results,
 		more=len(rows) > 30,
 		missing_asset_setup=bool(
-			frappe.has_permission(PO, "create") and (not plain(company) or scope_allows(plain(company)))
+			frappe.has_permission(PO, "create")
+			and (not plain(company) or scope_allows(plain(company)))
 			and asset_setup_missing(plain(company))
 		),
 		create=bool(frappe.has_permission(PO, "create")),

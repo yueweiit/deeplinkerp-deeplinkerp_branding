@@ -3,7 +3,6 @@ import json
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DOCTYPE_JSON = (
 	ROOT
@@ -70,8 +69,7 @@ class InterfaceModeMetadataTest(unittest.TestCase):
 		content_shortcuts = [
 			block
 			for block in content
-			if block.get("type") == "shortcut"
-			and block.get("data", {}).get("shortcut_name") == "界面与导航"
+			if block.get("type") == "shortcut" and block.get("data", {}).get("shortcut_name") == "界面与导航"
 		]
 
 		self.assertEqual(len(shortcuts), 1)

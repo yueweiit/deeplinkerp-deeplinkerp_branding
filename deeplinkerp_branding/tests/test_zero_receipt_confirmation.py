@@ -13,7 +13,6 @@ from deeplinkerp_branding.deeplinkerp_branding.doctype.zero_receipt_confirmation
 	zero_receipt_confirmation as controller,
 )
 
-
 PACKAGE = Path(__file__).resolve().parents[1]
 
 
@@ -37,17 +36,30 @@ def valid_confirmation(monkeypatch):
 	}
 	monkeypatch.setattr(controller, "_", lambda message: message)
 	monkeypatch.setattr(controller.frappe, "get_doc", lambda doctype, name: objects[doctype, name])
-	monkeypatch.setattr(controller.frappe, "has_permission", lambda doctype, action: (doctype, action) in {
-		("Stock Entry", "create"), ("Stock Entry", "submit")
-	})
-	monkeypatch.setattr(controller.frappe, "throw", lambda message, *_args: (_ for _ in ()).throw(ValueError(message)))
+	monkeypatch.setattr(
+		controller.frappe,
+		"has_permission",
+		lambda doctype, action: (doctype, action) in {("Stock Entry", "create"), ("Stock Entry", "submit")},
+	)
+	monkeypatch.setattr(
+		controller.frappe, "throw", lambda message, *_args: (_ for _ in ()).throw(ValueError(message))
+	)
 	row = SimpleNamespace(
-		idx=1, item_code="ITEM-1", target_warehouse="W1", received_qty=0,
-		stock_uom="", material_request=None, material_request_item=None,
+		idx=1,
+		item_code="ITEM-1",
+		target_warehouse="W1",
+		received_qty=0,
+		stock_uom="",
+		material_request=None,
+		material_request_item=None,
 	)
 	doc = SimpleNamespace(
-		docstatus=0, company="C1", stock_entry_type="Material Receipt",
-		reason=" No delivery ", source_note=" Walk-in receipt ", items=[row],
+		docstatus=0,
+		company="C1",
+		stock_entry_type="Material Receipt",
+		reason=" No delivery ",
+		source_note=" Walk-in receipt ",
+		items=[row],
 	)
 	return doc, row, objects
 
@@ -62,14 +74,17 @@ def test_valid_confirmation_records_zero_without_creating_stock_entry(valid_conf
 	assert row.stock_uom == "Nos"
 
 
-@pytest.mark.parametrize("change, message", [
-	(lambda doc, row, objects: setattr(row, "received_qty", 1), "必须为 0"),
-	(lambda doc, row, objects: setattr(doc, "stock_entry_type", "Material Issue"), "仅支持入库类型"),
-	(lambda doc, row, objects: setattr(objects["Warehouse", "W1"], "company", "C2"), "不属于所选公司"),
-	(lambda doc, row, objects: setattr(objects["Warehouse", "W1"], "is_group", 1), "不可使用"),
-	(lambda doc, row, objects: setattr(objects["Item", "ITEM-1"], "disabled", 1), "不可用于库存确认"),
-	(lambda doc, row, objects: doc.items.append(SimpleNamespace(**{**vars(row), "idx": 2})), "重复"),
-])
+@pytest.mark.parametrize(
+	"change, message",
+	[
+		(lambda doc, row, objects: setattr(row, "received_qty", 1), "必须为 0"),
+		(lambda doc, row, objects: setattr(doc, "stock_entry_type", "Material Issue"), "仅支持入库类型"),
+		(lambda doc, row, objects: setattr(objects["Warehouse", "W1"], "company", "C2"), "不属于所选公司"),
+		(lambda doc, row, objects: setattr(objects["Warehouse", "W1"], "is_group", 1), "不可使用"),
+		(lambda doc, row, objects: setattr(objects["Item", "ITEM-1"], "disabled", 1), "不可用于库存确认"),
+		(lambda doc, row, objects: doc.items.append(SimpleNamespace(**{**vars(row), "idx": 2})), "重复"),
+	],
+)
 def test_invalid_confirmation_is_rejected(valid_confirmation, change, message):
 	doc, row, objects = valid_confirmation
 	change(doc, row, objects)
@@ -98,9 +113,11 @@ def test_separate_material_requests_can_confirm_same_item_and_warehouse(valid_co
 	doc.source_note = ""
 	row.material_request = "MR-1"
 	row.material_request_item = "MRI-1"
-	doc.items.append(SimpleNamespace(**{
-		**vars(row), "idx": 2, "material_request": "MR-2", "material_request_item": "MRI-2"
-	}))
+	doc.items.append(
+		SimpleNamespace(
+			**{**vars(row), "idx": 2, "material_request": "MR-2", "material_request_item": "MRI-2"}
+		)
+	)
 	controller.ZeroReceiptConfirmation.validate(doc)
 
 
@@ -114,15 +131,34 @@ def test_inferred_material_request_row_cannot_duplicate_an_explicit_row(valid_co
 		controller.ZeroReceiptConfirmation.validate(doc)
 
 
-@pytest.mark.parametrize("change, message", [
-	(lambda doc, row, objects: setattr(doc, "source_note", ""), "填写来源说明"),
-	(lambda doc, row, objects: (setattr(row, "material_request", None), setattr(row, "material_request_item", "MRI-1")), "来源无效"),
-	(lambda doc, row, objects: setattr(objects["Material Request", "MR-1"], "company", "C2"), "来源无效"),
-	(lambda doc, row, objects: setattr(objects["Material Request", "MR-1"], "docstatus", 0), "来源无效"),
-	(lambda doc, row, objects: setattr(row, "material_request_item", "MRI-2"), "不匹配"),
-	(lambda doc, row, objects: setattr(objects["Material Request", "MR-1"].items[0], "item_code", "OTHER"), "不匹配"),
-	(lambda doc, row, objects: objects["Material Request", "MR-1"].items.append(SimpleNamespace(name="MRI-3", item_code="ITEM-1")), "唯一确定"),
-])
+@pytest.mark.parametrize(
+	"change, message",
+	[
+		(lambda doc, row, objects: setattr(doc, "source_note", ""), "填写来源说明"),
+		(
+			lambda doc, row, objects: (
+				setattr(row, "material_request", None),
+				setattr(row, "material_request_item", "MRI-1"),
+			),
+			"来源无效",
+		),
+		(lambda doc, row, objects: setattr(objects["Material Request", "MR-1"], "company", "C2"), "来源无效"),
+		(lambda doc, row, objects: setattr(objects["Material Request", "MR-1"], "docstatus", 0), "来源无效"),
+		(lambda doc, row, objects: setattr(row, "material_request_item", "MRI-2"), "不匹配"),
+		(
+			lambda doc, row, objects: setattr(
+				objects["Material Request", "MR-1"].items[0], "item_code", "OTHER"
+			),
+			"不匹配",
+		),
+		(
+			lambda doc, row, objects: objects["Material Request", "MR-1"].items.append(
+				SimpleNamespace(name="MRI-3", item_code="ITEM-1")
+			),
+			"唯一确定",
+		),
+	],
+)
 def test_invalid_material_request_source_is_rejected(valid_confirmation, change, message):
 	doc, row, objects = valid_confirmation
 	if message != "填写来源说明":
@@ -199,7 +235,9 @@ assert.deepEqual(actions,{{}});
 def test_confirmation_metadata_is_submittable_and_zero_quantity_is_read_only():
 	doctypes = PACKAGE / "deeplinkerp_branding/doctype"
 	parent = json.loads((doctypes / "zero_receipt_confirmation/zero_receipt_confirmation.json").read_text())
-	child = json.loads((doctypes / "zero_receipt_confirmation_item/zero_receipt_confirmation_item.json").read_text())
+	child = json.loads(
+		(doctypes / "zero_receipt_confirmation_item/zero_receipt_confirmation_item.json").read_text()
+	)
 	assert parent["is_submittable"] == 1 and parent["track_changes"] == 1
 	assert child["istable"] == 1
 	assert next(field for field in child["fields"] if field["fieldname"] == "received_qty")["read_only"] == 1

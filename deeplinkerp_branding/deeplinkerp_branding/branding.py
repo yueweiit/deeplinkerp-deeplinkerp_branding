@@ -7,7 +7,6 @@ import frappe
 
 from deeplinkerp_branding.deeplinkerp_branding.interface_mode import apply_interface_mode_bootinfo
 
-
 BRAND_NAME = "Deeplinkerp"
 BRAND_LOGO_URL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_192.png?v=0.0.9"
 ERP_NEXT_NAME = "ERPNext"
@@ -42,19 +41,36 @@ DESKTOP_ICON_MODULE_BY_NAME = {
 }
 PURCHASE_PAGE_CODE_SOURCES = {
 	"logistics": (
-		"deeplinkerp_branding/page/logistics/logistics.js", "deeplinkerp_branding/page/logistics/logistics.css",
-		"public/js/transport_desk.js", "public/js/transport_adapter.js", "public/css/transport_desk.css",
+		"deeplinkerp_branding/page/logistics/logistics.js",
+		"deeplinkerp_branding/page/logistics/logistics.css",
+		"public/js/transport_desk.js",
+		"public/js/transport_adapter.js",
+		"public/css/transport_desk.css",
 	),
 	"procurement-subcontract": tuple(
 		f"deeplinkerp_branding/page/procurement_subcontract/{source}"
-		for source in ("procurement_subcontract.js", "tracking.js", "maquila.js", "history.js",
-			"application.js", "procurement_subcontract.css")
+		for source in (
+			"procurement_subcontract.js",
+			"tracking.js",
+			"maquila.js",
+			"history.js",
+			"application.js",
+			"procurement_subcontract.css",
+		)
 	),
-	**dict.fromkeys(("procurement-sourcing", "procurement-nonproduction"), tuple(
-		f"deeplinkerp_branding/page/procurement_sourcing/{source}"
-		for source in ("procurement_sourcing.js", "sourcing_group.js", "sourcing_agency.js",
-			"sourcing_ledger.js", "procurement_sourcing.css")
-	)),
+	**dict.fromkeys(
+		("procurement-sourcing", "procurement-nonproduction"),
+		tuple(
+			f"deeplinkerp_branding/page/procurement_sourcing/{source}"
+			for source in (
+				"procurement_sourcing.js",
+				"sourcing_group.js",
+				"sourcing_agency.js",
+				"sourcing_ledger.js",
+				"procurement_sourcing.css",
+			)
+		),
+	),
 	"purchase-payables": ("deeplinkerp_branding/page/purchase_payables/purchase_payables.js",),
 	"purchase-payment-records": (
 		"deeplinkerp_branding/page/purchase_payment_records/purchase_payment_records.js",
@@ -88,6 +104,7 @@ def _apply_purchase_page_code_versions(bootinfo):
 			page = page_info[name]
 			modified = str(page.get("modified") or "").split("|dlp-purchase-code:", 1)[0]
 			page["modified"] = f"{modified}|dlp-purchase-code:{version}"
+
 
 SIDEBAR_ITEM_FIELDS = (
 	"child",
@@ -204,7 +221,6 @@ def apply_erpnext_desktop_icon_branding():
 			frappe.delete_doc("Desktop Icon", icon_name, force=1, ignore_permissions=True)
 
 
-
 def apply_settings_desktop_icon_branding():
 	if not frappe.db.exists("Desktop Icon", SETTINGS_DOCNAME):
 		icon = frappe.new_doc("Desktop Icon")
@@ -286,13 +302,16 @@ def apply_framework_desktop_icon_branding():
 	)
 	set_desktop_icon_roles(DLP_FRAMEWORK_NAME, [ADMIN_ONLY_ROLE])
 
-	children = frappe.get_all("Desktop Icon", filters={"parent_icon": ["in", FRAPPE_FRAMEWORK_ICON_NAMES]}, pluck="name")
+	children = frappe.get_all(
+		"Desktop Icon", filters={"parent_icon": ["in", FRAPPE_FRAMEWORK_ICON_NAMES]}, pluck="name"
+	)
 	for child in children:
 		frappe.db.set_value("Desktop Icon", child, "parent_icon", DLP_FRAMEWORK_NAME, update_modified=False)
 
 	for icon_name in FRAPPE_FRAMEWORK_ICON_NAMES:
 		if frappe.db.exists("Desktop Icon", icon_name):
 			frappe.delete_doc("Desktop Icon", icon_name, force=1, ignore_permissions=True)
+
 
 def apply_logo_branding():
 	for doctype in ("System Settings", "Website Settings"):
@@ -376,7 +395,9 @@ def get_desktop_icon_sidebar_keys(icon):
 
 
 def get_desktop_icon_module(icon):
-	return DESKTOP_ICON_MODULE_BY_NAME.get(icon.get("name")) or DESKTOP_ICON_MODULE_BY_NAME.get(icon.get("label"))
+	return DESKTOP_ICON_MODULE_BY_NAME.get(icon.get("name")) or DESKTOP_ICON_MODULE_BY_NAME.get(
+		icon.get("label")
+	)
 
 
 def is_workspace_sidebar_icon_visible(icon, workspace_sidebar_item, blocked_modules):
@@ -387,10 +408,17 @@ def is_workspace_sidebar_icon_visible(icon, workspace_sidebar_item, blocked_modu
 	return bool(module and not is_module_blocked(module, blocked_modules))
 
 
-POS_LINKS = frozenset({
-	"point-of-sale", "POS Profile", "POS Invoice", "POS Opening Entry",
-	"POS Closing Entry", "POS Invoice Merge Log", "POS Settings",
-})
+POS_LINKS = frozenset(
+	{
+		"point-of-sale",
+		"POS Profile",
+		"POS Invoice",
+		"POS Opening Entry",
+		"POS Closing Entry",
+		"POS Invoice Merge Log",
+		"POS Settings",
+	}
+)
 
 
 def _hide_pos_navigation(bootinfo):
@@ -401,7 +429,8 @@ def _hide_pos_navigation(bootinfo):
 		if not sidebar:
 			continue
 		items = [
-			row for row in sidebar.get("items", [])
+			row
+			for row in sidebar.get("items", [])
 			if row.get("link_to") not in POS_LINKS
 			and not (row.get("type") == "Section Break" and row.get("label") in {"POS", "Point of Sale"})
 		]
@@ -418,11 +447,14 @@ def _hide_pos_navigation(bootinfo):
 		raw = page["content"]
 		blocks = json.loads(raw) if isinstance(raw, str) else raw
 		visible = [
-			block for block in blocks
+			block
+			for block in blocks
 			if not (block.get("type") == "card" and block.get("data", {}).get("card_name") == "Point of Sale")
 		]
 		pages = list(workspaces["pages"])
-		pages[index] = dict(page, content=json.dumps(visible, ensure_ascii=False) if isinstance(raw, str) else visible)
+		pages[index] = dict(
+			page, content=json.dumps(visible, ensure_ascii=False) if isinstance(raw, str) else visible
+		)
 		bootinfo["workspaces"] = dict(workspaces, pages=pages)
 		break
 
@@ -471,13 +503,24 @@ def apply_boot_branding(bootinfo):
 	_hide_pos_navigation(bootinfo)
 	subcontract = workspace_sidebar_item.get("subcontracting")
 	if subcontract and "procurement-subcontract" in (bootinfo.get("page_info") or {}):
-		if frappe.session.user == "Administrator" or {"Purchase User", "Purchase Manager"}.intersection(frappe.get_roles()):
+		if frappe.session.user == "Administrator" or {"Purchase User", "Purchase Manager"}.intersection(
+			frappe.get_roles()
+		):
 			# Keep the user's actual sidebar and the Buying workspace untouched.
-			workspace_sidebar_item["subcontracting"] = dict(subcontract, items=[
-				dict(row, link_type="Page", link_to="procurement-subcontract", route_options='{"view":"history"}')
-				if row.get("link_type") == "DocType" and row.get("link_to") == "Purchase Order" else row
-				for row in subcontract.get("items", [])
-			])
+			workspace_sidebar_item["subcontracting"] = dict(
+				subcontract,
+				items=[
+					dict(
+						row,
+						link_type="Page",
+						link_to="procurement-subcontract",
+						route_options='{"view":"history"}',
+					)
+					if row.get("link_type") == "DocType" and row.get("link_to") == "Purchase Order"
+					else row
+					for row in subcontract.get("items", [])
+				],
+			)
 
 	filtered_icons = []
 	for icon in bootinfo.get("desktop_icons", []):
@@ -535,19 +578,36 @@ def apply_boot_branding(bootinfo):
 	# Keep the original cost route available to bookmarks and cost-only roles.
 	logistics = workspace_sidebar_item.get("logistics")
 	costs = workspace_sidebar_item.get("海外成本核算")
-	if (logistics and any(i.get("name") == "Logistics" and not i.get("hidden") for i in filtered_icons)
-		and any(r.get("link_to") == "logistics" for r in logistics.get("items", []))):
+	if (
+		logistics
+		and any(i.get("name") == "Logistics" and not i.get("hidden") for i in filtered_icons)
+		and any(r.get("link_to") == "logistics" for r in logistics.get("items", []))
+	):
 		panels = {"overseas-cost-workbench": "cost", "air-sea-cost-comparison": "compare"}
-		links = {row["link_to"]: row for row in (costs or {}).get("items", [])
-			if row.get("link_type") == "Page" and row.get("link_to") in panels}
+		links = {
+			row["link_to"]: row
+			for row in (costs or {}).get("items", [])
+			if row.get("link_type") == "Page" and row.get("link_to") in panels
+		}
 		# Use only pages already granted by Desk. Never mutate the source sidebar or user layouts.
-		base = [r for r in logistics.get("items", []) if r.get("link_to") not in panels
-			and r.get("link_to") != "DLP Shipment" and not r.get("logistics_panel")]
+		base = [
+			r
+			for r in logistics.get("items", [])
+			if r.get("link_to") not in panels
+			and r.get("link_to") != "DLP Shipment"
+			and not r.get("logistics_panel")
+		]
 		ledger = next(i for i, row in enumerate(base) if row.get("link_to") == "logistics")
 		base[ledger] = dict(base[ledger], label="物流跟踪")
 		base[ledger:ledger] = [
-			dict(type="Link", label=label, link_type="URL", icon=icon, logistics_panel=panel,
-				url="/desk/logistics?panel=" + panel)
+			dict(
+				type="Link",
+				label=label,
+				link_type="URL",
+				icon=icon,
+				logistics_panel=panel,
+				url="/desk/logistics?panel=" + panel,
+			)
 			for panel, label, icon in (
 				("requests", "物流申请", "clipboard-list"),
 				("approvals", "物流审批", "file-check"),
@@ -557,13 +617,31 @@ def apply_boot_branding(bootinfo):
 			if name not in links:
 				continue
 			label = "综合成本核算" if panel == "cost" else "空运海运成本对比"
-			base.append(dict(links[name], label=label, link_type="URL", link_to=None, logistics_panel=panel,
-				url="/desk/logistics?panel=" + panel))
+			base.append(
+				dict(
+					links[name],
+					label=label,
+					link_type="URL",
+					link_to=None,
+					logistics_panel=panel,
+					url="/desk/logistics?panel=" + panel,
+				)
+			)
 		if frappe.session.user == "Administrator":
-			base.append(dict(type="Link", label="物流设置", link_type="URL", icon="settings",
-				logistics_panel="settings", url="/desk/logistics?panel=settings"))
+			base.append(
+				dict(
+					type="Link",
+					label="物流设置",
+					link_type="URL",
+					icon="settings",
+					logistics_panel="settings",
+					url="/desk/logistics?panel=settings",
+				)
+			)
 		logistics["items"] = base
-		if links and all(r.get("type") == "Section Break" or r.get("link_to") in links for r in costs["items"]):
+		if links and all(
+			r.get("type") == "Section Break" or r.get("link_to") in links for r in costs["items"]
+		):
 			filtered_icons = [i for i in filtered_icons if i.get("label") != "海外成本核算"]
 
 	visible_parent_labels = {
@@ -581,16 +659,17 @@ def apply_boot_branding(bootinfo):
 		return
 	try:
 		from deeplinkerp_branding.operations_navigation import boot as operations_boot
+
 		operations_boot(bootinfo)
 	except Exception:
 		import logging
+
 		logging.getLogger("operations").exception("Operations navigation unavailable")
 
 
 def append_unique(values, value):
 	if value not in values:
 		values.append(value)
-
 
 
 def copy_erpnext_settings_sidebar_items():

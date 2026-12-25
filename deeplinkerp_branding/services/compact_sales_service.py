@@ -1,21 +1,78 @@
 """Permission-checked sales workspace; reuse native reads and CRM display mapping."""
+
 import json
 
 import frappe
 from frappe.model import get_permitted_fields
 from frappe.utils import strip_html
 
-from deeplinkerp_branding.services.purchase_payment_service import _RecordReader, _record_reader, _read, _require_fields
-from deeplinkerp_branding.services.sales_shipment_status import commercial_orders, dispatch_rows, shipment_states
+from deeplinkerp_branding.services.purchase_payment_service import (
+	_read,
+	_record_reader,
+	_RecordReader,
+	_require_fields,
+)
+from deeplinkerp_branding.services.sales_shipment_status import (
+	commercial_orders,
+	dispatch_rows,
+	shipment_states,
+)
 
-HEADER_FIELDS = {"company", "customer", "customer_name", "custom_crm_order_no", "custom_odt", "title", "contact_display", "contact_mobile", "contact_email", "transaction_date", "delivery_date", "currency", "grand_total", "party_account_currency", "advance_paid", "custom_process_status", "custom_delegated_fulfilment", "custom_factory_residual", "status", "per_delivered", "docstatus", "custom_remark", "project", "owner", "creation", "modified", "modified_by"}
-ITEM_FIELDS = {"idx", "item_code", "item_name", "custom_specifications", "custom_version", "qty", "uom", "rate", "custom_item_tax_amount", "amount", "delivery_date", "description", "custom_product", "warehouse"}
+HEADER_FIELDS = {
+	"company",
+	"customer",
+	"customer_name",
+	"custom_crm_order_no",
+	"custom_odt",
+	"title",
+	"contact_display",
+	"contact_mobile",
+	"contact_email",
+	"transaction_date",
+	"delivery_date",
+	"currency",
+	"grand_total",
+	"party_account_currency",
+	"advance_paid",
+	"custom_process_status",
+	"custom_delegated_fulfilment",
+	"custom_factory_residual",
+	"status",
+	"per_delivered",
+	"docstatus",
+	"custom_remark",
+	"project",
+	"owner",
+	"creation",
+	"modified",
+	"modified_by",
+}
+ITEM_FIELDS = {
+	"idx",
+	"item_code",
+	"item_name",
+	"custom_specifications",
+	"custom_version",
+	"qty",
+	"uom",
+	"rate",
+	"custom_item_tax_amount",
+	"amount",
+	"delivery_date",
+	"description",
+	"custom_product",
+	"warehouse",
+}
 MEXICO_ORDER_COMPANIES = {"LEMOS MX", "YW MOLDES", "YUEWEI MX"}
 
 
 def _names(value):
 	value = json.loads(value) if isinstance(value, str) else value
-	if not isinstance(value, list) or len(value) > 2500 or any(not isinstance(name, str) or not name for name in value):
+	if (
+		not isinstance(value, list)
+		or len(value) > 2500
+		or any(not isinstance(name, str) or not name for name in value)
+	):
 		frappe.throw(frappe._("最多读取2500张订单"))
 	return list(dict.fromkeys(value))
 
@@ -41,8 +98,15 @@ def orders_with_product(item_code: str):
 	if not isinstance(item_code, str) or not item_code or len(item_code) > 140:
 		frappe.throw(frappe._("请选择物料编码。"))
 	# Distinct order IDs first: a repeated SKU must not multiply totals or export rows.
-	return frappe.get_list("Sales Order", filters=[["Sales Order Item", "item_code", "=", item_code]],
-		fields=["name"], distinct=True, order_by="name", limit_page_length=0, pluck="name")
+	return frappe.get_list(
+		"Sales Order",
+		filters=[["Sales Order Item", "item_code", "=", item_code]],
+		fields=["name"],
+		distinct=True,
+		order_by="name",
+		limit_page_length=0,
+		pluck="name",
+	)
 
 
 def _product_companies(docs, fields):
@@ -50,9 +114,12 @@ def _product_companies(docs, fields):
 	relevant = [doc for doc in docs if doc.company in MEXICO_ORDER_COMPANIES]
 	if "item_code" not in fields or not relevant:
 		return {}
-	catalog = frappe.cache.get_value("mexico_factory_stock_catalog_v2") or frappe.cache.get_value("mexico_factory_stock_catalog_v2_verified")
+	catalog = frappe.cache.get_value("mexico_factory_stock_catalog_v2") or frappe.cache.get_value(
+		"mexico_factory_stock_catalog_v2_verified"
+	)
 	if not catalog:
 		from .mexico_factory import stock_catalog
+
 		catalog = stock_catalog()
 		if not catalog:
 			return {}
@@ -95,6 +162,7 @@ def get_sales_display_details(sales_orders):
 			pass
 		try:
 			from crm_integration.crm_integration.sales_order import set_first_product, set_first_sales_person
+
 			details = {name: {"product": "", "sales_person": ""} for name in docs}
 			if docs and "custom_product" in fields:
 				set_first_product(details, list(docs))
@@ -113,9 +181,13 @@ def get_sales_display_details(sales_orders):
 				row["dlp_posted_shipment"] = shipped[name]
 			if fields:
 				if producers and doc.company in MEXICO_ORDER_COMPANIES:
-					row["dlp_producers"] = sorted({producers[item.item_code] for item in doc.items if item.item_code in producers})
+					row["dlp_producers"] = sorted(
+						{producers[item.item_code] for item in doc.items if item.item_code in producers}
+					)
 				row["dlp_item_count"] = len(doc.items)
-				row["dlp_product"] = details.get(name, {}).get("product") or (doc.items[0].item_name if doc.items and "item_name" in fields else "")
+				row["dlp_product"] = details.get(name, {}).get("product") or (
+					doc.items[0].item_name if doc.items and "item_name" in fields else ""
+				)
 				if "qty" in fields:
 					row["dlp_quantity"] = sum(item.qty for item in doc.items)
 				if {"qty", "uom"} <= fields:
@@ -125,9 +197,12 @@ def get_sales_display_details(sales_orders):
 				if "rate" in fields:
 					row["dlp_rate"] = doc.items[0].rate if len(doc.items) == 1 else None
 			if can_sales_person:
-				row["dlp_sales_person"] = details.get(name, {}).get("sales_person") or (doc.sales_team[0].sales_person if doc.sales_team else "")
+				row["dlp_sales_person"] = details.get(name, {}).get("sales_person") or (
+					doc.sales_team[0].sales_person if doc.sales_team else ""
+				)
 		if "custom_process_status" in get_permitted_fields("Sales Order", permission_type="read"):
 			from . import sales_review
+
 			sales_review.attach(docs, result)
 		return result
 	finally:
@@ -172,11 +247,22 @@ def get_sales_order_details(sales_order):
 	attachments = []
 	file_fields = set(get_permitted_fields("File", permission_type="read"))
 	if {"file_name", "file_url"} <= file_fields and frappe.has_permission("File", "read"):
-		attachments = frappe.get_list("File", filters={"attached_to_doctype": "Sales Order", "attached_to_name": doc.name},
-			fields=["file_name", "file_url"], limit_page_length=100)
-	return {"header": header, "items": items, "item_fields": sorted(item_fields & ITEM_FIELDS) + (["dlp_producer"] if producers else []), "attachments": attachments,
+		attachments = frappe.get_list(
+			"File",
+			filters={"attached_to_doctype": "Sales Order", "attached_to_name": doc.name},
+			fields=["file_name", "file_url"],
+			limit_page_length=100,
+		)
+	return {
+		"header": header,
+		"items": items,
+		"item_fields": sorted(item_fields & ITEM_FIELDS) + (["dlp_producer"] if producers else []),
+		"attachments": attachments,
 		"can_edit": bool(frappe.has_permission("Sales Order", "write", doc=doc)),
-		"can_create_payment_entry": bool(doc.docstatus == 1 and frappe.has_permission("Payment Entry", "create"))}
+		"can_create_payment_entry": bool(
+			doc.docstatus == 1 and frappe.has_permission("Payment Entry", "create")
+		),
+	}
 
 
 @frappe.whitelist()

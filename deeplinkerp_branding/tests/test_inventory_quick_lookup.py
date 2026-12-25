@@ -31,9 +31,15 @@ def test_scoped_parent_rename_keeps_leaf_codes_and_rejects_old_company(monkeypat
 def test_link_validation_prioritizes_exact_warehouse_even_with_many_descendants(monkeypatch):
 	parent = "INVENTARIO SEMITERMINADO - YWFM"
 	leaves = tuple(f"A{i} {parent}" for i in range(385))
-	monkeypatch.setattr(quick, "warehouse_scope", lambda *args, company=None: quick.WarehouseScope((), (), {}, (*leaves, parent)))
+	monkeypatch.setattr(
+		quick,
+		"warehouse_scope",
+		lambda *args, company=None: quick.WarehouseScope((), (), {}, (*leaves, parent)),
+	)
 	monkeypatch.setattr(inventory, "frappe", None)
-	assert quick.warehouse_query("Warehouse", parent, "name", 0, 25000, {"category": "semi_finished"})[0] == (parent,)
+	assert quick.warehouse_query("Warehouse", parent, "name", 0, 25000, {"category": "semi_finished"})[0] == (
+		parent,
+	)
 
 
 def test_mexico_bom_version_must_be_explicit_for_two_valid_versions(monkeypatch):
@@ -66,8 +72,14 @@ def test_sub_bom_without_explosion_is_not_treated_as_complete(monkeypatch):
 def test_mes_route_uses_the_print_filter_and_preserves_the_material_unit(monkeypatch):
 	monkeypatch.setattr(inventory, "frappe", SimpleNamespace(PermissionError=PermissionError, throw=_raise))
 	monkeypatch.setattr(bom, "_with_inventory", lambda components, output_qty, **_: components)
-	not_printed = {"id": "PLAIN", "bom": "PLAIN-BOM", "route": "Plain", "printing": False, "output_qty": 1,
-		"components": [{"code": "SHEET", "name": "Material", "quantity": 1, "unit": "张", "unit_es": "hoja"}]}
+	not_printed = {
+		"id": "PLAIN",
+		"bom": "PLAIN-BOM",
+		"route": "Plain",
+		"printing": False,
+		"output_qty": 1,
+		"components": [{"code": "SHEET", "name": "Material", "quantity": 1, "unit": "张", "unit_es": "hoja"}],
+	}
 	printed = {**not_printed, "id": "PRINT", "bom": "PRINT-BOM", "printing": True}
 	item = {"name": "EXACT-SKU"}
 	assert bom._mes_inventory(item, [not_printed, printed], "", "")["bom"] == ""
@@ -92,8 +104,12 @@ def test_stock_product_uses_series_codes_for_stock_and_exact_mes_mold_bindings()
 
 def _warehouse(label, left, right, *, group=0, parent=None):
 	return {
-		"name": label + quick.COMPANY_SUFFIX, "warehouse_name": label, "lft": left, "rgt": right,
-		"is_group": group, "parent_warehouse": parent,
+		"name": label + quick.COMPANY_SUFFIX,
+		"warehouse_name": label,
+		"lft": left,
+		"rgt": right,
+		"is_group": group,
+		"parent_warehouse": parent,
 	}
 
 

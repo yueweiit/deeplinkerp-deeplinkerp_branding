@@ -7,35 +7,95 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
-from . import purchase_operation, purchase_payment_attachments as files
+from . import purchase_operation
+from . import purchase_payment_attachments as files
 from . import purchase_payment_service as service
 from .purchase_document_actions import _editable_fields, _fields, _version
 from .purchase_repost_boundary import procurement_entry
 
-ORDER_FIELDS = {"company", "customer", "currency", "grand_total", "rounded_total", "base_grand_total", "base_rounded_total", "advance_paid", "status"}
+ORDER_FIELDS = {
+	"company",
+	"customer",
+	"currency",
+	"grand_total",
+	"rounded_total",
+	"base_grand_total",
+	"base_rounded_total",
+	"advance_paid",
+	"status",
+}
 PAYMENT_FIELDS = {
-	"company", "party", "party_type", "payment_type", "posting_date", "paid_from", "paid_to",
-	"paid_from_account_currency", "paid_to_account_currency", "paid_amount", "received_amount",
-	"references", "reference_no", "reference_date", "remarks", "mode_of_payment", "deductions",
-	"unallocated_amount", "difference_amount", "custom_remarks",
-	"taxes", "sales_taxes_and_charges_template", "purchase_taxes_and_charges_template",
-	"apply_tds", "tax_withholding_category", "tax_withholding_group", "tax_withholding_entries",
-	"override_tax_withholding_entries", "is_opening",
+	"company",
+	"party",
+	"party_type",
+	"payment_type",
+	"posting_date",
+	"paid_from",
+	"paid_to",
+	"paid_from_account_currency",
+	"paid_to_account_currency",
+	"paid_amount",
+	"received_amount",
+	"references",
+	"reference_no",
+	"reference_date",
+	"remarks",
+	"mode_of_payment",
+	"deductions",
+	"unallocated_amount",
+	"difference_amount",
+	"custom_remarks",
+	"taxes",
+	"sales_taxes_and_charges_template",
+	"purchase_taxes_and_charges_template",
+	"apply_tds",
+	"tax_withholding_category",
+	"tax_withholding_group",
+	"tax_withholding_entries",
+	"override_tax_withholding_entries",
+	"is_opening",
 }
 REFERENCE_FIELDS = {"reference_doctype", "reference_name", "allocated_amount", "payment_term"}
-INPUT_FIELDS = {"amount", "posting_date", "bank_account", "mode_of_payment", "reference_no", "reference_date", "remarks"}
-WRITE_FIELDS = {
-	"paid_amount", "received_amount", "references", "posting_date", "paid_to", "mode_of_payment",
-	"reference_no", "reference_date", "remarks", "custom_remarks",
+INPUT_FIELDS = {
+	"amount",
+	"posting_date",
+	"bank_account",
+	"mode_of_payment",
+	"reference_no",
+	"reference_date",
+	"remarks",
 }
-ACCOUNT_FIELDS = {"paid_to", "paid_to_account_currency", "paid_to_account_type", "bank_account", "bank", "bank_account_no"}
+WRITE_FIELDS = {
+	"paid_amount",
+	"received_amount",
+	"references",
+	"posting_date",
+	"paid_to",
+	"mode_of_payment",
+	"reference_no",
+	"reference_date",
+	"remarks",
+	"custom_remarks",
+}
+ACCOUNT_FIELDS = {
+	"paid_to",
+	"paid_to_account_currency",
+	"paid_to_account_type",
+	"bank_account",
+	"bank",
+	"bank_account_no",
+}
 REQUIRED_FIELDS = {"paid_amount", "received_amount", "references", "posting_date", "paid_to"}
 WRITE_FIELDS |= ACCOUNT_FIELDS
 ADVANCED = "此收款涉及本位币换算、税费、工作流或复杂核销，请在完整付款单处理。"
 
 
 def _order(name, *, create=False, for_update=False):
-	doc = service._current("Sales Order", name) if for_update else service._read("Sales Order", name, ORDER_FIELDS)
+	doc = (
+		service._current("Sales Order", name)
+		if for_update
+		else service._read("Sales Order", name, ORDER_FIELDS)
+	)
 	service._require_fields("Sales Order", ORDER_FIELDS)
 	service._read("Customer", doc.customer)
 	if doc.docstatus != 1 or doc.status in ("Closed", "Cancelled", "Stopped", "On Hold"):
@@ -46,13 +106,23 @@ def _order(name, *, create=False, for_update=False):
 
 
 def _payment(name, order, *, for_update=False):
-	doc = service._current("Payment Entry", name) if for_update else service._read("Payment Entry", name, PAYMENT_FIELDS)
+	doc = (
+		service._current("Payment Entry", name)
+		if for_update
+		else service._read("Payment Entry", name, PAYMENT_FIELDS)
+	)
 	service._require_fields("Payment Entry", PAYMENT_FIELDS)
 	service._require_fields("Payment Entry Reference", REFERENCE_FIELDS, "Payment Entry")
-	if (doc.company != (order.get("custom_production_company") or order.company) or doc.party_type != "Customer" or doc.payment_type != "Receive"
-		or doc.party != order.customer or not any(
-			row.reference_doctype == "Sales Order" and row.reference_name == order.name for row in doc.references
-		)):
+	if (
+		doc.company != (order.get("custom_production_company") or order.company)
+		or doc.party_type != "Customer"
+		or doc.payment_type != "Receive"
+		or doc.party != order.customer
+		or not any(
+			row.reference_doctype == "Sales Order" and row.reference_name == order.name
+			for row in doc.references
+		)
+	):
 		frappe.throw(_("收款草稿与当前订单、客户或公司不一致。"), frappe.PermissionError)
 	return doc
 
@@ -60,26 +130,48 @@ def _payment(name, order, *, for_update=False):
 def _drafts(order, *, for_update=False):
 	if not frappe.has_permission("Payment Entry", "read"):
 		return []
-	query = frappe.get_list("Payment Entry", filters=[
-		["Payment Entry", "docstatus", "=", 0], ["Payment Entry", "company", "=", order.get("custom_production_company") or order.company],
-		["Payment Entry", "party_type", "=", "Customer"], ["Payment Entry", "payment_type", "=", "Receive"],
-		["Payment Entry", "party", "=", order.customer],
-		["Payment Entry Reference", "reference_doctype", "=", "Sales Order"],
-		["Payment Entry Reference", "reference_name", "=", order.name],
-	], fields=["name"], distinct=True, order_by="modified desc, name asc", limit_page_length=50, run=False)
+	query = frappe.get_list(
+		"Payment Entry",
+		filters=[
+			["Payment Entry", "docstatus", "=", 0],
+			["Payment Entry", "company", "=", order.get("custom_production_company") or order.company],
+			["Payment Entry", "party_type", "=", "Customer"],
+			["Payment Entry", "payment_type", "=", "Receive"],
+			["Payment Entry", "party", "=", order.customer],
+			["Payment Entry Reference", "reference_doctype", "=", "Sales Order"],
+			["Payment Entry Reference", "reference_name", "=", order.name],
+		],
+		fields=["name"],
+		distinct=True,
+		order_by="modified desc, name asc",
+		limit_page_length=50,
+		run=False,
+	)
 	rows = query.for_update().run(as_dict=True) if for_update else query.run(as_dict=True)
 	result = []
 	for row in rows:
 		doc = _payment(row.name, order, for_update=for_update)
-		result.append({"name": doc.name, "posting_date": doc.posting_date, "amount": doc.received_amount,
-			"currency": doc.paid_to_account_currency, "can_edit": bool(doc.has_permission("write")),
-			"can_submit": _can_submit(doc, order)})
+		result.append(
+			{
+				"name": doc.name,
+				"posting_date": doc.posting_date,
+				"amount": doc.received_amount,
+				"currency": doc.paid_to_account_currency,
+				"can_edit": bool(doc.has_permission("write")),
+				"can_submit": _can_submit(doc, order),
+			}
+		)
 	return result
 
 
 def _can_submit(doc, order):
-	return bool(not doc.is_new() and doc.docstatus == 0 and doc.has_permission("write")
-		and doc.has_permission("submit") and not _simple_reason(doc, order))
+	return bool(
+		not doc.is_new()
+		and doc.docstatus == 0
+		and doc.has_permission("write")
+		and doc.has_permission("submit")
+		and not _simple_reason(doc, order)
+	)
 
 
 @frappe.whitelist()
@@ -98,28 +190,49 @@ def _simple_reason(doc, order):
 	if flt(order.grand_total) <= 0:
 		return _("订单金额为 0，请先核实价格；未分配预收款请在完整付款单处理。")
 	service._require_fields("Company", {"default_currency"})
-	if (get_workflow_name("Payment Entry") or doc.get("deductions") or order.currency != doc.company_currency
-		or any(doc.get(key) for key in (
-			"taxes", "sales_taxes_and_charges_template", "purchase_taxes_and_charges_template",
-			"apply_tds", "tax_withholding_category", "tax_withholding_group", "tax_withholding_entries",
-			"override_tax_withholding_entries"))
-		or doc.paid_from_account_currency != order.currency or doc.paid_to_account_currency != order.currency
-		or len(doc.references) != 1 or doc.references[0].reference_doctype != "Sales Order"
-		or doc.references[0].reference_name != order.name or doc.references[0].get("payment_term")
-		or doc.get("unallocated_amount") or doc.get("difference_amount") or doc.get("is_opening") == "Yes"):
+	if (
+		get_workflow_name("Payment Entry")
+		or doc.get("deductions")
+		or order.currency != doc.company_currency
+		or any(
+			doc.get(key)
+			for key in (
+				"taxes",
+				"sales_taxes_and_charges_template",
+				"purchase_taxes_and_charges_template",
+				"apply_tds",
+				"tax_withholding_category",
+				"tax_withholding_group",
+				"tax_withholding_entries",
+				"override_tax_withholding_entries",
+			)
+		)
+		or doc.paid_from_account_currency != order.currency
+		or doc.paid_to_account_currency != order.currency
+		or len(doc.references) != 1
+		or doc.references[0].reference_doctype != "Sales Order"
+		or doc.references[0].reference_name != order.name
+		or doc.references[0].get("payment_term")
+		or doc.get("unallocated_amount")
+		or doc.get("difference_amount")
+		or doc.get("is_opening") == "Yes"
+	):
 		return _(ADVANCED)
 	return ""
 
 
 def _editable(doc):
 	fields = set(_editable_fields(doc, WRITE_FIELDS))
-	result = [key for key in ("posting_date", "reference_no", "reference_date", "mode_of_payment") if key in fields]
+	result = [
+		key for key in ("posting_date", "reference_no", "reference_date", "mode_of_payment") if key in fields
+	]
 	if {"remarks", "custom_remarks"} <= fields:
 		result.append("remarks")
 	if ACCOUNT_FIELDS <= fields:
 		result.append("bank_account")
-	if ({"paid_amount", "received_amount", "references"} <= fields
-		and "allocated_amount" in _editable_fields(doc.references[0], {"allocated_amount"}, "Payment Entry")):
+	if {"paid_amount", "received_amount", "references"} <= fields and "allocated_amount" in _editable_fields(
+		doc.references[0], {"allocated_amount"}, "Payment Entry"
+	):
 		result.append("amount")
 	return result
 
@@ -131,15 +244,32 @@ def _projection(doc, order):
 	can_write = doc.has_permission("create" if doc.is_new() else "write")
 	editable = _editable(doc) if not reason and doc.docstatus == 0 and can_write else []
 	return {
-		"document": {"doctype": "Payment Entry", "name": None if doc.is_new() else doc.name,
-			"docstatus": doc.docstatus, "modified": str(doc.modified or ""), "company": doc.company,
-			"customer": doc.party, "currency": order.currency, "amount": doc.received_amount,
-			"posting_date": doc.posting_date, "bank_account": doc.paid_to, "mode_of_payment": doc.mode_of_payment,
-			"reference_no": doc.reference_no, "reference_date": doc.reference_date,
-			"remarks": doc.remarks if doc.custom_remarks else ""},
-		"order_modified": str(order.modified), "editable_fields": editable, "advanced_reason": reason,
-		"can_submit": bool(not doc.is_new() and doc.docstatus == 0 and can_write and not reason
-			and doc.has_permission("submit")),
+		"document": {
+			"doctype": "Payment Entry",
+			"name": None if doc.is_new() else doc.name,
+			"docstatus": doc.docstatus,
+			"modified": str(doc.modified or ""),
+			"company": doc.company,
+			"customer": doc.party,
+			"currency": order.currency,
+			"amount": doc.received_amount,
+			"posting_date": doc.posting_date,
+			"bank_account": doc.paid_to,
+			"mode_of_payment": doc.mode_of_payment,
+			"reference_no": doc.reference_no,
+			"reference_date": doc.reference_date,
+			"remarks": doc.remarks if doc.custom_remarks else "",
+		},
+		"order_modified": str(order.modified),
+		"editable_fields": editable,
+		"advanced_reason": reason,
+		"can_submit": bool(
+			not doc.is_new()
+			and doc.docstatus == 0
+			and can_write
+			and not reason
+			and doc.has_permission("submit")
+		),
 		"attachments": files.list_attachments(doc.name) if not doc.is_new() else [],
 	}
 
@@ -186,8 +316,11 @@ def _values(value):
 	if any(key != "amount" and not isinstance(item, (str, type(None))) for key, item in value.items()):
 		frappe.throw(_("收款字段无效，请刷新后重试。"))
 	result = {key: value.get(key) or "" for key in INPUT_FIELDS}
-	result.update(amount=str(amount), posting_date=str(getdate(value["posting_date"])),
-		reference_date=str(getdate(value["reference_date"])) if value.get("reference_date") else "")
+	result.update(
+		amount=str(amount),
+		posting_date=str(getdate(value["posting_date"])),
+		reference_date=str(getdate(value["reference_date"])) if value.get("reference_date") else "",
+	)
 	return result
 
 
@@ -197,7 +330,9 @@ def _allocation_amount(doc, order, value):
 	precision = doc.precision("received_amount")
 	amount = flt(value, precision)
 	# Match the mapper and native allocation validation, including order rounding.
-	_total, outstanding = set_grand_total_and_outstanding_amount(None, "Sales Order", doc.paid_from_account_currency, order)
+	_total, outstanding = set_grand_total_and_outstanding_amount(
+		None, "Sales Order", doc.paid_from_account_currency, order
+	)
 	if amount <= 0 or amount > flt(outstanding, precision):
 		frappe.throw(_("收款金额超过订单当前可分配余额，或按币种精度取整后为 0。"))
 	return amount
@@ -226,8 +361,16 @@ def _apply(doc, order, values):
 		_fields("Payment Entry", ACCOUNT_FIELDS, permission="write")
 		# A different ledger account must never retain another bank's identity.
 		# Bank Account selection stays in the native financial form.
-		doc.update({"paid_to": account.name, "paid_to_account_currency": account.account_currency,
-			"paid_to_account_type": account.account_type, "bank_account": None, "bank": None, "bank_account_no": None})
+		doc.update(
+			{
+				"paid_to": account.name,
+				"paid_to_account_currency": account.account_currency,
+				"paid_to_account_type": account.account_type,
+				"bank_account": None,
+				"bank": None,
+				"bank_account_no": None,
+			}
+		)
 	doc.posting_date = values["posting_date"]
 	doc.paid_amount = doc.received_amount = amount
 	doc.references[0].allocated_amount = amount
@@ -237,8 +380,17 @@ def _apply(doc, order, values):
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def save_receipt_draft(sales_order, values, request_id, payment_entry=None, expected_modified=None,
-	order_modified=None, new_receipt=0, attachment_session=None, attachments=None):
+def save_receipt_draft(
+	sales_order,
+	values,
+	request_id,
+	payment_entry=None,
+	expected_modified=None,
+	order_modified=None,
+	new_receipt=0,
+	attachment_session=None,
+	attachments=None,
+):
 	try:
 		values = _values(values)
 		names = files._ids(attachments)
@@ -247,9 +399,17 @@ def save_receipt_draft(sales_order, values, request_id, payment_entry=None, expe
 		# a definitive failure, while transport failures retain the retry token.
 		return {"failed": True, "error": str(error)}
 	new_receipt = new_receipt in (True, 1, "1")
-	payload = {"action": "sales_order_receipt_draft", "sales_order": sales_order, "values": values,
-		"payment_entry": payment_entry, "expected_modified": expected_modified, "order_modified": order_modified,
-		"new_receipt": new_receipt, "attachment_session": attachment_session, "attachments": names}
+	payload = {
+		"action": "sales_order_receipt_draft",
+		"sales_order": sales_order,
+		"values": values,
+		"payment_entry": payment_entry,
+		"expected_modified": expected_modified,
+		"order_modified": order_modified,
+		"new_receipt": new_receipt,
+		"attachment_session": attachment_session,
+		"attachments": names,
+	}
 
 	def operation():
 		order = _order(sales_order, create=not payment_entry, for_update=True)
@@ -282,8 +442,11 @@ def save_receipt_draft(sales_order, values, request_id, payment_entry=None, expe
 			doc.check_permission("read" if previous.get("needs_review") else "write")
 			result = _projection(doc, order)
 		except (frappe.PermissionError, frappe.ValidationError, frappe.DoesNotExistError):
-			return {"failed": True, "requires_review": True,
-				"error": _("原请求已有保存记录，但当前无法读取草稿。请联系财务核对，勿重复新增。")}
+			return {
+				"failed": True,
+				"requires_review": True,
+				"error": _("原请求已有保存记录，但当前无法读取草稿。请联系财务核对，勿重复新增。"),
+			}
 		result.update(reused=True, needs_review=bool(previous.get("needs_review")))
 		return result
 
@@ -294,8 +457,13 @@ def save_receipt_draft(sales_order, values, request_id, payment_entry=None, expe
 @procurement_entry
 def submit_receipt(sales_order, payment_entry, expected_modified, order_modified, request_id):
 	"""Submit only an existing, reviewed draft through native financial controllers."""
-	payload = {"action": "submit_sales_order_receipt", "sales_order": sales_order,
-		"payment_entry": payment_entry, "expected_modified": expected_modified, "order_modified": order_modified}
+	payload = {
+		"action": "submit_sales_order_receipt",
+		"sales_order": sales_order,
+		"payment_entry": payment_entry,
+		"expected_modified": expected_modified,
+		"order_modified": order_modified,
+	}
 
 	def operation():
 		order = _order(sales_order, for_update=True)
@@ -324,8 +492,11 @@ def submit_receipt(sales_order, payment_entry, expected_modified, order_modified
 				raise frappe.ValidationError
 			result = _projection(doc, order)
 		except (frappe.PermissionError, frappe.ValidationError, frappe.DoesNotExistError):
-			return {"failed": True, "requires_review": True,
-				"error": _("原请求已有处理记录，但当前单据状态或权限已变化。请联系财务核对，勿重复提交。")}
+			return {
+				"failed": True,
+				"requires_review": True,
+				"error": _("原请求已有处理记录，但当前单据状态或权限已变化。请联系财务核对，勿重复提交。"),
+			}
 		result["reused"] = True
 		return result
 

@@ -1,4 +1,5 @@
 """Run on the active web release under the recipient's real permission scope."""
+
 from datetime import date, datetime, time
 from urllib.parse import quote
 
@@ -9,12 +10,27 @@ from . import sales_review as review
 
 
 def queue(user, release):
-	names = frappe.get_list(review.ORDER, filters={"docstatus": 1, "custom_process_status": release.PENDING},
-		pluck="name", order_by="creation asc", limit_page_length=0)
+	names = frappe.get_list(
+		review.ORDER,
+		filters={"docstatus": 1, "custom_process_status": release.PENDING},
+		pluck="name",
+		order_by="creation asc",
+		limit_page_length=0,
+	)
 	deferred = review.deferred_names(user)
 	if deferred:
-		names.extend(frappe.get_list(review.ORDER, filters={"docstatus": 1, "name": ["in", deferred],
-			"custom_process_status": ["in", list(release.RELEASED_STATES)]}, pluck="name", limit_page_length=0))
+		names.extend(
+			frappe.get_list(
+				review.ORDER,
+				filters={
+					"docstatus": 1,
+					"name": ["in", deferred],
+					"custom_process_status": ["in", list(release.RELEASED_STATES)],
+				},
+				pluck="name",
+				limit_page_length=0,
+			)
+		)
 	return names, review.history(names, user)
 
 
@@ -46,8 +62,16 @@ def inbox():
 	for name in names:
 		record = records.get(name, {})
 		if row := task(name, record, user, release):
-			result.append(dict(name=name, customer=row.get("customer_name"), proof_due=row.get("proof_due"),
-				amount=row.get("grand_total"), currency=row.get("currency"), follow=record.get("follow")))
+			result.append(
+				dict(
+					name=name,
+					customer=row.get("customer_name"),
+					proof_due=row.get("proof_due"),
+					amount=row.get("grand_total"),
+					currency=row.get("currency"),
+					follow=record.get("follow"),
+				)
+			)
 	return result
 
 
@@ -76,8 +100,12 @@ def run(dry_run=True):
 			if not row:
 				continue
 			if row.get("proof_due"):
-				record = dict(record, follow=row["proof_due"], scheduled=record["requested"],
-					notified=record.get("proof_notified"))
+				record = dict(
+					record,
+					follow=row["proof_due"],
+					scheduled=record["requested"],
+					notified=record.get("proof_notified"),
+				)
 			if key := due(record, now):
 				orders.append(row)
 				members.append((name, "proof:" + record["attempt"] + key if row.get("proof_due") else key))
@@ -113,8 +141,10 @@ def due(row, now):
 
 def compose(user, rows):
 	zh = "请核对收款，确认是否允许生产；未到账或缺少凭证时，请设置跟进日期。"
-	es = ("Verifica el pago y decide si autorizas la producción. Si falta el pago o el comprobante, "
-		"programa la fecha de seguimiento.")
+	es = (
+		"Verifica el pago y decide si autorizas la producción. Si falta el pago o el comprobante, "
+		"programa la fecha de seguimiento."
+	)
 	proofs = sum(bool(row.get("proof_due")) for row in rows)
 	title = ("销售订单待财务放行", "Revisión financiera pendiente")
 	if proofs:
@@ -127,8 +157,11 @@ def compose(user, rows):
 	if len(rows) == 1:
 		row = rows[0]
 		route = "sales-order/" + quote(row["name"], safe="")
-		references = " · ".join(chat.plain(value) for value in (
-			row.get("company"), row.get("customer_name"), row.get("custom_crm_order_no")) if value)
+		references = " · ".join(
+			chat.plain(value)
+			for value in (row.get("company"), row.get("customer_name"), row.get("custom_crm_order_no"))
+			if value
+		)
 		if row.get("grand_total") is not None and row.get("currency"):
 			references += f" · {chat.plain(row['currency'])} {row['grand_total']:,.2f}"
 		link = ("核对订单", "Revisar pedido")
@@ -136,5 +169,11 @@ def compose(user, rows):
 		route = "sales-order/view/list/finance-review"
 		references = " · ".join(chat.plain(r["name"]) for r in rows[:3]) + (" …" if len(rows) > 3 else "")
 		link = ("查看我的待办", "Ver mis pendientes")
-	return chat.Notice(user, review.PHASE, title, route,
-		details=(f"{references}\n\n{zh}", f"{references}\n\n{es}"), link=link)
+	return chat.Notice(
+		user,
+		review.PHASE,
+		title,
+		route,
+		details=(f"{references}\n\n{zh}", f"{references}\n\n{es}"),
+		link=link,
+	)

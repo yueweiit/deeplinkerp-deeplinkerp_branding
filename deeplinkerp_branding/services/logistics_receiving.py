@@ -456,6 +456,7 @@ def adopt(name: str, modified: str, receipt: str, preview: int = 1, receipt_modi
 	result = _record(doc, selected, frappe.generate_hash(length=24), _("关联已有采购入库"))
 	if voucher.docstatus == 1 and frappe.conf.get("procurement_settlement_start"):
 		from .procurement_acceptance import receipt_event
+
 		receipt_event(voucher, "on_submit")
 	return result
 

@@ -1,4 +1,5 @@
 """Per-order notification evidence. The CRM workflow alone owns the decision."""
+
 import json
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -23,9 +24,12 @@ def reviewer():
 
 
 def local_date(stamp):
-	return frappe.utils.get_datetime(stamp).replace(
-		tzinfo=ZoneInfo(frappe.utils.get_system_timezone())
-	).astimezone(ZONE).date()
+	return (
+		frappe.utils.get_datetime(stamp)
+		.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
+		.astimezone(ZONE)
+		.date()
+	)
 
 
 def history(names, user):
@@ -35,17 +39,29 @@ def history(names, user):
 		return rows
 	filters = {"reference_doctype": ORDER, "reference_name": ["in", list(names)]}
 	# A rule-level failure predated per-user receipts. Only a definite non-send can join a digest.
-	for log in frappe.get_all(chat.LOG, filters={**filters, "rule": LEGACY, "status": "Failed",
-			"user": ["is", "not set"]}, fields=["reference_name", "creation", "reason"],
-			order_by="creation asc", limit_page_length=0):
-		rows[log.reference_name] = dict(delivery="Unsent" if "no message sent" in (log.reason or "") else "Failed",
-			notified=log.creation)
-	logs = frappe.get_all(chat.LOG, filters={**filters, "delivery_channel": chat.PRIVATE,
-		"dingtalk_config": chat.CONFIG, "user": user},
+	for log in frappe.get_all(
+		chat.LOG,
+		filters={**filters, "rule": LEGACY, "status": "Failed", "user": ["is", "not set"]},
+		fields=["reference_name", "creation", "reason"],
+		order_by="creation asc",
+		limit_page_length=0,
+	):
+		rows[log.reference_name] = dict(
+			delivery="Unsent" if "no message sent" in (log.reason or "") else "Failed", notified=log.creation
+		)
+	logs = frappe.get_all(
+		chat.LOG,
+		filters={**filters, "delivery_channel": chat.PRIVATE, "dingtalk_config": chat.CONFIG, "user": user},
 		fields=["reference_name", "creation", "status", "rule", "notification_period"],
-		order_by="creation asc", limit_page_length=0)
+		order_by="creation asc",
+		limit_page_length=0,
+	)
 	for log in logs:
-		if log.rule != LEGACY and log.notification_period not in ("approval:" + PHASE, "approval:release", "approval:sales-proof"):
+		if log.rule != LEGACY and log.notification_period not in (
+			"approval:" + PHASE,
+			"approval:release",
+			"approval:sales-proof",
+		):
 			continue
 		row = rows.setdefault(log.reference_name, {})
 		if log.notification_period == "approval:sales-proof":
@@ -57,40 +73,54 @@ def history(names, user):
 			row.setdefault("first", log.creation)
 			row["sent"] = log.creation
 			row["count"] = row.get("count", 0) + 1
-	for view in frappe.get_all("View Log", filters={**filters, "viewed_by": user},
-			fields=["reference_name", "creation"], order_by="creation asc", limit_page_length=0):
+	for view in frappe.get_all(
+		"View Log",
+		filters={**filters, "viewed_by": user},
+		fields=["reference_name", "creation"],
+		order_by="creation asc",
+		limit_page_length=0,
+	):
 		rows.setdefault(view.reference_name, {}).setdefault("viewed", view.creation)
-	for note in frappe.get_all("Comment", filters={**filters, "owner": user, "comment_type": "Info",
-			"content": ["like", PREFIX + "%"]}, fields=["reference_name", "content", "creation"],
-			order_by="creation asc", limit_page_length=0):
-		detail = note.content[len(PREFIX):]
+	for note in frappe.get_all(
+		"Comment",
+		filters={**filters, "owner": user, "comment_type": "Info", "content": ["like", PREFIX + "%"]},
+		fields=["reference_name", "content", "creation"],
+		order_by="creation asc",
+		limit_page_length=0,
+	):
+		detail = note.content[len(PREFIX) :]
 		if detail.startswith(DEFER):
-			date_text, _, audit = detail[len(DEFER):].partition(" · ")
+			date_text, _, audit = detail[len(DEFER) :].partition(" · ")
 			if not audit:
 				continue
 			try:
 				due = date.fromisoformat(date_text)
 			except ValueError:
 				continue
-			rows.setdefault(note.reference_name, {}).update(proof_due=due.isoformat(),
-				requested=note.creation, proof_file=None, attempt=audit)
+			rows.setdefault(note.reference_name, {}).update(
+				proof_due=due.isoformat(), requested=note.creation, proof_file=None, attempt=audit
+			)
 			continue
 		if detail.startswith(FILED):
 			row = rows.get(note.reference_name, {})
 			if row.get("requested"):
-				row["proof_file"] = detail[len(FILED):]
+				row["proof_file"] = detail[len(FILED) :]
 			continue
 		when, _, reason = detail.partition(" · ")
 		if reason in WAIT.values():
 			rows.setdefault(note.reference_name, {}).update(
-				follow=when, reason=next(k for k, v in WAIT.items() if v == reason), scheduled=note.creation)
+				follow=when, reason=next(k for k, v in WAIT.items() if v == reason), scheduled=note.creation
+			)
 	deferred = [name for name, row in rows.items() if row.get("attempt")]
 	if deferred:
 		from crm_integration.crm_integration import finance_release as release
 
-		logs = release.latest_order_logs("CRM Integration Log", release.AUDIT_EVENT, deferred,
-			["name", "reference_name", "status", "user"])
-		success = {log.reference_name: log.name for log in logs if log.status == "Success" and log.user == user}
+		logs = release.latest_order_logs(
+			"CRM Integration Log", release.AUDIT_EVENT, deferred, ["name", "reference_name", "status", "user"]
+		)
+		success = {
+			log.reference_name: log.name for log in logs if log.status == "Success" and log.user == user
+		}
 		for name in deferred:
 			row = rows[name]
 			if success.get(name) != row["attempt"]:
@@ -98,12 +128,27 @@ def history(names, user):
 					row.pop(field, None)
 	files = [r["proof_file"] for r in rows.values() if r.get("proof_file")]
 	if files:
-		uploads = {file.name: file for file in frappe.get_all("File", filters={"name": ["in", files],
-			"owner": user, "is_private": 1, "attached_to_doctype": ["is", "not set"]},
-			fields=["name", "file_name", "creation"], limit_page_length=0)}
+		uploads = {
+			file.name: file
+			for file in frappe.get_all(
+				"File",
+				filters={
+					"name": ["in", files],
+					"owner": user,
+					"is_private": 1,
+					"attached_to_doctype": ["is", "not set"],
+				},
+				fields=["name", "file_name", "creation"],
+				limit_page_length=0,
+			)
+		}
 		for row in rows.values():
 			file = uploads.get(row.get("proof_file"))
-			if file and file.creation >= row["requested"] and file.file_name.startswith("proof-" + row["attempt"] + "."):
+			if (
+				file
+				and file.creation >= row["requested"]
+				and file.file_name.startswith("proof-" + row["attempt"] + ".")
+			):
 				row["filed"] = file.creation
 				if frappe.session.user in (user, "Administrator"):
 					row["attachment"] = file.name
@@ -117,14 +162,26 @@ def needs_proof(row):
 
 
 def deferred_names(user):
-	return frappe.get_all("Comment", filters={"reference_doctype": ORDER, "owner": user,
-		"comment_type": "Info", "content": ["like", PREFIX + DEFER + "%"]},
-		pluck="reference_name", distinct=True, limit_page_length=0)
+	return frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": ORDER,
+			"owner": user,
+			"comment_type": "Info",
+			"content": ["like", PREFIX + DEFER + "%"],
+		},
+		pluck="reference_name",
+		distinct=True,
+		limit_page_length=0,
+	)
 
 
 def can_upload(doc, user):
-	return (frappe.session.user == user and doc.has_permission("write")
-		and frappe.has_permission("File", "create"))
+	return (
+		frappe.session.user == user
+		and doc.has_permission("write")
+		and frappe.has_permission("File", "create")
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -138,14 +195,18 @@ def authorize_later(sales_order: str, follow: str):
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 	frappe.db.get_value(ORDER, sales_order, "name", for_update=True)
 	doc = release.read_order(sales_order)
-	if (processing(doc, release, user) != "pending" or not can_upload(doc, user)
-			or not release.review_order(doc)["can_release"]):
+	if (
+		processing(doc, release, user) != "pending"
+		or not can_upload(doc, user)
+		or not release.review_order(doc)["can_release"]
+	):
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 	when = future_date(follow)
 	result = confirm_deposit_and_push_to_mes(doc.name)
 	if not result.get("idempotent_replay"):
-		audit = release.latest_order_logs("CRM Integration Log", release.AUDIT_EVENT,
-			[doc.name], ["name", "user", "status"])[0]
+		audit = release.latest_order_logs(
+			"CRM Integration Log", release.AUDIT_EVENT, [doc.name], ["name", "user", "status"]
+		)[0]
 		if audit.user != user or audit.status != "Pending":
 			frappe.throw("未能核实放行记录 / No se pudo validar la autorización.")
 		doc.add_comment("Info", PREFIX + DEFER + when.isoformat() + " · " + audit.name)
@@ -163,8 +224,12 @@ def future_date(value):
 
 
 def proof_extension(content):
-	for signature, extension in ((b"%PDF-", "pdf"), (b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"),
-			(b"RIFF", "webp")):
+	for signature, extension in (
+		(b"%PDF-", "pdf"),
+		(b"\x89PNG\r\n\x1a\n", "png"),
+		(b"\xff\xd8\xff", "jpg"),
+		(b"RIFF", "webp"),
+	):
 		if content and content.startswith(signature) and (extension != "webp" or content[8:12] == b"WEBP"):
 			return extension
 	frappe.throw("请上传 PDF、JPG、PNG 或 WebP / Sube un PDF, JPG, PNG o WebP.")
@@ -189,10 +254,23 @@ def submit_proof():
 	content = frappe.local.uploaded_file
 	extension = proof_extension(content)
 	name = "proof-" + row["attempt"] + "." + extension
-	file = frappe.get_doc({"doctype": "File", "file_name": name, "is_private": 1,
-		"folder": "Home/Attachments", "content": content}).insert()
-	if not (file.is_private and not file.attached_to_doctype and file.owner == user
-			and file.file_name == name and file.file_url.startswith("/private/files/") and file.file_size):
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": name,
+			"is_private": 1,
+			"folder": "Home/Attachments",
+			"content": content,
+		}
+	).insert()
+	if not (
+		file.is_private
+		and not file.attached_to_doctype
+		and file.owner == user
+		and file.file_name == name
+		and file.file_url.startswith("/private/files/")
+		and file.file_size
+	):
 		frappe.throw("请上传本单的私有凭证 / Adjunta un comprobante privado a este pedido.")
 	doc.add_comment("Info", PREFIX + FILED + file.name)
 	return file
@@ -266,7 +344,14 @@ def inspect_order(sales_order: str, action: str = "read", reason: str = "", foll
 			row.update(follow=when.isoformat(), reason=reason, scheduled=note.creation)
 	elif action not in ("read", "open"):
 		frappe.throw(frappe._("Invalid action"))
-	return dict(row, state=state, today=today, reviewer=frappe.get_cached_value("User", user, "first_name"),
-		can_follow=can_act, can_release=review["can_release"], audit=review.get("last_confirmation"),
+	return dict(
+		row,
+		state=state,
+		today=today,
+		reviewer=frappe.get_cached_value("User", user, "first_name"),
+		can_follow=can_act,
+		can_release=review["can_release"],
+		audit=review.get("last_confirmation"),
 		can_upload=(can_act or (state == "released" and needs_proof(row))) and can_upload(doc, user),
-		details=review)
+		details=review,
+	)

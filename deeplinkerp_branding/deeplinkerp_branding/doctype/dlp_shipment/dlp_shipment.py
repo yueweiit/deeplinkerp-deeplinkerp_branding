@@ -108,7 +108,9 @@ def can_change_company(doc):
 		and doc.approval == "已驳回"
 		and doc.owner == frappe.session.user
 		and doc.transport_data
-		and not (doc.docstatus or doc.archive or doc.cost_batch or doc.oa_root or doc.oa_batch or doc.receipts)
+		and not (
+			doc.docstatus or doc.archive or doc.cost_batch or doc.oa_root or doc.oa_batch or doc.receipts
+		)
 	)
 
 

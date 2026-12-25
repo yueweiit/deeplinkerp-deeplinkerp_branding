@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from frappe import _
-
-
 import copy
 import json
 from contextlib import contextmanager
@@ -12,9 +9,10 @@ from contextvars import ContextVar
 from decimal import Decimal
 
 import frappe
+from frappe import _
 
-from .operating_expense_contract import digest
 from . import purchase_source_contract as contract
+from .operating_expense_contract import digest
 from .purchase_source_adaptation import OUTSOURCE_SERVICE_CODE, SERVICE_COUNT_UNITS, SERVICE_ITEM_CODE
 from .purchase_source_contract import TEMP_SETTLEMENT_SUPPLIER
 
@@ -94,7 +92,7 @@ def item_specs(plan):
 			raise ValueError(_("外包服务编码不能用于实物或其他计量单位"))
 		previous = result.get(spec["item_code"])
 		if previous and previous != spec:
-			raise ValueError(_("同一物料 {0} 的名称、单位或属性冲突").format(spec['item_code']))
+			raise ValueError(_("同一物料 {0} 的名称、单位或属性冲突").format(spec["item_code"]))
 		result[spec["item_code"]] = spec
 	return list(result.values())
 
@@ -103,10 +101,16 @@ def check_item_creation(spec):
 	from .procurement_source_kind import placeholder_item_code
 
 	if placeholder_item_code(spec.get("item_code")):
-		raise ValueError(_("原单物料编码 {0} 是占位值，缺少可靠物料编码，不能自动创建物料").format(spec.get('item_code') or '—'))
+		raise ValueError(
+			_("原单物料编码 {0} 是占位值，缺少可靠物料编码，不能自动创建物料").format(
+				spec.get("item_code") or "—"
+			)
+		)
 	service = _service()
 	if not all(spec.get(key) for key in ("item_code", "item_name", "item_group", "uom", "company")):
-		raise ValueError(_("新物料 {0} 的名称、物料组、单位或公司待确认").format(spec.get('item_code') or '—'))
+		raise ValueError(
+			_("新物料 {0} 的名称、物料组、单位或公司待确认").format(spec.get("item_code") or "—")
+		)
 	group = service._native("Item Group", spec["item_group"])
 	service._native("UOM", spec["uom"])
 	if group.get("is_group"):
@@ -114,8 +118,9 @@ def check_item_creation(spec):
 	if not frappe.has_permission("Item", "create"):
 		frappe.throw(_("没有权限新建采购物料"), frappe.PermissionError)
 	service._write_fields(
-		"Item", {"item_code", "item_name", "item_group", "stock_uom", "is_stock_item", "is_purchase_item"}
-		| ({"is_sales_item"} if spec["item_code"] == OUTSOURCE_SERVICE_CODE else set())
+		"Item",
+		{"item_code", "item_name", "item_group", "stock_uom", "is_stock_item", "is_purchase_item"}
+		| ({"is_sales_item"} if spec["item_code"] == OUTSOURCE_SERVICE_CODE else set()),
 	)
 
 
@@ -140,7 +145,9 @@ def ensure_items(plan):
 			doc.is_sales_item = 0
 		if doc.meta.has_field("custom_overseas_business_entity"):
 			_service()._write_fields("Item", {"custom_overseas_business_entity"})
-			doc.custom_overseas_business_entity = None if spec["item_code"] == OUTSOURCE_SERVICE_CODE else spec["company"]
+			doc.custom_overseas_business_entity = (
+				None if spec["item_code"] == OUTSOURCE_SERVICE_CODE else spec["company"]
+			)
 		doc.insert()
 		created.append(doc.name)
 	return created
@@ -230,9 +237,15 @@ def reviewed_subsidiary(source, doc, versions=None):
 	if not (company and approval):
 		return None
 	if versions is None:
-		versions = frappe.get_all("Version", filters={
-			"ref_doctype": service.DOCTYPE, "docname": doc.name, "data": ["like", '%"subsidiary_assignment"%'],
-		}, pluck="data")
+		versions = frappe.get_all(
+			"Version",
+			filters={
+				"ref_doctype": service.DOCTYPE,
+				"docname": doc.name,
+				"data": ["like", '%"subsidiary_assignment"%'],
+			},
+			pluck="data",
+		)
 	for text in versions:
 		try:
 			data = json.loads(text)
@@ -241,7 +254,8 @@ def reviewed_subsidiary(source, doc, versions=None):
 		assignment = data.get("subsidiary_assignment") or {}
 		if assignment.get("approval") == approval and any(
 			change[0] == service.BENEFICIARY_FIELD and not change[1] and change[2] == company
-			for change in data.get("changed", []) if len(change) >= 3
+			for change in data.get("changed", [])
+			if len(change) >= 3
 		):
 			return company
 	return None
@@ -252,7 +266,12 @@ def _draft_buyer(source, rule, confirmed, doc=None):
 		company, basis = purchasing_subject(source), "service_subject"
 		if confirmed and confirmed != company:
 			source["issues"] = [*(source.get("issues") or []), "原审批的服务主体与采购公司不一致，请先核对"]
-	elif not confirmed and not rule and not source.get("purchasing_company") and source.get("purchasing_company_status") != "ambiguous":
+	elif (
+		not confirmed
+		and not rule
+		and not source.get("purchasing_company")
+		and source.get("purchasing_company_status") != "ambiguous"
+	):
 		company, basis = reviewed_subsidiary(source, doc), "reviewed_subsidiary"
 		if not company:
 			return rule, None
@@ -267,8 +286,14 @@ def _draft_buyer(source, rule, confirmed, doc=None):
 
 def _service_purchase_defaults():
 	# Reuse the ERP setup's existing group and bilingual unit, never its old company owner.
-	legacy = frappe.db.get_value("Item", SERVICE_ITEM_CODE, ("is_stock_item", "item_group", "stock_uom"), as_dict=True)
-	if legacy and not legacy.is_stock_item and contract.oa.normalized(legacy.stock_uom) in SERVICE_COUNT_UNITS:
+	legacy = frappe.db.get_value(
+		"Item", SERVICE_ITEM_CODE, ("is_stock_item", "item_group", "stock_uom"), as_dict=True
+	)
+	if (
+		legacy
+		and not legacy.is_stock_item
+		and contract.oa.normalized(legacy.stock_uom) in SERVICE_COUNT_UNITS
+	):
 		return {"service_group": legacy.item_group, "service_uom": legacy.stock_uom}
 	return {}
 
@@ -277,11 +302,14 @@ def _draft_supplier(source, rule):
 	service = _service()
 	evidence = source.get("approval_supplier")
 	if evidence:
-		source.update(supplier=evidence.get("value"), supplier_status="unique" if evidence.get("value") else "missing")
+		source.update(
+			supplier=evidence.get("value"), supplier_status="unique" if evidence.get("value") else "missing"
+		)
 		for row in source.get("items") or []:
 			row.pop("supplier", None)
 	declared = {
-		value.strip() for row in [source, *(source.get("items") or [])]
+		value.strip()
+		for row in [source, *(source.get("items") or [])]
 		if isinstance(value := row.get("supplier"), str) and value.strip()
 	}
 	settlement = rule.get("supplier") if rule else None
@@ -330,13 +358,18 @@ def ensure_draft_supplier():
 	"""Create the reserved draft-only supplier inside the purchase transaction."""
 	name = contract.DRAFT_SUPPLIER
 	existing = frappe.db.get_value(
-		"Supplier", name, ("supplier_name", "disabled", "is_internal_supplier", "on_hold", "hold_type"),
+		"Supplier",
+		name,
+		("supplier_name", "disabled", "is_internal_supplier", "on_hold", "hold_type"),
 		as_dict=True,
 	)
 	if existing:
 		if (
-			existing.supplier_name != name or existing.disabled or existing.is_internal_supplier
-			or not existing.on_hold or existing.hold_type != "Payments"
+			existing.supplier_name != name
+			or existing.disabled
+			or existing.is_internal_supplier
+			or not existing.on_hold
+			or existing.hold_type != "Payments"
 		):
 			frappe.throw(_("占位供应商设置已变化，请核对后再建采购草稿"))
 		return
@@ -344,8 +377,12 @@ def ensure_draft_supplier():
 		frappe.throw(_("已存在同名供应商，请核对采购草稿占位记录"))
 	group = frappe.db.get_single_value("Buying Settings", "supplier_group") or "All Supplier Groups"
 	frappe.get_doc(
-		doctype="Supplier", supplier_name=name, supplier_group=group,
-		supplier_type="Company", on_hold=1, hold_type="Payments",
+		doctype="Supplier",
+		supplier_name=name,
+		supplier_group=group,
+		supplier_type="Company",
+		on_hold=1,
+		hold_type="Payments",
 	).insert(set_name=name)
 
 
@@ -371,7 +408,9 @@ def preview(source, evidence, *, doc=None, candidate=None, draft_defaults=False)
 	policy = {}
 	if not draft_defaults and source.get(contract.PURCHASING_SUBJECT_FIELD):
 		company = purchasing_subject(source)
-		adapted_source.update(purchasing_company=company, purchasing_company_status="unique" if company else "ambiguous")
+		adapted_source.update(
+			purchasing_company=company, purchasing_company_status="unique" if company else "ambiguous"
+		)
 	if draft_defaults:
 		rule, buyer_basis = _draft_buyer(adapted_source, rule, confirmed, doc)
 		rule = _draft_supplier(adapted_source, rule)
@@ -396,7 +435,12 @@ def preview(source, evidence, *, doc=None, candidate=None, draft_defaults=False)
 	):
 		if not name:
 			continue
-		if draft_defaults and doctype == "Supplier" and name == contract.DRAFT_SUPPLIER and not frappe.db.exists(doctype, name):
+		if (
+			draft_defaults
+			and doctype == "Supplier"
+			and name == contract.DRAFT_SUPPLIER
+			and not frappe.db.exists(doctype, name)
+		):
 			states.append({"doctype": doctype, "name": name, "missing": True})
 			continue
 		try:

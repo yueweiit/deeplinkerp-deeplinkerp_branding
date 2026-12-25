@@ -8,8 +8,12 @@ from frappe.permissions import get_user_permissions
 
 from . import procurement_sourcing_terms as terms
 
-FIELDS = ("custom_group_procurement_enabled", "custom_group_procurement_boss", "custom_group_procurement_finance",
-	"custom_group_procurement_buyer_company")
+FIELDS = (
+	"custom_group_procurement_enabled",
+	"custom_group_procurement_boss",
+	"custom_group_procurement_finance",
+	"custom_group_procurement_buyer_company",
+)
 PREFIX = "custom_group_procurement_"
 FLOW_FIELD = "custom_procurement_approval_flows"
 LOGISTICS_GROUP = "__group_logistics__"
@@ -25,21 +29,71 @@ def install():
 		("finance", "Small Text", "DingTalk order approvers", None),
 		("buyer_company", "Link", "Business unit", "Company"),
 	):
-		fields.append(dict(fieldname=PREFIX + name, fieldtype=kind, label=label, options=options,
-			read_only=1, no_copy=1, hidden=1, ignore_user_permissions=1))
-	create_custom_fields({"Purchase Receipt": [dict(fieldname="custom_service_month", fieldtype="Data",
-		label="Service month", no_copy=1, depends_on="eval:doc.custom_service_month", insert_after="remarks")],
-		"Company": fields, "Buying Settings": [
-			dict(fieldname=FLOW_FIELD, fieldtype="Long Text", label="Purchase approval flows",
-				hidden=1, read_only=1, no_copy=1, permlevel=1),
-			dict(fieldname="custom_group_dingtalk_template",
-		fieldtype="Data", label="Group order template", hidden=1, read_only=1, no_copy=1), dict(fieldname="custom_group_purchase_contact",fieldtype="Link",options="User",label="Default procurement and logistics coordinator",hidden=1,read_only=1,no_copy=1,ignore_user_permissions=1)]}, update=True)
+		fields.append(
+			dict(
+				fieldname=PREFIX + name,
+				fieldtype=kind,
+				label=label,
+				options=options,
+				read_only=1,
+				no_copy=1,
+				hidden=1,
+				ignore_user_permissions=1,
+			)
+		)
+	create_custom_fields(
+		{
+			"Purchase Receipt": [
+				dict(
+					fieldname="custom_service_month",
+					fieldtype="Data",
+					label="Service month",
+					no_copy=1,
+					depends_on="eval:doc.custom_service_month",
+					insert_after="remarks",
+				)
+			],
+			"Company": fields,
+			"Buying Settings": [
+				dict(
+					fieldname=FLOW_FIELD,
+					fieldtype="Long Text",
+					label="Purchase approval flows",
+					hidden=1,
+					read_only=1,
+					no_copy=1,
+					permlevel=1,
+				),
+				dict(
+					fieldname="custom_group_dingtalk_template",
+					fieldtype="Data",
+					label="Group order template",
+					hidden=1,
+					read_only=1,
+					no_copy=1,
+				),
+				dict(
+					fieldname="custom_group_purchase_contact",
+					fieldtype="Link",
+					options="User",
+					label="Default procurement and logistics coordinator",
+					hidden=1,
+					read_only=1,
+					no_copy=1,
+					ignore_user_permissions=1,
+				),
+			],
+		},
+		update=True,
+	)
 
 
 def guard_settings(doc, method=None):
 	prior = doc.get_doc_before_save()
-	if any((doc.get(k) or None) != (prior.get(k) or None if prior else None)
-		for k in (FLOW_FIELD, "custom_group_dingtalk_template","custom_group_purchase_contact")):
+	if any(
+		(doc.get(k) or None) != (prior.get(k) or None if prior else None)
+		for k in (FLOW_FIELD, "custom_group_dingtalk_template", "custom_group_purchase_contact")
+	):
 		terms.fail("Change procurement assignments from the purchasing configuration.")
 
 
@@ -50,8 +104,10 @@ def guard_company(doc, method=None):
 
 
 def buyer(user=None):
-	return bool({"Purchase User", "Purchase Manager"} & set(frappe.get_roles(user))
-		and frappe.has_permission("Purchase Order", "read", user=user))
+	return bool(
+		{"Purchase User", "Purchase Manager"} & set(frappe.get_roles(user))
+		and frappe.has_permission("Purchase Order", "read", user=user)
+	)
 
 
 def quote_operator(company, user):
@@ -61,22 +117,30 @@ def quote_operator(company, user):
 
 
 def staff():
-	return bool(frappe.session.user not in (None,"Guest") and frappe.db.exists("DocType","Employee")
-		and frappe.db.exists("Employee",{"user_id":frappe.session.user,"status":"Active"}))
+	return bool(
+		frappe.session.user not in (None, "Guest")
+		and frappe.db.exists("DocType", "Employee")
+		and frappe.db.exists("Employee", {"user_id": frappe.session.user, "status": "Active"})
+	)
 
 
 def employee_company():
 	if frappe.session.user in (None, "Guest") or not frappe.db.exists("DocType", "Employee"):
 		return None
-	rows = frappe.get_all("Employee", filters={"user_id": frappe.session.user, "status": "Active"}, pluck="company")
+	rows = frappe.get_all(
+		"Employee", filters={"user_id": frappe.session.user, "status": "Active"}, pluck="company"
+	)
 	return rows[0] if rows and len(set(rows)) == 1 else None
 
 
 def scope_allows(company, user=None):
 	user = user or frappe.session.user
 	allowed = get_user_permissions(user).get("Company", [])
-	return bool(company and (not allowed or company in {p.doc for p in allowed})
-		and frappe.has_permission("Company", "read", doc=company, user=user))
+	return bool(
+		company
+		and (not allowed or company in {p.doc for p in allowed})
+		and frappe.has_permission("Company", "read", doc=company, user=user)
+	)
 
 
 def assignment(company, *, lock=False):
@@ -99,8 +163,12 @@ def _flows(*, lock=False):
 
 
 def has_approver(user):
-	return any(user in rule.get(stage, []) for company in _flows().values()
-		for rule in company.values() for stage in REVIEW_STAGES)
+	return any(
+		user in rule.get(stage, [])
+		for company in _flows().values()
+		for rule in company.values()
+		for stage in REVIEW_STAGES
+	)
 
 
 def configured(doc, state, stage):
@@ -109,14 +177,21 @@ def configured(doc, state, stage):
 
 	if state.get("unit"):
 		from .bu_procurement import approvers
+
 		if stage == "quote":
 			from .bu_procurement import assigned_buyer
+
 			person = assigned_buyer(state)
 			return [person] if person else []
 		people = approvers(stage, state)
 		if not people:
 			from .operations import _check
-			_check(False, "请配置集团需求审批角色及独立采购经理", "Configura revisores del grupo y un gerente de compras independiente")
+
+			_check(
+				False,
+				"请配置集团需求审批角色及独立采购经理",
+				"Configura revisores del grupo y un gerente de compras independiente",
+			)
 		return people
 	company_rules = _flows().get(subject(doc), {})
 	if company_rules:
@@ -125,8 +200,8 @@ def configured(doc, state, stage):
 
 
 def _check_flow(company, purchase_type):
-	from .approval_flows import DOCUMENTS
 	from . import operation_approval as ops
+	from .approval_flows import DOCUMENTS
 
 	if frappe.session.user != "Administrator":
 		terms.denied()
@@ -135,7 +210,9 @@ def _check_flow(company, purchase_type):
 			terms.fail("Purchase approval settings are not installed.")
 		return ops.stages(company, purchase_type)
 	group = company == LOGISTICS_GROUP and purchase_type == "Logistics"
-	if purchase_type not in ("Production", "Daily", "Projects", "Service", *DOCUMENTS) or not (group or frappe.db.exists("Company", company)):
+	if purchase_type not in ("Production", "Daily", "Projects", "Service", *DOCUMENTS) or not (
+		group or frappe.db.exists("Company", company)
+	):
 		terms.fail("Invalid sourcing queue filters.")
 	if not frappe.get_meta("Buying Settings").has_field(FLOW_FIELD):
 		terms.fail("Purchase approval settings are not installed.")
@@ -156,10 +233,16 @@ def get_flow(company: str, purchase_type: str):
 	route = assignment(company) if stages == STAGES else {}
 	if stages == STAGES:
 		boss = route.get("boss") if route.get("enabled") else None
-		suggested = [u for u in dict.fromkeys([boss, *demand._group_users()]) if demand.show_reviewer(company, u)]
+		suggested = [
+			u for u in dict.fromkeys([boss, *demand._group_users()]) if demand.show_reviewer(company, u)
+		]
 		defaults = {"demand": suggested, "award": [boss] if boss in suggested else []}
-	people = frappe.get_all("User", filters={"enabled": 1, "user_type": "System User",
-		"name": ["not in", ["Administrator", "Guest"]]}, fields=["name", "full_name"], order_by="full_name, name")
+	people = frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]},
+		fields=["name", "full_name"],
+		order_by="full_name, name",
+	)
 	people = [u for u in people if _eligible_signer(company, purchase_type, u.name)]
 	buyers = [u.name for u in people if quote_operator(company, u.name)] if stages == STAGES else []
 	limits = {}
@@ -245,7 +328,13 @@ def _binding_status(user):
 	if not row or not row.enabled or not row.get(verified_field):
 		return None, "Configure a verified DingTalk account for each purchasing and approval user."
 	identity = (row.get(identity_field) or "").strip()
-	users = frappe.get_all("User", filters={"enabled":1,"user_type":"System User",identity_field:identity},pluck="name") if identity else []
+	users = (
+		frappe.get_all(
+			"User", filters={"enabled": 1, "user_type": "System User", identity_field: identity}, pluck="name"
+		)
+		if identity
+		else []
+	)
 	if users != [user]:
 		return None, "Configure a unique DingTalk account for each purchasing and approval user."
 	return identity, None
@@ -253,19 +342,24 @@ def _binding_status(user):
 
 def guard_binding(doc, method=None):
 	old = doc.get_doc_before_save()
-	if frappe.session.user != "Administrator" and any((doc.get(k) or None) != (old.get(k) or None if old else None)
-		for k in ("dingtalk_user_id","custom_dingtalk_identity_verified")):
+	if frappe.session.user != "Administrator" and any(
+		(doc.get(k) or None) != (old.get(k) or None if old else None)
+		for k in ("dingtalk_user_id", "custom_dingtalk_identity_verified")
+	):
 		terms.denied()
 
 
 def named_user(user):
-	if user in (None, "Guest", "Administrator") or not frappe.db.exists("User", {"name": user, "enabled": 1,
-			"user_type": "System User"}):
+	if user in (None, "Guest", "Administrator") or not frappe.db.exists(
+		"User", {"name": user, "enabled": 1, "user_type": "System User"}
+	):
 		terms.fail("Select a named, enabled ERP user.")
 
 
 @frappe.whitelist(methods=["POST"])
-def set_route(company: str, boss: str, finance: str, buyer_company: str, enabled: int = 0, buyer: str | None = None):
+def set_route(
+	company: str, boss: str, finance: str, buyer_company: str, enabled: int = 0, buyer: str | None = None
+):
 	if frappe.session.user != "Administrator":
 		terms.denied()
 	for name in (company, buyer_company):
@@ -279,8 +373,9 @@ def set_route(company: str, boss: str, finance: str, buyer_company: str, enabled
 		named_user(person)
 	if enabled:
 		from .procurement_group_template import check_route
-		probe_buyer = buyer or frappe.db.get_single_value("Buying Settings","custom_group_purchase_contact")
-		check_route(company,buyer_company,boss,people,probe_buyer)
+
+		probe_buyer = buyer or frappe.db.get_single_value("Buying Settings", "custom_group_purchase_contact")
+		check_route(company, buyer_company, boss, people, probe_buyer)
 	values = dict(zip(FIELDS, (int(bool(enabled)), boss, "\n".join(people), buyer_company), strict=True))
 	frappe.db.set_value("Company", company, values)
 	return assignment(company)

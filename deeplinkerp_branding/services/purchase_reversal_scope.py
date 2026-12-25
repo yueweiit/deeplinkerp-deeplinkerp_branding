@@ -363,8 +363,10 @@ class _Collector:
 			location = self.warehouses[warehouse] = service._read(
 				"Warehouse", warehouse, {"company", "is_group", "disabled"}
 			)
-		if location.company != self.company or location.is_group or (
-			location.disabled and not self.allow_disabled_warehouses
+		if (
+			location.company != self.company
+			or location.is_group
+			or (location.disabled and not self.allow_disabled_warehouses)
 		):
 			_reject("仓库公司或状态不一致")
 		pair = StockPair(item_code, warehouse)
@@ -948,7 +950,12 @@ def collect_cancellation_scope(persisted_doc) -> ReversalScope:
 
 
 def collect_boundary_scope(
-	doc, *, current=False, stock_entry_lifecycle=True, opaque=False, budget=None,
+	doc,
+	*,
+	current=False,
+	stock_entry_lifecycle=True,
+	opaque=False,
+	budget=None,
 	allow_disabled_warehouses=False,
 ):
 	"""Internal ordinary native write footprint; NOT a new cancellation API.
@@ -1005,7 +1012,10 @@ def collect_repost_pair_scope(task, *, allow_disabled_warehouses=False):
 		return ReversalScope(task.company, anchor, (StockPair(task.item_code, task.warehouse),), (), ())
 	root = service._read(rows[0].voucher_type, rows[0].voucher_no)
 	collector = _Collector(
-		root, current=True, boundary_gate=True, allow_disabled_warehouses=allow_disabled_warehouses,
+		root,
+		current=True,
+		boundary_gate=True,
+		allow_disabled_warehouses=allow_disabled_warehouses,
 	)
 	collector.add_pair(task.item_code, task.warehouse, anchor)
 	collector.consume(rows, propagate=True)

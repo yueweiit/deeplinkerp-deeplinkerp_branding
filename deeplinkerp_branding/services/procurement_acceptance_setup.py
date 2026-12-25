@@ -18,9 +18,13 @@ def approved_assignments():
 	approved = {}
 	for unit, owner in sorted(op.UNITS.items()):
 		users = members["settle-" + unit][owner[0]]
-		op._check(len(users) == (0 if unit in VACANT else 1), "经办人已变化，请重新核对。", "Cambió la asignación.")
+		op._check(
+			len(users) == (0 if unit in VACANT else 1), "经办人已变化，请重新核对。", "Cambió la asignación."
+		)
 		approved[unit] = next(iter(users), "Administrator")
-	op._check(len(approved) == 21 and {u for u, user in approved.items() if user == "Administrator"} == VACANT)
+	op._check(
+		len(approved) == 21 and {u for u, user in approved.items() if user == "Administrator"} == VACANT
+	)
 	return approved
 
 
@@ -38,14 +42,17 @@ def configure(pin, *, verify=False):
 	for unit, actor in approved.items():
 		name = ACCEPTANCE + " " + unit
 		if frappe.db.exists("User Group", name):
-			current = frappe.get_doc("User Group",name,for_update=not verify)
-			op._check([r.user for r in current.user_group_members] == [actor], "审批账号与授权不符。", "El usuario no coincide.")
+			current = frappe.get_doc("User Group", name, for_update=not verify)
+			op._check(
+				[r.user for r in current.user_group_members] == [actor],
+				"审批账号与授权不符。",
+				"El usuario no coincide.",
+			)
 		else:
 			op._check(not verify)
 			doc = frappe.new_doc("User Group")
-			doc.append("user_group_members", {"user":actor})
+			doc.append("user_group_members", {"user": actor})
 			doc.insert(set_name=name)
 			op._check(doc.name == name)
 	op._check(fingerprint() == pin)
-	return {"assigned":len(approved) - len(VACANT), "admin_only":sorted(VACANT)}
-
+	return {"assigned": len(approved) - len(VACANT), "admin_only": sorted(VACANT)}

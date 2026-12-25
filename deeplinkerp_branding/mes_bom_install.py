@@ -6,15 +6,17 @@ LABEL = "Bill of Materials"
 
 def install_register():
 	"""Set up the source documents on a new site."""
-	for dt in ("mes_bom_source_draft","mes_bom_registration"):
-		frappe.reload_doc("deeplinkerp_branding","doctype",dt,force=True)
+	for dt in ("mes_bom_source_draft", "mes_bom_registration"):
+		frappe.reload_doc("deeplinkerp_branding", "doctype", dt, force=True)
 	install_product_view()
 
 
 def install_product_view():
-	if not frappe.db.exists("Workspace Sidebar", "Manufacturing") or not frappe.db.exists("Workspace", "Manufacturing"):
+	if not frappe.db.exists("Workspace Sidebar", "Manufacturing") or not frappe.db.exists(
+		"Workspace", "Manufacturing"
+	):
 		return
-	frappe.reload_doc("deeplinkerp_branding","page","mes_bom_register",force=True)
+	frappe.reload_doc("deeplinkerp_branding", "page", "mes_bom_register", force=True)
 	sidebar = frappe.get_doc("Workspace Sidebar", "Manufacturing")
 	workspace = frappe.get_doc("Workspace", "Manufacturing")
 	targets = {("DocType", "BOM"), ("Page", PAGE)}
@@ -70,6 +72,15 @@ def ensure_item_product_field():
 
 	# The product is stable across MES releases. No single route or native SKU BOM
 	# represents a product. Keep this separate from Item.default_bom.
-	create_custom_field("Item", dict(fieldname="custom_mes_bom_product", label="Product",
-		fieldtype="Data", read_only=1, no_copy=1, insert_after="default_bom",
-		depends_on="eval:doc.custom_mes_bom_product"))
+	create_custom_field(
+		"Item",
+		dict(
+			fieldname="custom_mes_bom_product",
+			label="Product",
+			fieldtype="Data",
+			read_only=1,
+			no_copy=1,
+			insert_after="default_bom",
+			depends_on="eval:doc.custom_mes_bom_product",
+		),
+	)

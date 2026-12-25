@@ -53,8 +53,20 @@ FIELDS = [
 	"source_key",
 ]
 TIMELINE_FIELDS = [
-	"origin", "delivered_on", "port_from", "port_to", "booked_on", "loaded_on", "eta_port",
-	"arrived_on", "cleared_on", "picked_on", "customs_agent", "free_days", "chargeable_kg", "ddp_terms",
+	"origin",
+	"delivered_on",
+	"port_from",
+	"port_to",
+	"booked_on",
+	"loaded_on",
+	"eta_port",
+	"arrived_on",
+	"cleared_on",
+	"picked_on",
+	"customs_agent",
+	"free_days",
+	"chargeable_kg",
+	"ddp_terms",
 ]
 FIELDS += TIMELINE_FIELDS
 
@@ -238,8 +250,12 @@ def register(
 	applicants = {}
 	if overview and docs:
 		applicants = {
-			u.name: u.full_name for u in frappe.get_list(
-				"User", filters={"name": ["in", list({d.owner for d in docs})]}, fields=["name", "full_name"], limit=0
+			u.name: u.full_name
+			for u in frappe.get_list(
+				"User",
+				filters={"name": ["in", list({d.owner for d in docs})]},
+				fields=["name", "full_name"],
+				limit=0,
 			)
 		}
 	index = {d.name: d for d in docs}
@@ -277,7 +293,11 @@ def register(
 	):
 		if index:
 			for row in frappe.get_all(
-				dt, filters={"parent": ["in", list(index)]}, fields=["parent", *fields], order_by="parent, idx", limit=0
+				dt,
+				filters={"parent": ["in", list(index)]},
+				fields=["parent", *fields],
+				order_by="parent, idx",
+				limit=0,
 			):
 				index[row.parent][table].append(row)
 	if combined:
@@ -394,7 +414,11 @@ def register(
 			d.oa_batch if not d.cost_batch and d.oa_batch in visible_sources else None
 		)
 		purchases, goods = [], []
-		if inbox and reference and (combined or term or int(export) or int(start) <= len(rows) < int(start) + 50):
+		if (
+			inbox
+			and reference
+			and (combined or term or int(export) or int(start) <= len(rows) < int(start) + 50)
+		):
 			purchases, goods, _nodes = shipment_sources(d, reference, d.oa_batch in visible_sources)
 		if (
 			inbox
@@ -423,43 +447,66 @@ def register(
 					boxes[part["index"] + 1].append(f"{group['box']} × {part['qty']:g}")
 		rows.append(
 			dict(
-				**({
-					"key": "shipment:" + d.name,
-					"archive": d.archive,
-					"source_key": d.source_key,
-					"source_label": d.source_label,
-					"oa_link": d.oa_batch if d.oa_batch in visible_sources else None,
-					"scans": transport.get("scans", {}),
-					"volume": sum(x.volume or 0 for x in d.cargo) or None,
-					"estimate": transport.get("estimate", quote.get("amount")),
-					"estimate_currency": quote.get("currency"),
-					"quote_days": quote.get("days"),
-					"quote_amount": quote.get("amount"),
-					"quote_currency": quote.get("currency"),
-					"purpose": transport.get("purpose"),
-					"containers": d.containers,
-					"supplier": " / ".join(dict.fromkeys(x.supplier for x in d.cargo if x.supplier)),
-					"memo": " · ".join(filter(None, [d.remarks, shipping.get("memo")])),
-					"can_dispatch": dispatchable,
-					"waybill_revision": str(d.modified) if (
-						dispatchable and d.tracking and d.stage != "待发货" and not d.cost_batch and not d.receipts
-					) else None,
-					"cost_draft": bool(cost_enabled and d.transport_data and not (d.archive or d.cost_batch or d.oa_batch)
-						and d.approval == "已通过" and d.stage in ("运输中", "已到港", "清关中", "派送中", "已到厂")),
-					"draft_tracking": draft.get("tracking") or draft.get("bill") or draft.get("containers"),
-					**{key: shipping[key] for key in ("vessel", "flight", "container_type", "seal") if key in shipping},
-					"approval": d.approval,
-					"requested_by_me": d.owner == frappe.session.user and not d.archive and not d.oa_root,
-					**({"applicant": applicants.get(d.owner) or d.owner} if overview else {}),
-					"bill": d.bill,
-					"invoice": d.invoice,
-					**{key: d.get(key) for key in TIMELINE_FIELDS},
-					"chargeable_kg": d.chargeable_kg or quote.get("billed_kg") or None,
-				} if combined else {}),
+				**(
+					{
+						"key": "shipment:" + d.name,
+						"archive": d.archive,
+						"source_key": d.source_key,
+						"source_label": d.source_label,
+						"oa_link": d.oa_batch if d.oa_batch in visible_sources else None,
+						"scans": transport.get("scans", {}),
+						"volume": sum(x.volume or 0 for x in d.cargo) or None,
+						"estimate": transport.get("estimate", quote.get("amount")),
+						"estimate_currency": quote.get("currency"),
+						"quote_days": quote.get("days"),
+						"quote_amount": quote.get("amount"),
+						"quote_currency": quote.get("currency"),
+						"purpose": transport.get("purpose"),
+						"containers": d.containers,
+						"supplier": " / ".join(dict.fromkeys(x.supplier for x in d.cargo if x.supplier)),
+						"memo": " · ".join(filter(None, [d.remarks, shipping.get("memo")])),
+						"can_dispatch": dispatchable,
+						"waybill_revision": str(d.modified)
+						if (
+							dispatchable
+							and d.tracking
+							and d.stage != "待发货"
+							and not d.cost_batch
+							and not d.receipts
+						)
+						else None,
+						"cost_draft": bool(
+							cost_enabled
+							and d.transport_data
+							and not (d.archive or d.cost_batch or d.oa_batch)
+							and d.approval == "已通过"
+							and d.stage in ("运输中", "已到港", "清关中", "派送中", "已到厂")
+						),
+						"draft_tracking": draft.get("tracking")
+						or draft.get("bill")
+						or draft.get("containers"),
+						**{
+							key: shipping[key]
+							for key in ("vessel", "flight", "container_type", "seal")
+							if key in shipping
+						},
+						"approval": d.approval,
+						"requested_by_me": d.owner == frappe.session.user and not d.archive and not d.oa_root,
+						**({"applicant": applicants.get(d.owner) or d.owner} if overview else {}),
+						"bill": d.bill,
+						"invoice": d.invoice,
+						**{key: d.get(key) for key in TIMELINE_FIELDS},
+						"chargeable_kg": d.chargeable_kg or quote.get("billed_kg") or None,
+					}
+					if combined
+					else {}
+				),
 				name=d.name,
 				international=bool(d.transport_data),
 				mine=d.owner == frappe.session.user,
-				assigned=can_review(d) if combined else frappe.session.user in (d.approvers or "").splitlines(),
+				assigned=can_review(d)
+				if combined
+				else frappe.session.user in (d.approvers or "").splitlines(),
 				destination=d.destination,
 				boxes=d.boxes,
 				gross_kg=d.gross_kg,
@@ -488,10 +535,29 @@ def register(
 						item=x.item_code or x.description,
 						receiver=x.receiver,
 						description=x.description if x.item_code else "",
-						**({k: x.get(k) for k in (
-							"spec", "kind", "supplier", "project", "department", "purpose", "weight", "volume",
-							"demand", "demand_title", "required_on", "order_qty", "order_received",
-						) if x.get(k)} if combined else {}),
+						**(
+							{
+								k: x.get(k)
+								for k in (
+									"spec",
+									"kind",
+									"supplier",
+									"project",
+									"department",
+									"purpose",
+									"weight",
+									"volume",
+									"demand",
+									"demand_title",
+									"required_on",
+									"order_qty",
+									"order_received",
+								)
+								if x.get(k)
+							}
+							if combined
+							else {}
+						),
 						box=" · ".join(boxes[x.idx]),
 						company=x.delivery_company or d.company,
 						order=x.purchase_order,
@@ -511,8 +577,20 @@ def register(
 		from .logistics_merge import combine
 
 		records, years = combine(
-			rows, files, cost_access, query=query, mode=mode, year=year, stage=stage, inbox=inbox, row_key=row_key,
-			purchase_order=purchase_order, company=company, sort=sort, date_from=date_from, date_to=date_to,
+			rows,
+			files,
+			cost_access,
+			query=query,
+			mode=mode,
+			year=year,
+			stage=stage,
+			inbox=inbox,
+			row_key=row_key,
+			purchase_order=purchase_order,
+			company=company,
+			sort=sort,
+			date_from=date_from,
+			date_to=date_to,
 		)
 		if inbox == "dispatch":
 			records = [row for row in records if row.get("can_dispatch")]

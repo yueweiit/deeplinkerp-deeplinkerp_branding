@@ -40,11 +40,26 @@ def breakdown(cur: str, unit: str, field: str, page: int = 0):
 				source = doc["rows"][line] if line is not None else doc
 				payroll = doc.get("category") == "wage"
 				kind = doc.get("nature", "salary") if payroll else doc.get("kind", "allocation")
-				rows.append(dict(id=doc["id"], ref=doc["ref"], date=doc["date"], version=doc["version"],
-					kind=kind, note=source["note"], oa=bool(doc.get("oa")),
-					unit=(doc["b"] if target == doc["a"] else doc["a"]) if doc.get("stock_lines")
-						else doc["a"] if field == "ap" and doc.get("operation") and not co
-						else source.get("unit"), payer=doc["payer"], co=co, line=line, amount=amount))
+				rows.append(
+					dict(
+						id=doc["id"],
+						ref=doc["ref"],
+						date=doc["date"],
+						version=doc["version"],
+						kind=kind,
+						note=source["note"],
+						oa=bool(doc.get("oa")),
+						unit=(doc["b"] if target == doc["a"] else doc["a"])
+						if doc.get("stock_lines")
+						else doc["a"]
+						if field == "ap" and doc.get("operation") and not co
+						else source.get("unit"),
+						payer=doc["payer"],
+						co=co,
+						line=line,
+						amount=amount,
+					)
+				)
 			total += amount
 			count += 1
 	_allow(visible)
@@ -54,7 +69,9 @@ def breakdown(cur: str, unit: str, field: str, page: int = 0):
 @frappe.whitelist(methods=["POST"])
 def detail(name: str, version: int):
 	doc = _document(name)
-	_check(doc["version"] == version, "结算已更新，请刷新余额", "La liquidación cambió. Actualiza los saldos.")
+	_check(
+		doc["version"] == version, "结算已更新，请刷新余额", "La liquidación cambió. Actualiza los saldos."
+	)
 	return public_record(doc)
 
 
@@ -76,8 +93,13 @@ def _document(name, scope=None):
 		_allow(_internal_scope(scope))
 		from .bu_directory import FIELDS
 		from .operations import ORIGIN, SOURCE, _open
-		row = frappe.db.get_value(SOURCE, {"name": name, "source_system": ORIGIN,
-			"source_status": "stock:posted"}, FIELDS, as_dict=True)
+
+		row = frappe.db.get_value(
+			SOURCE,
+			{"name": name, "source_system": ORIGIN, "source_status": "stock:posted"},
+			FIELDS,
+			as_dict=True,
+		)
 		_allow(row)
 		return _stock_doc(_open(row))
 	doc = _load(name, scope)
@@ -89,23 +111,37 @@ def _posted(cur, scope):
 	_allow(scope.finance)
 	_check(cur in ("MXN", "CNY", "USD", "EUR"))
 	from itertools import chain
-	return chain(documents(scope, posted=True), bu_order_books.postings(scope,cur), _stock_docs(scope, cur))
+
+	return chain(documents(scope, posted=True), bu_order_books.postings(scope, cur), _stock_docs(scope, cur))
 
 
 def _stock_docs(scope, cur):
 	if _internal_scope(scope):
 		for move in bu_stock._records(["like", "bu:stock|%"], "stock:posted"):
 			# Accepted transfers already have a trade for settlement. Never count them twice.
-			if move["kind"] != "relocate" and move.get("cur") == cur and (not move["target"] or move.get("original")):
+			if (
+				move["kind"] != "relocate"
+				and move.get("cur") == cur
+				and (not move["target"] or move.get("original"))
+			):
 				yield _stock_doc(move)
 
 
 def _stock_doc(move):
 	_allow(move.get("cur") and (not move["target"] or move.get("original")))
 	lines = move["lines"]
-	return dict(move, a=move["unit"], b=move["target"] or move["unit"], payer="", stock_lines=lines,
-		date=move.get("posted_on", move["date"]), ref=move["id"], note=move["ref"] or lines[0]["label"],
-		total=sum(l["amount"] for l in lines), cost_total=sum(l["cost"] for l in lines))
+	return dict(
+		move,
+		a=move["unit"],
+		b=move["target"] or move["unit"],
+		payer="",
+		stock_lines=lines,
+		date=move.get("posted_on", move["date"]),
+		ref=move["id"],
+		note=move["ref"] or lines[0]["label"],
+		total=sum(l["amount"] for l in lines),
+		cost_total=sum(l["cost"] for l in lines),
+	)
 
 
 def _stock_entries(d):
@@ -147,6 +183,7 @@ def _entries(doc):
 			values["profit"] = values.get("income", 0) - values.get("expense", 0)
 		yield target, values, line, co
 
+
 def _payment(d):
 	unit = d["a"]
 	yield unit, dict(bank=-d["total"]), None, d["payer"]
@@ -158,7 +195,7 @@ def _payment(d):
 		left[key] = part["paid"] - part["own"]
 		if co and not part["local"]:
 			channel = "inner" if co == d["payer"] else "bank"
-			yield unit, {"ar":part["amount"]-part["paid"], channel:left[key]}, None, co
+			yield unit, {"ar": part["amount"] - part["paid"], channel: left[key]}, None, co
 	for i, row in enumerate(d["rows"]):
 		co = row["co"]
 		values = {}
@@ -206,6 +243,7 @@ def _trade(d):
 		return
 	if d.get("kind") == "agency":
 		from .agency_settlement import entries
+
 		yield from entries(d)
 		return
 	a, b, amt = d["a"], d["b"], d["total"]

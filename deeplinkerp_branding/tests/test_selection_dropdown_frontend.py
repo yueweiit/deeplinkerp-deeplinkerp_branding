@@ -358,6 +358,8 @@ def test_selection_bundle_is_registered_in_global_desk_assets():
 	inventory = "/assets/deeplinkerp_branding/js/inventory_detail.bundle.js?v=0.0.13"
 	assert assets.count(selection) == 1
 	assert assets.count(inventory) == 1
-	compact = next(asset for asset in assets if asset.startswith("/assets/deeplinkerp_branding/js/compact_list.js?"))
+	compact = next(
+		asset for asset in assets if asset.startswith("/assets/deeplinkerp_branding/js/compact_list.js?")
+	)
 	assert assets.index(compact) < assets.index(inventory)
 	assert assets.index(inventory) < assets.index(selection)

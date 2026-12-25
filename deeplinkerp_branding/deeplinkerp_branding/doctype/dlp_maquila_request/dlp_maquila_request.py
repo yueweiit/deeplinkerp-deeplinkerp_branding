@@ -1,4 +1,5 @@
 """The signed line snapshot can only be written through the guarded transitions."""
+
 import json
 from contextvars import ContextVar
 
@@ -53,20 +54,33 @@ class DLPMaquilaRequest(Document):
 			deny()
 		old = self.get_doc_before_save()
 		if self.is_new():
-			if self.status != "Pending" or self.reviewer or self.purchase_order or not (
-				routes.buyer() or self._own_application(frappe.session.user)
+			if (
+				self.status != "Pending"
+				or self.reviewer
+				or self.purchase_order
+				or not (routes.buyer() or self._own_application(frappe.session.user))
 			):
 				deny()
 			return
-		if not old or application(self) != application(old) or any(self.get(k) != old.get(k) for k in (
-			"owner", "company", "supplier", "lines_json", "amount", "with_stock", "request_key"
-		)):
+		if (
+			not old
+			or application(self) != application(old)
+			or any(
+				self.get(k) != old.get(k)
+				for k in ("owner", "company", "supplier", "lines_json", "amount", "with_stock", "request_key")
+			)
+		):
 			deny()
 		if old.status == "Pending" and self.status in ("Approved", "Rejected"):
 			if not is_manager() or self.reviewer != frappe.session.user or self.reviewer == old.owner:
 				deny()
 		elif old.status == "Approved" and self.status == "Ordered":
-			if not self.purchase_order or not self.terms_json or self.reviewer != old.reviewer or not routes.buyer():
+			if (
+				not self.purchase_order
+				or not self.terms_json
+				or self.reviewer != old.reviewer
+				or not routes.buyer()
+			):
 				deny()
 		else:
 			deny()

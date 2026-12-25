@@ -1,4 +1,5 @@
 """MES report evidence and posted receipts, projected per original sales order."""
+
 from collections import Counter, defaultdict
 from decimal import Decimal
 
@@ -52,16 +53,32 @@ def _receipts(docs):
 		_require_fields("Stock Entry Detail", {"transfer_qty", "item_code", "t_warehouse"}, "Stock Entry")
 	except frappe.PermissionError:
 		return received, started
-	headers = frappe.get_list("Stock Entry", filters={
-		"docstatus": 1, "custom_mes_receipt": 1, "custom_sales_order": ["in", list(docs)],
-		"stock_entry_type": ["in", ["Finished Goods Receipt", "Semi Finished Goods Receipt"]],
-	}, fields=["name", "custom_sales_order", "stock_entry_type"], limit_page_length=0)
+	headers = frappe.get_list(
+		"Stock Entry",
+		filters={
+			"docstatus": 1,
+			"custom_mes_receipt": 1,
+			"custom_sales_order": ["in", list(docs)],
+			"stock_entry_type": ["in", ["Finished Goods Receipt", "Semi Finished Goods Receipt"]],
+		},
+		fields=["name", "custom_sales_order", "stock_entry_type"],
+		limit_page_length=0,
+	)
 	started.update(h.custom_sales_order for h in headers)
-	finished = {h.name: h.custom_sales_order for h in headers if h.stock_entry_type == "Finished Goods Receipt"}
+	finished = {
+		h.name: h.custom_sales_order for h in headers if h.stock_entry_type == "Finished Goods Receipt"
+	}
 	if finished:
-		for line in frappe.get_all("Stock Entry Detail", filters={
-			"parenttype": "Stock Entry", "parentfield": "items", "parent": ["in", list(finished)],
-			"t_warehouse": ["is", "set"],
-		}, fields=["parent", "item_code", "transfer_qty"], limit_page_length=0):
+		for line in frappe.get_all(
+			"Stock Entry Detail",
+			filters={
+				"parenttype": "Stock Entry",
+				"parentfield": "items",
+				"parent": ["in", list(finished)],
+				"t_warehouse": ["is", "set"],
+			},
+			fields=["parent", "item_code", "transfer_qty"],
+			limit_page_length=0,
+		):
 			received[finished[line.parent]][line.item_code] += Decimal(str(line.transfer_qty))
 	return received, started

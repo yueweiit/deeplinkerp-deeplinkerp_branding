@@ -3,6 +3,7 @@
 try:
 	from frappe import _
 except ImportError:
+
 	def _(message):
 		return message
 

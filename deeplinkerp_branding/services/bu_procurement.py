@@ -9,12 +9,13 @@ from frappe.utils import flt, now
 from frappe.utils.caching import request_cache
 from frappe.utils.user import get_users_with_role
 
-from . import procurement_agency as agency, procurement_group_routes as routes
-from . import procurement_sourcing_quotations as quotes, procurement_sourcing_record as rec
+from . import procurement_agency as agency
+from . import procurement_group_routes as routes
+from . import procurement_sourcing_quotations as quotes
+from . import procurement_sourcing_record as rec
 from . import procurement_sourcing_terms as terms
 from .bu_directory import _registry, unit_labels, unit_name
 from .operations import UNITS, _allow, _check, _text
-
 
 BUYERS = "__bu_buyers__"
 TRADE_DUE = {
@@ -36,12 +37,23 @@ def trade_payment(value):
 	credit = data["terms"] == "credit"
 	pct = terms.number(data.get("deposit", 0), "定金 %")
 	days = terms.number(data.get("days", 0), "账期天数")
-	_check(pct < 100 and round(pct, 2) == pct, "全款填 0，定金比例须低于 100%，最多两位小数。",
-		"Usa 0 para pago único o un porcentaje menor de 100 con hasta dos decimales.")
-	_check(days.is_integer() and (days > 0 if credit else days == 0),
-		"有账期请填写正整数天数。", "Indica días de crédito enteros y positivos.")
-	_check(isinstance(data.get("due"), str) and data["due"] in TRADE_DUE and
-		not (credit and data["due"] == "before_shipment"), "请选择付款节点。", "Elige la fecha base de pago.")
+	_check(
+		pct < 100 and round(pct, 2) == pct,
+		"全款填 0，定金比例须低于 100%，最多两位小数。",
+		"Usa 0 para pago único o un porcentaje menor de 100 con hasta dos decimales.",
+	)
+	_check(
+		days.is_integer() and (days > 0 if credit else days == 0),
+		"有账期请填写正整数天数。",
+		"Indica días de crédito enteros y positivos.",
+	)
+	_check(
+		isinstance(data.get("due"), str)
+		and data["due"] in TRADE_DUE
+		and not (credit and data["due"] == "before_shipment"),
+		"请选择付款节点。",
+		"Elige la fecha base de pago.",
+	)
 	return dict(terms=data["terms"], deposit=pct, due=data["due"], days=int(days))
 
 
@@ -57,16 +69,27 @@ def trade_label(plan):
 	head = _text("有账期", "A crédito") if plan["days"] else _text("无账期", "Sin crédito")
 	if not deposit:
 		return f"{head} · " + _text(f"{due}付全款", f"Pago total {due}")
-	first, last = (format(x, "f").rstrip("0").rstrip(".") if x % 1 else str(int(x))
-		for x in (deposit, 100 - deposit))
-	return f"{head} · " + _text(f"定金 {first}% · {due}付尾款 {last}%", f"Anticipo {first}% · Saldo {last}% {due}")
+	first, last = (
+		format(x, "f").rstrip("0").rstrip(".") if x % 1 else str(int(x)) for x in (deposit, 100 - deposit)
+	)
+	return f"{head} · " + _text(
+		f"定金 {first}% · {due}付尾款 {last}%", f"Anticipo {first}% · Saldo {last}% {due}"
+	)
 
 
 def can_set_trade_payment(doc, state):
-	return (state.get("purchase_type") == "Trade" and doc.source_type == "Manual" and state.get("unit")
-		and not doc.orders and doc.status in ("Sourcing", "Rejected")
-		and (frappe.session.user == "Administrator" or rec.can_quote(doc, state)
-			or (doc.owner == frappe.session.user and not doc.eligible)))
+	return (
+		state.get("purchase_type") == "Trade"
+		and doc.source_type == "Manual"
+		and state.get("unit")
+		and not doc.orders
+		and doc.status in ("Sourcing", "Rejected")
+		and (
+			frappe.session.user == "Administrator"
+			or rec.can_quote(doc, state)
+			or (doc.owner == frappe.session.user and not doc.eligible)
+		)
+	)
 
 
 MODES = ("Local", "BUCN007", "Self")
@@ -91,12 +114,36 @@ GOODS = {
 		"ProductionEquipment": ("Equipment", "订单 · 生产设备", "Pedido · Equipos de producción"),
 		"SemiFinished": ("Materials", "订单 · 半成品", "Pedido · Semielaborados"),
 		"OrderSpares": ("Equipment", "订单 · 备品备件", "Pedido · Refacciones"),
-		"EquipmentParts": ("Equipment", "工厂运维 · 设备备件", "Mantenimiento y operación de planta · Refacciones para equipos"),
-		"MaintenanceTools": ("Equipment", "工厂运维 · 维护工具", "Mantenimiento y operación de planta · Herramientas de mantenimiento"),
-		"RepairMaterials": ("Materials", "工厂运维 · 维修材料", "Mantenimiento y operación de planta · Materiales para reparaciones"),
-		"BuildingMaterials": ("Materials", "工厂运维 · 建筑材料", "Mantenimiento y operación de planta · Materiales de construcción"),
-		"Packaging": ("Materials", "工厂运维 · 包装耗材", "Mantenimiento y operación de planta · Consumibles de empaque y embalaje"),
-		"Chemicals": ("Materials", "工厂运维 · 化工材料", "Mantenimiento y operación de planta · Productos químicos"),
+		"EquipmentParts": (
+			"Equipment",
+			"工厂运维 · 设备备件",
+			"Mantenimiento y operación de planta · Refacciones para equipos",
+		),
+		"MaintenanceTools": (
+			"Equipment",
+			"工厂运维 · 维护工具",
+			"Mantenimiento y operación de planta · Herramientas de mantenimiento",
+		),
+		"RepairMaterials": (
+			"Materials",
+			"工厂运维 · 维修材料",
+			"Mantenimiento y operación de planta · Materiales para reparaciones",
+		),
+		"BuildingMaterials": (
+			"Materials",
+			"工厂运维 · 建筑材料",
+			"Mantenimiento y operación de planta · Materiales de construcción",
+		),
+		"Packaging": (
+			"Materials",
+			"工厂运维 · 包装耗材",
+			"Mantenimiento y operación de planta · Consumibles de empaque y embalaje",
+		),
+		"Chemicals": (
+			"Materials",
+			"工厂运维 · 化工材料",
+			"Mantenimiento y operación de planta · Productos químicos",
+		),
 	},
 	"Daily": {
 		"OfficeIT": ("IT", "办公设备 · 电脑、打印机等", "Equipo de oficina · Cómputo e impresión"),
@@ -117,10 +164,17 @@ GOODS = {
 
 
 def default_rules():
-	return [dict(category=category, scope=scope, unit=unit) for category, scope, unit in (
-		("Materials", "*", agency.CENTER), ("Equipment", "*", agency.CENTER),
-		("IT", "*", "BUCN003"), ("Office", "MX", "BUMX009"), ("Office", "CN", "BUCN001"),
-		("Other", "*", agency.CENTER))]
+	return [
+		dict(category=category, scope=scope, unit=unit)
+		for category, scope, unit in (
+			("Materials", "*", agency.CENTER),
+			("Equipment", "*", agency.CENTER),
+			("IT", "*", "BUCN003"),
+			("Office", "MX", "BUMX009"),
+			("Office", "CN", "BUCN001"),
+			("Other", "*", agency.CENTER),
+		)
+	]
 
 
 DETAILS = {key: group for rows in GOODS.values() for key, (group, _, _) in rows.items()}
@@ -135,12 +189,19 @@ def _rule_catalog(config):
 			rules.extend(dict(rule, category=k) for k, group in DETAILS.items() if group == key)
 		else:
 			rules.append(rule)
-	choices = {kind: {key: dict(route=key, group=group, label=_text(zh, es))
-		for key, (group, zh, es) in rows.items()} for kind, rows in GOODS.items()}
+	choices = {
+		kind: {
+			key: dict(route=key, group=group, label=_text(zh, es)) for key, (group, zh, es) in rows.items()
+		}
+		for kind, rows in GOODS.items()
+	}
 	for key, row in choices["Production"].items():
 		row["purpose"] = "Order" if key in ORDER_GOODS else "MRO"
-	return dict(goods_choices=choices, rules=rules,
-		categories={key: row["label"] for items in choices.values() for key, row in items.items()})
+	return dict(
+		goods_choices=choices,
+		rules=rules,
+		categories={key: row["label"] for items in choices.values() for key, row in items.items()},
+	)
 
 
 def options():
@@ -159,7 +220,8 @@ def unit_of(doc):
 
 def active(user):
 	return user not in ("Guest", "Administrator", None) and frappe.db.exists(
-		"User", {"name": user, "user_type": "System User", "enabled": 1})
+		"User", {"name": user, "user_type": "System User", "enabled": 1}
+	)
 
 
 def _person(user):
@@ -188,6 +250,7 @@ def award_reviewers(unit):
 
 def approvers(stage, state):
 	from .procurement_demand_approval import GROUP_ROLE
+
 	if stage == "award" and goods_award(state):
 		return award_reviewers(state["unit"])
 	role = GROUP_ROLE if stage == "demand" else "Purchase Manager"
@@ -199,10 +262,14 @@ def _settings():
 
 
 def eligible_buyer(user):
-	return bool(active(user) and routes.buyer(user) and rec.can_write(user)
+	return bool(
+		active(user)
+		and routes.buyer(user)
+		and rec.can_write(user)
 		and frappe.has_permission("Supplier", "read", user=user)
 		and frappe.has_permission("Supplier Quotation", "read", user=user)
-		and frappe.has_permission("Item", "read", user=user))
+		and frappe.has_permission("Item", "read", user=user)
+	)
 
 
 def _assignable(user):
@@ -218,11 +285,21 @@ def buyer_settings():
 	_allow(frappe.session.user == "Administrator")
 	config = _settings()
 	candidates = set(get_users_with_role("Purchase User")) | set(get_users_with_role("Purchase Manager"))
-	people = frappe.get_all("User", filters={"name": ["in", sorted(candidates) or [""]]},
-		fields=["name", "full_name"], order_by="full_name, name")
-	return dict(version=config.get("version", ""), assignments=config.get("assignments", {}),
-		units=options(), unit_labels=unit_labels(_registry()), **_rule_catalog(config),
-		pools=config.get("pools", {}), people=[u for u in people if _assignable(u.name)])
+	people = frappe.get_all(
+		"User",
+		filters={"name": ["in", sorted(candidates) or [""]]},
+		fields=["name", "full_name"],
+		order_by="full_name, name",
+	)
+	return dict(
+		version=config.get("version", ""),
+		assignments=config.get("assignments", {}),
+		units=options(),
+		unit_labels=unit_labels(_registry()),
+		**_rule_catalog(config),
+		pools=config.get("pools", {}),
+		people=[u for u in people if _assignable(u.name)],
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -239,8 +316,11 @@ def save_buyers(assignments: str, version: str = ""):
 		for unit, modes in rows.items():
 			_check(unit in UNITS and isinstance(modes, dict) and set(modes) <= set(_modes(unit)))
 			for user in modes.values():
-				_check(isinstance(user, str) and (user in checked or eligible_buyer(user)),
-					"请选择有采购和报价权限的有效经办人", "Elige un comprador activo con permisos de compra y cotización")
+				_check(
+					isinstance(user, str) and (user in checked or eligible_buyer(user)),
+					"请选择有采购和报价权限的有效经办人",
+					"Elige un comprador activo con permisos de compra y cotización",
+				)
 				checked.add(user)
 	entry = routes.save_route(BUYERS, "Goods", {**_settings(), "assignments": matrix}, version)
 	return {"version": entry["version"]}
@@ -255,8 +335,11 @@ def save_rules(rules: list | str, pools: dict | str, version: str = ""):
 	for unit, people in pools.items():
 		_check(unit in UNITS and isinstance(people, list) and people)
 		for user in people:
-			_check(isinstance(user, str) and (user in checked or _assignable(user)),
-				"请选择有采购和报价权限的有效经办人", "Elige un comprador con permisos de compra y cotización")
+			_check(
+				isinstance(user, str) and (user in checked or _assignable(user)),
+				"请选择有采购和报价权限的有效经办人",
+				"Elige un comprador con permisos de compra y cotización",
+			)
 			checked.add(user)
 		_check(len(people) == len(set(people)))
 	config = _settings()
@@ -269,8 +352,7 @@ def save_rules(rules: list | str, pools: dict | str, version: str = ""):
 		_check(all(isinstance(s, str) for s in (key, scope, unit)))
 		if not seen:
 			allowed = CATEGORIES if legacy and key in CATEGORIES else DETAILS
-		_check(key in allowed
-			and unit in UNITS and (scope in ("*", "MX", "CN") or scope in UNITS))
+		_check(key in allowed and unit in UNITS and (scope in ("*", "MX", "CN") or scope in UNITS))
 		_check(not rule.get("buyer") or rule["buyer"] in pools.get(unit, []))
 		_check((key, scope) not in seen, "同一采购类别和范围不能重复", "No repitas la categoría y el ámbito")
 		seen.add((key, scope))
@@ -282,35 +364,62 @@ def _allocation_preview(config):
 	# Only configured, currently eligible people are sent to applicants.
 	pools = config.get("pools", {})
 	users = {user for people in pools.values() for user in people}
-	names = {user: label for user, label in frappe.get_all("User",
-		filters={"name": ["in", list(users) or [""]]}, fields=["name", "full_name"], as_list=True)
-		if _assignable(user)}
-	return dict(**_rule_catalog(config),
-		rules_version=config.get("version", ""), names=names,
-		pools={unit: [user for user in people if user in names] for unit, people in pools.items()})
+	names = {
+		user: label
+		for user, label in frappe.get_all(
+			"User", filters={"name": ["in", list(users) or [""]]}, fields=["name", "full_name"], as_list=True
+		)
+		if _assignable(user)
+	}
+	return dict(
+		**_rule_catalog(config),
+		rules_version=config.get("version", ""),
+		names=names,
+		pools={unit: [user for user in people if user in names] for unit, people in pools.items()},
+	)
 
 
 def allocation(unit, execution, category, executing_unit, person, version, purchase_type):
 	config = _settings()
-	if purchase_type in TYPES and not (category or executing_unit or person or version) and "rules" not in config:
+	if (
+		purchase_type in TYPES
+		and not (category or executing_unit or person or version)
+		and "rules" not in config
+	):
 		return None
 	service = purchase_type == "Service"
 	detail = None if service else GOODS[purchase_type].get(category)
 	# Open dialogs from before the split still post a routing key.
-	legacy = {"Production": ("Materials", "Equipment"), "Daily": ("Office", "IT", "Other")}.get(purchase_type, ())
-	_check(service or detail or category in legacy, "采购类别与采购类型不符，请重新选择",
-		"La categoría no corresponde al tipo de compra. Vuelve a elegirla.")
-	_check(version == config.get("version", "") and executing_unit in UNITS,
-		"请重新打开申请，确认最新分配规则", "Vuelve a abrir la solicitud para revisar las reglas actualizadas")
+	legacy = {"Production": ("Materials", "Equipment"), "Daily": ("Office", "IT", "Other")}.get(
+		purchase_type, ()
+	)
+	_check(
+		service or detail or category in legacy,
+		"采购类别与采购类型不符，请重新选择",
+		"La categoría no corresponde al tipo de compra. Vuelve a elegirla.",
+	)
+	_check(
+		version == config.get("version", "") and executing_unit in UNITS,
+		"请重新打开申请，确认最新分配规则",
+		"Vuelve a abrir la solicitud para revisar las reglas actualizadas",
+	)
 	if service:
-		_check(executing_unit != unit and execution == "Local", "请选择其他 BU 执行服务。",
-			"Elige otra unidad para prestar el servicio.")
+		_check(
+			executing_unit != unit and execution == "Local",
+			"请选择其他 BU 执行服务。",
+			"Elige otra unidad para prestar el servicio.",
+		)
 		category = "Service"
-	_check(person and person in config.get("pools", {}).get(executing_unit, []),
-		"请选择该执行方授权的经办人", "Elige un comprador autorizado para esta unidad")
+	_check(
+		person and person in config.get("pools", {}).get(executing_unit, []),
+		"请选择该执行方授权的经办人",
+		"Elige un comprador autorizado para esta unidad",
+	)
 	expected = "Self" if executing_unit == unit else "Local"
-	_check(execution == expected or (execution == agency.CENTER and executing_unit == agency.CENTER
-		and unit.startswith("BUMX")))
+	_check(
+		execution == expected
+		or (execution == agency.CENTER and executing_unit == agency.CENTER and unit.startswith("BUMX"))
+	)
 	result = dict(category=detail[0] if detail else category, unit=executing_unit, buyer=person)
 	if detail:
 		result["detail"] = category
@@ -325,10 +434,20 @@ def _trade_sources(name=None, *, linked=False):
 	child = "Sales Order Item"
 	if not frappe.get_meta(child).has_field("custom_product_source"):
 		return {}
-	fields = {"item_code", "item_name", "description", "qty", "uom", "custom_product_source",
-		"custom_crm_order_item_id", "custom_specifications", "delivered_qty"}
-	filters = dict(parenttype="Sales Order", parentfield="items", docstatus=1,
-		custom_product_source="EXTERNAL_PURCHASE")
+	fields = {
+		"item_code",
+		"item_name",
+		"description",
+		"qty",
+		"uom",
+		"custom_product_source",
+		"custom_crm_order_item_id",
+		"custom_specifications",
+		"delivered_qty",
+	}
+	filters = dict(
+		parenttype="Sales Order", parentfield="items", docstatus=1, custom_product_source="EXTERNAL_PURCHASE"
+	)
 	# Only an already authorized, persisted demand can use its stored link for
 	# internal validation. Browsing and new requests always use list permissions.
 	if not linked:
@@ -336,37 +455,73 @@ def _trade_sources(name=None, *, linked=False):
 			return {}
 		_require_fields("Sales Order", {"company", "custom_crm_order_no", "status", "custom_process_status"})
 		_require_fields(child, fields, "Sales Order")
-		names = [name] if name else frappe.get_all(child, filters=filters, pluck="parent",
-			distinct=True, order_by="parent desc", limit_page_length=0)
+		names = (
+			[name]
+			if name
+			else frappe.get_all(
+				child,
+				filters=filters,
+				pluck="parent",
+				distinct=True,
+				order_by="parent desc",
+				limit_page_length=0,
+			)
+		)
 		docs = commercial_orders(names) if names else {}
 		if not docs or (name and name not in docs):
 			return {}
 	if name:
 		# Lock the header before the lines even for the first application.
-		current = frappe.db.get_value("Sales Order", name, ["name", "docstatus", "status", "customer",
-			"custom_crm_order_id", "custom_process_status", "custom_crm_order_no", "company",
-			"custom_factory_parent"], for_update=True, as_dict=True)
+		current = frappe.db.get_value(
+			"Sales Order",
+			name,
+			[
+				"name",
+				"docstatus",
+				"status",
+				"customer",
+				"custom_crm_order_id",
+				"custom_process_status",
+				"custom_crm_order_no",
+				"company",
+				"custom_factory_parent",
+			],
+			for_update=True,
+			as_dict=True,
+		)
 		if not current or current.docstatus != 1 or current.custom_factory_parent:
 			return {}
-		current["items"] = frappe.db.get_values(child, {"parent": name, "parenttype": "Sales Order",
-			"parentfield": "items"}, ["name", "item_code", "qty", "custom_crm_order_item_id"],
-			as_dict=True, for_update=True)
+		current["items"] = frappe.db.get_values(
+			child,
+			{"parent": name, "parenttype": "Sales Order", "parentfield": "items"},
+			["name", "item_code", "qty", "custom_crm_order_item_id"],
+			as_dict=True,
+			for_update=True,
+		)
 		docs = {name: current}
 	history = crm_history(docs)
-	orders = {key: dict(sales_order=key, crm_order_no=d.custom_crm_order_no, company=d.company, lines=[])
-		for key, d in docs.items() if d.custom_crm_order_no
+	orders = {
+		key: dict(sales_order=key, crm_order_no=d.custom_crm_order_no, company=d.company, lines=[])
+		for key, d in docs.items()
+		if d.custom_crm_order_no
 		and d.status not in ("Closed", "Cancelled", "Completed", "On Hold", "To Bill")
 		and d.custom_process_status not in ("Rejected", "Cancelled", "MES Rejected")
-		and history.get(key, {}).get("state") != "full"}
+		and history.get(key, {}).get("state") != "full"
+	}
 	if not orders:
 		return {}
 	if not name:
 		for key, order in orders.items():
 			if history.get(key, {}).get("state") == "partial":
 				order["partial_dispatch"] = True
-	for row in frappe.db.get_values(child, {**filters, "parent": ["in", list(orders)]},
-			["parent", "name", "idx", *sorted(fields)], order_by="parent desc, idx asc",
-			as_dict=True, for_update=bool(name)):
+	for row in frappe.db.get_values(
+		child,
+		{**filters, "parent": ["in", list(orders)]},
+		["parent", "name", "idx", *sorted(fields)],
+		order_by="parent desc, idx asc",
+		as_dict=True,
+		for_update=bool(name),
+	):
 		if row.custom_product_source != "EXTERNAL_PURCHASE" or row.qty <= (row.delivered_qty or 0):
 			continue
 		# Some CRM variants only carry their colour in the sales line description.
@@ -375,9 +530,18 @@ def _trade_sources(name=None, *, linked=False):
 			description = quotes._specification(row.description)
 			if description != row.item_name and len(description) <= 8000:
 				spec = description
-		orders[row.parent]["lines"].append(dict(key=row.name, idx=row.idx, item_code=row.item_code,
-			item_name=row.item_name, specification=spec or None, uom=row.uom,
-			crm_order_item_id=row.custom_crm_order_item_id, ordered_qty=row.qty))
+		orders[row.parent]["lines"].append(
+			dict(
+				key=row.name,
+				idx=row.idx,
+				item_code=row.item_code,
+				item_name=row.item_name,
+				specification=spec or None,
+				uom=row.uom,
+				crm_order_item_id=row.custom_crm_order_item_id,
+				ordered_qty=row.qty,
+			)
+		)
 	return {key: order for key, order in orders.items() if order["lines"]}
 
 
@@ -389,8 +553,14 @@ def _trade_balances(orders, *, lock=False, exclude=None):
 		return
 	used = defaultdict(Decimal)
 	awarded = {}
-	for doc in frappe.db.get_values(rec.REQUEST, {"source_type": "Manual", "source_name": ["in", list(orders)]},
-			["name", "source_name", "payload", "status"], as_dict=True, order_by="name", for_update=lock):
+	for doc in frappe.db.get_values(
+		rec.REQUEST,
+		{"source_type": "Manual", "source_name": ["in", list(orders)]},
+		["name", "source_name", "payload", "status"],
+		as_dict=True,
+		order_by="name",
+		for_update=lock,
+	):
 		if doc.name == exclude:
 			continue
 		state = json.loads(doc.payload)
@@ -405,7 +575,9 @@ def _trade_balances(orders, *, lock=False, exclude=None):
 	for key, order in orders.items():
 		for line in order["lines"]:
 			qty = used[key, line["key"]]
-			line.update(requested_qty=float(qty), available_qty=float(max(0, Decimal(str(line["ordered_qty"])) - qty)))
+			line.update(
+				requested_qty=float(qty), available_qty=float(max(0, Decimal(str(line["ordered_qty"])) - qty))
+			)
 	return awarded
 
 
@@ -417,7 +589,9 @@ def _allocate_trade_supply(rows, balance, purchases, awarded):
 	for po in purchases:
 		received = max(0, flt(po.received_qty)) * po.conversion_factor
 		qty = po.qty * po.conversion_factor
-		open_qty = 0 if po.status in ("Closed", "Cancelled", "Delivered", "Completed") else max(0, qty - received)
+		open_qty = (
+			0 if po.status in ("Closed", "Cancelled", "Delivered", "Completed") else max(0, qty - received)
+		)
 		visible_pending += open_qty
 		if po.status == "On Hold":
 			open_qty = 0
@@ -440,8 +614,14 @@ def _allocate_trade_supply(rows, balance, purchases, awarded):
 
 	hard = sum(flt(i.stock_reserved_qty) for i, _ in rows)
 	other = max(0, flt(balance.reserved_qty) - sum(pending(i) for i, _ in rows))
-	other += sum(max(0, flt(balance.get(k))) for k in
-		("reserved_qty_for_production", "reserved_qty_for_sub_contract", "reserved_qty_for_production_plan"))
+	other += sum(
+		max(0, flt(balance.get(k)))
+		for k in (
+			"reserved_qty_for_production",
+			"reserved_qty_for_sub_contract",
+			"reserved_qty_for_production_plan",
+		)
+	)
 	other = max(other, flt(balance.reserved_stock) - hard)
 	stock = flt(balance.actual_qty) - hard - other
 	incoming = max(0, incoming + min(0, stock))
@@ -452,9 +632,12 @@ def _allocate_trade_supply(rows, balance, purchases, awarded):
 		unconverted = max(0, line["requested_qty"] * factor - converted[item.name])
 		need = max(0, pending(item) - unconverted - own - inbound)
 		short = max(0, need - stock - incoming)
-		line.update(warehouse=item.warehouse, available_stock=flt((own + stock) / factor, 9),
+		line.update(
+			warehouse=item.warehouse,
+			available_stock=flt((own + stock) / factor, 9),
 			in_transit_qty=flt((inbound + incoming) / factor, 9),
-			suggested_qty=min(line["available_qty"], flt(short / factor, 9)))
+			suggested_qty=min(line["available_qty"], flt(short / factor, 9)),
+		)
 		incoming = max(0, incoming - max(0, need - stock))
 		stock = max(0, stock - need)
 
@@ -464,53 +647,144 @@ def _trade_supply(orders, awarded):
 	from .purchase_payment_service import can_read_fields
 
 	lines = {l["key"]: l for o in orders.values() if not o.get("partial_dispatch") for l in o["lines"]}
-	so_fields = {"warehouse", "item_code", "qty", "stock_qty", "conversion_factor", "delivered_qty",
-		"returned_qty", "delivered_by_supplier", "stock_reserved_qty", "delivery_date"}
-	bin_fields = {"warehouse", "item_code", "actual_qty", "ordered_qty", "reserved_qty", "reserved_stock",
-		"reserved_qty_for_production", "reserved_qty_for_sub_contract", "reserved_qty_for_production_plan"}
-	po_fields = {"warehouse", "item_code", "qty", "received_qty", "conversion_factor",
-		"delivered_by_supplier", "sales_order", "sales_order_item", "supplier_quotation_item"}
-	if not lines or not (can_read_fields("Sales Order Item", so_fields, "Sales Order")
-			and can_read_fields("Purchase Order Item", po_fields, "Purchase Order")
-			and all(frappe.has_permission(dt, "read") and can_read_fields(dt, fields) for dt, fields in (
-				("Bin", bin_fields), ("Purchase Order", {"company", "items", "status"}),
-				("Warehouse", {"company", "disabled", "is_group", "is_rejected_warehouse", "warehouse_type"})))):
+	so_fields = {
+		"warehouse",
+		"item_code",
+		"qty",
+		"stock_qty",
+		"conversion_factor",
+		"delivered_qty",
+		"returned_qty",
+		"delivered_by_supplier",
+		"stock_reserved_qty",
+		"delivery_date",
+	}
+	bin_fields = {
+		"warehouse",
+		"item_code",
+		"actual_qty",
+		"ordered_qty",
+		"reserved_qty",
+		"reserved_stock",
+		"reserved_qty_for_production",
+		"reserved_qty_for_sub_contract",
+		"reserved_qty_for_production_plan",
+	}
+	po_fields = {
+		"warehouse",
+		"item_code",
+		"qty",
+		"received_qty",
+		"conversion_factor",
+		"delivered_by_supplier",
+		"sales_order",
+		"sales_order_item",
+		"supplier_quotation_item",
+	}
+	if not lines or not (
+		can_read_fields("Sales Order Item", so_fields, "Sales Order")
+		and can_read_fields("Purchase Order Item", po_fields, "Purchase Order")
+		and all(
+			frappe.has_permission(dt, "read") and can_read_fields(dt, fields)
+			for dt, fields in (
+				("Bin", bin_fields),
+				("Purchase Order", {"company", "items", "status"}),
+				("Warehouse", {"company", "disabled", "is_group", "is_rejected_warehouse", "warehouse_type"}),
+			)
+		)
+	):
 		return
-	items = frappe.get_all("Sales Order Item", filters={"parent": ["in", list(orders)], "parenttype": "Sales Order",
-		"parentfield": "items", "name": ["in", list(lines)], "docstatus": 1, "delivered_by_supplier": 0},
-		fields=["parent", "name", *sorted(so_fields)], order_by="delivery_date, parent, idx", limit=0)
+	items = frappe.get_all(
+		"Sales Order Item",
+		filters={
+			"parent": ["in", list(orders)],
+			"parenttype": "Sales Order",
+			"parentfield": "items",
+			"name": ["in", list(lines)],
+			"docstatus": 1,
+			"delivered_by_supplier": 0,
+		},
+		fields=["parent", "name", *sorted(so_fields)],
+		order_by="delivery_date, parent, idx",
+		limit=0,
+	)
 	warehouses = {i.warehouse for i in items if i.warehouse}
 	if not warehouses:
 		return
-	companies = {w.name: w.company for w in frappe.get_list("Warehouse", filters={"name": ["in", list(warehouses)],
-		"disabled": 0, "is_group": 0, "is_rejected_warehouse": 0}, fields=["name", "company", "warehouse_type"],
-		limit=0) if w.warehouse_type != "Transit"}
+	companies = {
+		w.name: w.company
+		for w in frappe.get_list(
+			"Warehouse",
+			filters={
+				"name": ["in", list(warehouses)],
+				"disabled": 0,
+				"is_group": 0,
+				"is_rejected_warehouse": 0,
+			},
+			fields=["name", "company", "warehouse_type"],
+			limit=0,
+		)
+		if w.warehouse_type != "Transit"
+	}
 	groups = defaultdict(list)
-	no_returns = frappe.get_cached_value("Selling Settings", "Selling Settings", "dont_reserve_sales_order_qty_on_sales_return")
+	no_returns = frappe.get_cached_value(
+		"Selling Settings", "Selling Settings", "dont_reserve_sales_order_qty_on_sales_return"
+	)
 	for i in items:
-		if (i.warehouse in companies and companies[i.warehouse] == orders[i.parent]["company"]
-				and i.conversion_factor > 0 and i.stock_qty > 0 and i.item_code == lines[i.name]["item_code"]):
+		if (
+			i.warehouse in companies
+			and companies[i.warehouse] == orders[i.parent]["company"]
+			and i.conversion_factor > 0
+			and i.stock_qty > 0
+			and i.item_code == lines[i.name]["item_code"]
+		):
 			if not no_returns:
 				i.returned_qty = 0
 			groups[i.warehouse, i.item_code].append((i, lines[i.name]))
 	if not groups:
 		return
-	filters = {"warehouse": ["in", list(companies)], "item_code": ["in", list({code for _,code in groups})]}
+	filters = {"warehouse": ["in", list(companies)], "item_code": ["in", list({code for _, code in groups})]}
 	bins = frappe.get_list("Bin", filters=filters, fields=sorted(bin_fields), limit=0)
-	parents = {p.name: p for p in frappe.get_list("Purchase Order", filters={"docstatus": 1,
-		"company": ["in", list(set(companies.values()))], **{"items."+k: v for k,v in filters.items()}},
-		fields=["name", "company", "status"], distinct=True, limit=0)}
+	parents = {
+		p.name: p
+		for p in frappe.get_list(
+			"Purchase Order",
+			filters={
+				"docstatus": 1,
+				"company": ["in", list(set(companies.values()))],
+				**{"items." + k: v for k, v in filters.items()},
+			},
+			fields=["name", "company", "status"],
+			distinct=True,
+			limit=0,
+		)
+	}
 	purchases = defaultdict(list)
 	if parents:
 		# Trade POs link through the sourcing request, even when the original sale
 		# is closed or outside the picker. Never pool that order's dedicated supply.
-		trade = dict(frappe.db.sql("""SELECT o.purchase_order, o.parent FROM `tabDLP Sourcing Order` o
+		trade = dict(
+			frappe.db.sql(
+				"""SELECT o.purchase_order, o.parent FROM `tabDLP Sourcing Order` o
 			JOIN `tabDLP Sourcing Request` r ON r.name=o.parent
 			WHERE o.purchase_order IN %s AND r.source_type='Manual'
-			AND JSON_UNQUOTE(JSON_EXTRACT(r.payload, '$.allocation.detail'))='TradeOrder'""", (list(parents),)))
-		for po in frappe.get_all("Purchase Order Item", filters={**filters, "parent": ["in", list(parents)],
-				"parenttype": "Purchase Order", "parentfield": "items", "docstatus": 1, "delivered_by_supplier": 0},
-				fields=["parent", *sorted(po_fields)], limit=0):
+			AND JSON_UNQUOTE(JSON_EXTRACT(r.payload, '$.allocation.detail'))='TradeOrder'""",
+				(list(parents),),
+			)
+		)
+		for po in frappe.get_all(
+			"Purchase Order Item",
+			filters={
+				**filters,
+				"parent": ["in", list(parents)],
+				"parenttype": "Purchase Order",
+				"parentfield": "items",
+				"docstatus": 1,
+				"delivered_by_supplier": 0,
+			},
+			fields=["parent", *sorted(po_fields)],
+			limit=0,
+		):
 			if companies[po.warehouse] == parents[po.parent].company:
 				po.status = parents[po.parent].status
 				po.trade_request = trade.get(po.parent)
@@ -537,8 +811,11 @@ def trade_source(name, *, linked=False):
 	name = terms.plain(name)
 	_check(name, "按单采购请选择销售订单", "Elige el pedido de venta para esta compra")
 	order = _trade_sources(name, linked=linked).get(name)
-	_check(order, "销售订单无可申请的贸易明细或无权查看，请重新选择",
-		"El pedido no tiene partidas de reventa disponibles o no tienes acceso. Elige otro.")
+	_check(
+		order,
+		"销售订单无可申请的贸易明细或无权查看，请重新选择",
+		"El pedido no tiene partidas de reventa disponibles o no tienes acceso. Elige otro.",
+	)
 	return order
 
 
@@ -549,8 +826,11 @@ def trade_lines(order, rows):
 	for row in rows:
 		key = terms.plain(row.get("key"), required=True)
 		line = lines.pop(key, None)
-		_check(line and set(row) == {"key", "qty"}, "请勾选该销售订单的贸易明细，同一行不能重复勾选",
-			"Selecciona partidas de reventa de este pedido sin repetirlas.")
+		_check(
+			line and set(row) == {"key", "qty"},
+			"请勾选该销售订单的贸易明细，同一行不能重复勾选",
+			"Selecciona partidas de reventa de este pedido sin repetirlas.",
+		)
 		selected.append(dict(line, goods_type="Material", qty=row["qty"]))
 	return selected
 
@@ -559,18 +839,28 @@ def check_trade_qty(doc, state, order=None):
 	name = state["allocation"]["sales_order"]
 	_check(doc.source_type == "Manual" and doc.source_name == name)
 	order = order or trade_source(name, linked=True)
-	_check(order["crm_order_no"] == state["allocation"]["crm_order_no"],
-		"关联销售订单已变更，请核对原单", "El pedido vinculado cambió. Revisa el original.")
+	_check(
+		order["crm_order_no"] == state["allocation"]["crm_order_no"],
+		"关联销售订单已变更，请核对原单",
+		"El pedido vinculado cambió. Revisa el original.",
+	)
 	_trade_balances({name: order}, lock=True, exclude=doc.name)
 	lines = {line["key"]: line for line in order["lines"]}
 	for row in state["lines"]:
 		line = lines.pop(row["key"], None)
-		_check(line and line["item_code"] == row["source"]["item_code"] and line["uom"] == row["uom"]
+		_check(
+			line
+			and line["item_code"] == row["source"]["item_code"]
+			and line["uom"] == row["uom"]
 			and line["crm_order_item_id"] == row["source"]["crm_order_item_id"],
-			"销售订单明细已变更，请重新选择", "Las partidas del pedido cambiaron. Vuelve a seleccionarlas.")
-		_check(0 < row["qty"] <= line["available_qty"],
+			"销售订单明细已变更，请重新选择",
+			"Las partidas del pedido cambiaron. Vuelve a seleccionarlas.",
+		)
+		_check(
+			0 < row["qty"] <= line["available_qty"],
 			f"销售订单第 {line['idx']} 行本次最多可申请 {line['available_qty']:g} {line['uom']}，请核对数量",
-			f"Partida {line['idx']} del pedido. Puedes solicitar hasta {line['available_qty']:g} {line['uom']}.")
+			f"Partida {line['idx']} del pedido. Puedes solicitar hasta {line['available_qty']:g} {line['uom']}.",
+		)
 
 
 def assignment_label(state):
@@ -578,8 +868,11 @@ def assignment_label(state):
 		unit = route["unit"]
 		if state.get("service"):
 			return f"{_text('执行 BU', 'Unidad ejecutora')} · {unit} {unit_name(unit)}"
-		label = (GOODS[state["purchase_type"]][route["detail"]][1:] if route.get("detail")
-			else CATEGORIES[route["category"]])
+		label = (
+			GOODS[state["purchase_type"]][route["detail"]][1:]
+			if route.get("detail")
+			else CATEGORIES[route["category"]]
+		)
 		return f"{_text(*label)} · {unit} {_text(*UNITS[unit][1:])}"
 
 
@@ -587,20 +880,36 @@ def buyer_preview():
 	config = _settings()
 	matrix = config.get("assignments", {})
 	users = {u for rows in matrix.values() for modes in rows.values() for u in modes.values()}
-	names = {u: label for u, label in frappe.get_all("User", filters={"name": ["in", list(users) or [""]]},
-		fields=["name", "full_name"], as_list=True) if eligible_buyer(u)}
+	names = {
+		u: label
+		for u, label in frappe.get_all(
+			"User", filters={"name": ["in", list(users) or [""]]}, fields=["name", "full_name"], as_list=True
+		)
+		if eligible_buyer(u)
+	}
 	reg = _registry()
 	rules = reg.get("agency", {})
-	return dict(**_allocation_preview(config), buyers={kind: {unit: {mode: names.get(u) for mode, u in modes.items()}
-		for unit, modes in rows.items()} for kind, rows in matrix.items()},
+	return dict(
+		**_allocation_preview(config),
+		buyers={
+			kind: {unit: {mode: names.get(u) for mode, u in modes.items()} for unit, modes in rows.items()}
+			for kind, rows in matrix.items()
+		},
 		unit_labels=unit_labels(reg),
-		agency_ready=[unit for unit, rule in rules.items() if rule.get("enabled")
-			and rule["starts"] <= frappe.utils.today() and active(rule["signer"])])
+		agency_ready=[
+			unit
+			for unit, rule in rules.items()
+			if rule.get("enabled") and rule["starts"] <= frappe.utils.today() and active(rule["signer"])
+		],
+	)
 
 
 def execution_mode(unit, mode, agency_unit):
-	_check(mode in _modes(unit) and (not agency_unit or mode == agency.CENTER and agency_unit == unit),
-		"请选择适用的采购执行方，旧页面请先刷新", "Elige una modalidad válida. Actualiza la página si estaba abierta.")
+	_check(
+		mode in _modes(unit) and (not agency_unit or (mode == agency.CENTER and agency_unit == unit)),
+		"请选择适用的采购执行方，旧页面请先刷新",
+		"Elige una modalidad válida. Actualiza la página si estaba abierta.",
+	)
 	return mode
 
 
@@ -619,8 +928,11 @@ def assigned_buyer(state):
 
 def require_buyer(state):
 	user = assigned_buyer(state)
-	_check(eligible_buyer(user), "该执行方缺少有效经办人，请联系管理员检查采购分配规则",
-		"Falta un comprador autorizado para esta modalidad. Pide al administrador que lo configure en Compras.")
+	_check(
+		eligible_buyer(user),
+		"该执行方缺少有效经办人，请联系管理员检查采购分配规则",
+		"Falta un comprador autorizado para esta modalidad. Pide al administrador que lo configure en Compras.",
+	)
 	return user
 
 
@@ -631,19 +943,31 @@ def bind_company(doc, state, company, revision):
 
 	sub = state.get("submission") or {}
 	_allow(rec.can_quote(doc, state) and routes.scope_allows(company))
-	_check(doc.status == "Approved" and sub.get("submission_id") == revision and not doc.company
+	_check(
+		doc.status == "Approved"
+		and sub.get("submission_id") == revision
+		and not doc.company
 		and (state.get("decision") or {}).get("decision") == "Approve",
-		"请刷新并确认选商已通过", "Actualiza y revisa la aprobación del proveedor")
+		"请刷新并确认选商已通过",
+		"Actualiza y revisa la aprobación del proveedor",
+	)
 	demand.require_approved(doc, state)
 	if service := state.get("service"):
 		from .procurement_services import require_acceptor
+
 		require_acceptor(service["acceptor"], company)
 	agency.require_offer(doc, state)
-	_check(sub["snapshot"] == terms.selection(doc, state) and not doc.quotes,
-		"报价有变，请重新送审", "La cotización cambió. Solicita otra aprobación")
+	_check(
+		sub["snapshot"] == terms.selection(doc, state) and not doc.quotes,
+		"报价有变，请重新送审",
+		"La cotización cambió. Solicita otra aprobación",
+	)
 	route = routes.assignment(company, lock=True)
-	_check(route.get("enabled") and route.get("boss") and route.get("finance"),
-		"请先启用签约公司的订单审批路线", "Activa la ruta de aprobación de la empresa contratante")
+	_check(
+		route.get("enabled") and route.get("boss") and route.get("finance"),
+		"请先启用签约公司的订单审批路线",
+		"Activa la ruta de aprobación de la empresa contratante",
+	)
 	sub["routing"] = routing_snapshot(route, frappe.session.user)
 	sub["approved_terms"] = sub["snapshot"]
 	# The native order approval template requires a company for the receiving entity.

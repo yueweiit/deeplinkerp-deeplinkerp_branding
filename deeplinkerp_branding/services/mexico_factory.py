@@ -1,10 +1,10 @@
 """MES product ownership and the five Mexican factory warehouse branches."""
 
-from collections import defaultdict
-from dataclasses import dataclass
 import json
 import re
 import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass
 
 YUEWEI = "YUEWEI MX"
 MOLDES = "YW MOLDES"
@@ -18,13 +18,20 @@ BRANCHES = {
 	"mold": "Almacén de moldes 模具仓",
 }
 OLD_LABELS = {
-	"material": "INVENTARIO ALMACÉN GENERAL", "iml": "ALMACEN IML",
-	"semi_finished": "INVENTARIO SEMITERMINADO", "finished_goods": "INVENTARIO TERMINADO",
+	"material": "INVENTARIO ALMACÉN GENERAL",
+	"iml": "ALMACEN IML",
+	"semi_finished": "INVENTARIO SEMITERMINADO",
+	"finished_goods": "INVENTARIO TERMINADO",
 	"mold": "Almacén de moldes",
 }
 FAMILIES = {
-	"RAINBOW 2.0": YUEWEI, "WAVESHELL": YUEWEI, "ALTERNA": YUEWEI,
-	"TITANIO": MOLDES, "FANTASY": MOLDES, "SUPER CAPITAN": MOLDES, "BLINDAJE": MOLDES,
+	"RAINBOW 2.0": YUEWEI,
+	"WAVESHELL": YUEWEI,
+	"ALTERNA": YUEWEI,
+	"TITANIO": MOLDES,
+	"FANTASY": MOLDES,
+	"SUPER CAPITAN": MOLDES,
+	"BLINDAJE": MOLDES,
 }
 COMPANY_ROOT = {YUEWEI: "墨西哥仓库 - YWFM", MOLDES: "All Warehouses - MOLD"}
 
@@ -61,9 +68,11 @@ def normalize(text):
 PRODUCT_NAMES = {
 	"NFA4020": ("FANTASIA", "FANTASY", "骑士一代"),
 	"NFB4020": ("TITANIO", "骑士二代", "骑士2.0", "骑士 2.0"),
-	"NHA4030": ("SUPER CAPITAN", "超级队长"), "NBD4030": ("BLINDAJE", "圣殿"),
+	"NHA4030": ("SUPER CAPITAN", "超级队长"),
+	"NBD4030": ("BLINDAJE", "圣殿"),
 	"NBA4030": ("RAINBOW 2.0", "亮甲2.0", "亮甲 2.0"),
-	"NDN4030": ("ALTERNA", "幻甲"), "NWV4030": ("WAVESHELL", "薇武士"),
+	"NDN4030": ("ALTERNA", "幻甲"),
+	"NWV4030": ("WAVESHELL", "薇武士"),
 }
 
 
@@ -107,7 +116,9 @@ class FactoryCatalog:
 				match = self.stages[stage]
 				categories = {category for _, category in match}
 				if len(categories) == 1:
-					return self._resolve({product for product, _ in match}, categories.pop(), "MES 工序 " + stage)
+					return self._resolve(
+						{product for product, _ in match}, categories.pop(), "MES 工序 " + stage
+					)
 		products = self.components.get(code, set())
 		# A recipe proves consumption, not ownership of unallocated common stock.
 		# The material master must also designate this product or its line.
@@ -116,9 +127,15 @@ class FactoryCatalog:
 		if code.startswith("FL") and item_name:
 			name = normalize(item_name)
 			named = {p for p, names in PRODUCT_NAMES.items() if any(term in name for term in names)}
-			if "亮甲" in name and any(self.products.get(p) == YUEWEI and p in ("NBA4030", "NBB4030", "NBC4030") for p in products):
+			if "亮甲" in name and any(
+				self.products.get(p) == YUEWEI and p in ("NBA4030", "NBB4030", "NBC4030") for p in products
+			):
 				named.add("NBA4030")
-			if named and named & products and not any(term in name for term in ("通用", "共用", "UNIVERSAL", "GENERICO")):
+			if (
+				named
+				and named & products
+				and not any(term in name for term in ("通用", "共用", "UNIVERSAL", "GENERICO"))
+			):
 				return self._resolve(named | products, "material", "专用物料名称 " + item_name)
 		if not products and code.startswith("M") and item_group:
 			# Legacy molds omitted from active MES can still have a dedicated group
@@ -126,15 +143,26 @@ class FactoryCatalog:
 			family = code[:3]
 			if len(family) == 3 and item_group.upper().startswith(family):
 				series = {p for mold, ps in self.molds.items() if mold.startswith(family) for p in ps}
-				if any(self.names[p] in normalize(item_group) or any(alias in normalize(item_group) for alias in PRODUCT_NAMES.get(p, ())) for p in series):
+				if any(
+					self.names[p] in normalize(item_group)
+					or any(alias in normalize(item_group) for alias in PRODUCT_NAMES.get(p, ()))
+					for p in series
+				):
 					return self._resolve(series, "mold", "ERP 专用模具组 " + item_group)
-		if code.startswith("M") and (item_group.startswith("MIM ") or item_group == "MJ Molde模具/模架" and "模具" in item_name):
+		if code.startswith("M") and (
+			item_group.startswith("MIM ") or (item_group == "MJ Molde模具/模架" and "模具" in item_name)
+		):
 			return Assignment(category="mold", evidence="ERP 模具物料组，缺少货主依据")
-		return Assignment(evidence="共用物料，需实盘分量" if len({self.products.get(p) for p in products}) > 1 else "缺少货主依据")
+		return Assignment(
+			evidence="共用物料，需实盘分量"
+			if len({self.products.get(p) for p in products}) > 1
+			else "缺少货主依据"
+		)
 
 	def component_codes(self, company):
 		return frozenset(
-			code for code, products in self.components.items()
+			code
+			for code, products in self.components.items()
 			if any(self.products.get(product) == company for product in products)
 		)
 
@@ -151,19 +179,28 @@ class FactoryCatalog:
 
 def load_catalog():
 	import frappe
+
 	from .inventory_mes_client import read_projection
 
 	series = read_projection("inventory-products")
-	if not series or not all(any(row["name_es"].strip().upper() == key for row in series) for key in FAMILIES):
+	if not series or not all(
+		any(row["name_es"].strip().upper() == key for row in series) for key in FAMILIES
+	):
 		raise ValueError("MES 产品主档未完整返回")
 	drafts = []
-	for row in frappe.get_all("MES BOM Source Draft", filters={"current_source": 1, "company": ["in", tuple(SUFFIX)]},
-			fields=["payload"], limit_page_length=0):
+	for row in frappe.get_all(
+		"MES BOM Source Draft",
+		filters={"current_source": 1, "company": ["in", tuple(SUFFIX)]},
+		fields=["payload"],
+		limit_page_length=0,
+	):
 		drafts.extend(json.loads(row.payload))
 	return FactoryCatalog(series, drafts)
 
+
 def stock_catalog():
 	import frappe
+
 	from .inventory_mes_client import MesCatalogUnavailable
 
 	key = "mexico_factory_stock_catalog_v3"

@@ -61,7 +61,9 @@ def _sales():
 
 def pending_sales_orders():
 	"""One permission-checked set for the sidebar and the sales worklist."""
-	if "crm_integration" not in frappe.get_installed_apps() or not frappe.has_permission("Sales Order", "read"):
+	if "crm_integration" not in frappe.get_installed_apps() or not frappe.has_permission(
+		"Sales Order", "read"
+	):
 		return []
 	from crm_integration.crm_integration import finance_release as release
 

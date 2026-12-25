@@ -2,11 +2,12 @@ from frappe.model.document import Document
 
 
 class MexicoExpenseSource(Document):
-    def validate(self):
-        from deeplinkerp_branding.services.mexico_expenses import validate_managed_document
-        validate_managed_document(self)
+	def validate(self):
+		from deeplinkerp_branding.services.mexico_expenses import validate_managed_document
 
-    on_trash = validate
+		validate_managed_document(self)
 
-    def before_rename(self, *args, **kwargs):
-        self.validate()
+	on_trash = validate
+
+	def before_rename(self, *args, **kwargs):
+		self.validate()

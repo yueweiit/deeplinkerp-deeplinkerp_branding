@@ -103,10 +103,14 @@ def require_asset_setup(company, rows, *, require_location=False, capitalize=Fal
 	codes = {r.item_code for r in rows if r.item_code}
 	if not codes:
 		return
-	items = dict(frappe.get_all(
-		"Item", filters={"name": ["in", sorted(codes)], "is_fixed_asset": 1, "disabled": 0},
-		fields=["name", "asset_category"], as_list=True,
-	))
+	items = dict(
+		frappe.get_all(
+			"Item",
+			filters={"name": ["in", sorted(codes)], "is_fixed_asset": 1, "disabled": 0},
+			fields=["name", "asset_category"],
+			as_list=True,
+		)
+	)
 	check(
 		all(r.item_code in items for r in rows if capitalize or r.get("is_fixed_asset")),
 		"Select an enabled fixed asset item with an asset category before capitalization.",
@@ -127,23 +131,33 @@ def require_asset_setup(company, rows, *, require_location=False, capitalize=Fal
 			"Asset Category Account", {"parent": category, "company_name": company}, fields, as_dict=True
 		)
 		check(
-			accounts and all(accounts.values()) and frappe.db.count(
-				"Account", {"company": company, "disabled": 0, "is_group": 0, "name": ["in", list(accounts.values())]}
-			) == len(fields),
+			accounts
+			and all(accounts.values())
+			and frappe.db.count(
+				"Account",
+				{"company": company, "disabled": 0, "is_group": 0, "name": ["in", list(accounts.values())]},
+			)
+			== len(fields),
 			"Complete the asset category accounts for this company before purchasing a fixed asset.",
 		)
 	if require_location:
 		for location in {r.get("asset_location") for r in rows if r.item_code in items}:
-			check(location and frappe.db.exists("Location", {"name": location, "is_group": 0}),
-				"Select a storage location for each fixed asset before acceptance.")
+			check(
+				location and frappe.db.exists("Location", {"name": location, "is_group": 0}),
+				"Select a storage location for each fixed asset before acceptance.",
+			)
 	else:
-		check(frappe.db.exists("Location", {"is_group": 0}), "Create a storage location for fixed assets first.")
+		check(
+			frappe.db.exists("Location", {"is_group": 0}), "Create a storage location for fixed assets first."
+		)
 
 
 def validate_asset_setup(doc, method=None):
 	if doc.docstatus == 2 or doc.get("is_return") or (doc.doctype == PO and not doc.docstatus):
 		return
-	require_asset_setup(doc.company, doc.items, require_location=doc.doctype == PR or bool(doc.get("update_stock")))
+	require_asset_setup(
+		doc.company, doc.items, require_location=doc.doctype == PR or bool(doc.get("update_stock"))
+	)
 
 
 def validate_order(doc, method=None):

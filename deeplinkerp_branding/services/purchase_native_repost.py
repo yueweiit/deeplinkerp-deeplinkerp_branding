@@ -6,9 +6,6 @@ unchanged. Captured aliases keep their identity through audited trampolines.
 
 from __future__ import annotations
 
-from frappe import _ as _i18n
-
-
 import hashlib
 import json
 import re
@@ -22,6 +19,7 @@ from types import FunctionType
 from typing import TYPE_CHECKING
 
 import frappe
+from frappe import _ as _i18n
 from frappe.utils import flt
 
 from . import purchase_operation as operation
@@ -171,12 +169,15 @@ def protect_checkpoint(doc, method=None):
 	old = frappe.db.get_value("File", doc.name, fields, as_dict=True) if doc.name else None
 	references = [doc, old] if old else [doc]
 	if any(row.get("attached_to_field") == "dlp_freight_proof" for row in references) or (
-		old and old.file_url and doc.has_value_changed("is_private")
+		old
+		and old.file_url
+		and doc.has_value_changed("is_private")
 		and frappe.db.exists("File", {"file_url": old.file_url, "attached_to_field": "dlp_freight_proof"})
 	):
 		frappe.throw(_i18n("物流付款凭证须留存，请从财务退回的付款申请更换"), frappe.PermissionError)
 	if any(row.get("attached_to_doctype") == "DLP Maquila Request" for row in references):
 		from .maquila_requests import validate_proof
+
 		validate_proof(doc, old and old.attached_to_doctype)
 	# The native adapter always creates a new immutable checkpoint file. Its
 	# own old/new associations may safely deduplicate identical bytes or drop
@@ -223,6 +224,7 @@ class CheckpointFileBoundary:
 	def _protect_contract(self):
 		if frappe.conf.get("procurement_settlement_start") and not self.is_new():
 			from .procurement_contracts import protect_file
+
 			protect_file(self)
 
 	def validate(self):
@@ -309,17 +311,22 @@ def _gl_parent(doc):
 	from . import purchase_payment_service as service
 
 	if not (
-		doc.based_on == "Transaction" and doc.repost_only_accounting_ledgers
-		and doc.reposting_reference and doc.reposting_reference != doc.name
-		and not doc.recreate_stock_ledgers and not doc.recalculate_valuation_rate
+		doc.based_on == "Transaction"
+		and doc.repost_only_accounting_ledgers
+		and doc.reposting_reference
+		and doc.reposting_reference != doc.name
+		and not doc.recreate_stock_ledgers
+		and not doc.recalculate_valuation_rate
 		and not doc.via_landed_cost_voucher
 	):
 		return None
 	with service.current_reads():
 		parent = service._read("Repost Item Valuation", doc.reposting_reference)
 	if (
-		parent.docstatus != 1 or parent.based_on != "Item and Warehouse"
-		or parent.company != doc.company or parent.get(boundary.POINTER)
+		parent.docstatus != 1
+		or parent.based_on != "Item and Warehouse"
+		or parent.company != doc.company
+		or parent.get(boundary.POINTER)
 	):
 		operation.reject(_i18n("库存重算的总账子任务来源不一致"), "stock_repost_gl_parent_invalid")
 	return parent
@@ -331,10 +338,9 @@ def _native_gl_child(doc):
 	if not context:
 		return False
 	try:
-		if (
-			(doc.voucher_type, doc.voucher_no) not in context["expected"]
-			or doc.reposting_reference != context["parent"].name
-		):
+		if (doc.voucher_type, doc.voucher_no) not in context[
+			"expected"
+		] or doc.reposting_reference != context["parent"].name:
 			progress._reject("purchase_reversal_native_scope_expanded")
 		parent = _gl_parent(doc)
 		if parent is None or not _preserves_submitted_task(context["parent"], parent):
@@ -355,12 +361,15 @@ def _task_scopes(doc, *, allow_disabled_warehouses=False):
 		service._read("Item", doc.item_code, {"stock_uom", "is_stock_item"})
 		warehouse = service._read("Warehouse", doc.warehouse, {"company", "is_group", "disabled"})
 		if warehouse.company != doc.company:
-			operation.reject(_i18n("库存重算任务与仓库所属公司不一致"), "stock_repost_warehouse_company_mismatch")
+			operation.reject(
+				_i18n("库存重算任务与仓库所属公司不一致"), "stock_repost_warehouse_company_mismatch"
+			)
 		if warehouse.is_group:
 			operation.reject(_i18n("库存重算不能使用分组仓库"), "stock_repost_group_warehouse")
 		if warehouse.disabled and not allow_disabled_warehouses:
 			operation.reject(
-				_i18n("停用仓库仅允许范围未改变的已提交历史重算任务"), "stock_repost_disabled_warehouse",
+				_i18n("停用仓库仅允许范围未改变的已提交历史重算任务"),
+				"stock_repost_disabled_warehouse",
 			)
 		return (collect_repost_pair_scope(doc, allow_disabled_warehouses=allow_disabled_warehouses),), ()
 	if doc.based_on != "Transaction" or not doc.voucher_type or not doc.voucher_no:
@@ -368,7 +377,10 @@ def _task_scopes(doc, *, allow_disabled_warehouses=False):
 	source = service._read(doc.voucher_type, doc.voucher_no)
 	parent = _gl_parent(doc) if allow_disabled_warehouses else None
 	if parent is not None:
-		return (collect_boundary_scope(source, current=True, allow_disabled_warehouses=True),), (source, parent)
+		return (collect_boundary_scope(source, current=True, allow_disabled_warehouses=True),), (
+			source,
+			parent,
+		)
 	return tuple(boundary._scopes((source,), current=True, opaque=False)), (source,)
 
 
@@ -534,7 +546,8 @@ def _unowned(doc, native):
 				)
 				footprint = (
 					collect_repost_pair_scope(current, allow_disabled_warehouses=current.docstatus == 1)
-					if pending else None
+					if pending
+					else None
 				)
 				keys = (
 					boundary._scope_keys((footprint,), ())
@@ -553,9 +566,9 @@ def _unowned(doc, native):
 				if parent:
 					with service.current_reads():
 						source = service._read(current.voucher_type, current.voucher_no)
-				footprint = collect_boundary_scope(source, **(
-					{"current": True, "allow_disabled_warehouses": True} if parent else {}
-				))
+				footprint = collect_boundary_scope(
+					source, **({"current": True, "allow_disabled_warehouses": True} if parent else {})
+				)
 				scopes, sources = (footprint,), (source, parent) if parent else (source,)
 				with boundary.acquire(boundary._scope_keys(scopes, sources)):
 					boundary._check_pending(scopes, sources)
@@ -647,6 +660,7 @@ def repost(doc):
 
 def repost_gl(doc):
 	import erpnext
+
 	from . import purchase_payment_service as service
 	from .purchase_reversal_scope import MAX_VOUCHERS
 
@@ -654,7 +668,9 @@ def repost_gl(doc):
 	owner = progress.owner()
 	perpetual = erpnext.is_perpetual_inventory_enabled(doc.company)
 	separate = bool(
-		perpetual and doc.based_on == "Item and Warehouse" and not doc.repost_only_accounting_ledgers
+		perpetual
+		and doc.based_on == "Item and Warehouse"
+		and not doc.repost_only_accounting_ledgers
 		and frappe.db.get_single_value("Stock Reposting Settings", "enable_separate_reposting_for_gl")
 	)
 	if owner is not None or separate:
@@ -693,17 +709,38 @@ def repost_gl(doc):
 		# Native child creation catches Exception. Verify durable coverage before
 		# its caller can mark the parent Completed; old Completed/Skipped children
 		# cannot stand in for this run's missing queued work.
-		children = frappe.db.get_values("Repost Item Valuation", {
-			"reposting_reference": doc.name, "company": doc.company, "docstatus": 1,
-			"based_on": "Transaction", "repost_only_accounting_ledgers": 1, "status": "Queued",
-		}, ["voucher_type", "voucher_no", "recreate_stock_ledgers", "recalculate_valuation_rate",
-			"via_landed_cost_voucher"], as_dict=True, limit=MAX_VOUCHERS + 1, for_update=True)
-		covered = {(row.voucher_type, row.voucher_no) for row in children if not (
-			row.recreate_stock_ledgers or row.recalculate_valuation_rate or row.via_landed_cost_voucher
-		)}
+		children = frappe.db.get_values(
+			"Repost Item Valuation",
+			{
+				"reposting_reference": doc.name,
+				"company": doc.company,
+				"docstatus": 1,
+				"based_on": "Transaction",
+				"repost_only_accounting_ledgers": 1,
+				"status": "Queued",
+			},
+			[
+				"voucher_type",
+				"voucher_no",
+				"recreate_stock_ledgers",
+				"recalculate_valuation_rate",
+				"via_landed_cost_voucher",
+			],
+			as_dict=True,
+			limit=MAX_VOUCHERS + 1,
+			for_update=True,
+		)
+		covered = {
+			(row.voucher_type, row.voucher_no)
+			for row in children
+			if not (
+				row.recreate_stock_ledgers or row.recalculate_valuation_rate or row.via_landed_cost_voucher
+			)
+		}
 		if len(children) > MAX_VOUCHERS or not set(expected) <= covered or (creation and creation["invalid"]):
 			operation.reject(
-				_i18n("库存重算的总账子任务未完整创建，请核查后重试"), "stock_repost_gl_children_incomplete",
+				_i18n("库存重算的总账子任务未完整创建，请核查后重试"),
+				"stock_repost_gl_children_incomplete",
 			)
 		return result
 	finally:

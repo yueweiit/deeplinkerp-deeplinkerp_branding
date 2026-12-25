@@ -115,7 +115,11 @@ class SalesSummaryTests(unittest.TestCase):
 		self.docs["SO-1"] = NativeRow(name="SO-1", company="Company", docstatus=0, items=[], sales_team=[])
 		self.assertFalse(self.sales.get_sales_order_details("SO-1")["can_create_payment_entry"])
 		self.docs["SO-1"].docstatus = 1
-		with patch.object(self.frappe, "has_permission", side_effect=lambda doctype, permission, **kwargs: doctype != "Payment Entry"):
+		with patch.object(
+			self.frappe,
+			"has_permission",
+			side_effect=lambda doctype, permission, **kwargs: doctype != "Payment Entry",
+		):
 			self.assertFalse(self.sales.get_sales_order_details("SO-1")["can_create_payment_entry"])
 			with self.assertRaises(self.frappe.PermissionError):
 				self.sales.make_sales_order_payment_entry("SO-1")
@@ -126,7 +130,12 @@ class SalesSummaryTests(unittest.TestCase):
 		mapped = NativeRow(doctype="Payment Entry", name="new-payment-entry")
 		mapper = Mock(return_value=mapped)
 		modules = {}
-		for name in ("erpnext", "erpnext.accounts", "erpnext.accounts.doctype", "erpnext.accounts.doctype.payment_entry"):
+		for name in (
+			"erpnext",
+			"erpnext.accounts",
+			"erpnext.accounts.doctype",
+			"erpnext.accounts.doctype.payment_entry",
+		):
 			modules[name] = types.ModuleType(name)
 		modules["erpnext.accounts.doctype.payment_entry.payment_entry"] = types.ModuleType("payment_entry")
 		modules["erpnext.accounts.doctype.payment_entry.payment_entry"].get_payment_entry = mapper

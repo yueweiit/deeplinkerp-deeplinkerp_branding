@@ -18,7 +18,16 @@ from .purchase_repost_boundary import procurement_entry
 KEY = "demand_approval"
 GROUP_ROLE = "Group Purchase Demand Approver"
 PENDING, RETURNED, APPROVED = "Pending", "Returned", "Approved"
-HEADERS = ("name", "title", "company", "beneficiary_company", "group_request", "source_type", "due_date", "currency")
+HEADERS = (
+	"name",
+	"title",
+	"company",
+	"beneficiary_company",
+	"group_request",
+	"source_type",
+	"due_date",
+	"currency",
+)
 LINE_FIELDS = ("key", "item_code", "item_name", "specification", "qty", "uom", "goods_type")
 
 
@@ -28,8 +37,15 @@ def subject(doc):
 
 def basis(doc, state):
 	lines = [
-		[line.get("key"), line.get("item_code"), line.get("item_name"), line.get("specification"),
-			line.get("qty"), line.get("uom"), line.get("goods_type")]
+		[
+			line.get("key"),
+			line.get("item_code"),
+			line.get("item_name"),
+			line.get("specification"),
+			line.get("qty"),
+			line.get("uom"),
+			line.get("goods_type"),
+		]
 		for line in state["lines"]
 	]
 	data = [state.get("unit") or subject(doc), doc.title, doc.due_date, lines]
@@ -48,10 +64,12 @@ def basis(doc, state):
 
 def open_review(doc, state, *, trade_order=None):
 	"""Record one revision; old awards cannot authorize the new requisition."""
-	from .procurement_services import validate_lines
 	from .procurement_agency import mark_changed
+	from .procurement_services import validate_lines
+
 	if (state.get("allocation") or {}).get("sales_order"):
 		from .bu_procurement import check_trade_qty
+
 		check_trade_qty(doc, state, trade_order)
 	mark_changed(state)
 	validate_lines(state)
@@ -74,6 +92,7 @@ def open_review(doc, state, *, trade_order=None):
 	doc.eligible = 0
 	if state.get("execution"):
 		from .bu_procurement import require_buyer
+
 		state[KEY]["buyer"] = require_buyer(state)
 	people = routes.configured(doc, state, "demand")
 	if people:
@@ -90,23 +109,38 @@ def refresh_review(doc, state):
 
 
 def ready(doc, state):
-	return bool((state.get("unit") or subject(doc)) and doc.title and state["lines"] and all(
-		(l.get("item_code") or l.get("item_name") or (l.get("source") or {}).get("item_code"))
-		and (l.get("qty") or 0) > 0 and l["uom"] for l in state["lines"]
-	))
+	return bool(
+		(state.get("unit") or subject(doc))
+		and doc.title
+		and state["lines"]
+		and all(
+			(l.get("item_code") or l.get("item_name") or (l.get("source") or {}).get("item_code"))
+			and (l.get("qty") or 0) > 0
+			and l["uom"]
+			for l in state["lines"]
+		)
+	)
 
 
 def needs_review(doc, state):
 	# Previously submitted awards and real native quotes may finish. Unquoted ERP
 	# demands enter the new gate only when a buyer explicitly continues them.
-	return (not state.get(KEY) and doc.source_type in ("Manual", "Material Request")
-		and doc.eligible and doc.status == "Sourcing"
-		and not any(o.get("supplier_quotation") and o.get("by") for o in state["offers"]))
+	return (
+		not state.get(KEY)
+		and doc.source_type in ("Manual", "Material Request")
+		and doc.eligible
+		and doc.status == "Sourcing"
+		and not any(o.get("supplier_quotation") and o.get("by") for o in state["offers"])
+	)
 
 
 def approved(doc, state):
 	approval = state.get(KEY)
-	return not needs_review(doc, state) if not approval else approval["state"] == APPROVED and approval["basis"] == basis(doc, state)
+	return (
+		not needs_review(doc, state)
+		if not approval
+		else approval["state"] == APPROVED and approval["basis"] == basis(doc, state)
+	)
 
 
 def require_approved(doc, state):
@@ -121,14 +155,20 @@ def status(doc, state):
 	reviewer = (approval.get("decision") or {}).get("by")
 	if approval["state"] == PENDING:
 		if "approvers" in approval:
-			reviewer = next((u for u in approval["approvers"] if _reviewer_matches(doc, state, approval, u)), None)
+			reviewer = next(
+				(u for u in approval["approvers"] if _reviewer_matches(doc, state, approval, u)), None
+			)
 		else:
 			reviewer = assigned_reviewer(doc, approval)
 	return {
-		"state": approval["state"], "revision": approval["revision"],
-		"approver_name": _name(reviewer) if approval["state"] != PENDING or show_reviewer(subject(doc), reviewer) else None,
+		"state": approval["state"],
+		"revision": approval["revision"],
+		"approver_name": _name(reviewer)
+		if approval["state"] != PENDING or show_reviewer(subject(doc), reviewer)
+		else None,
 		"can_review": _reviewer_allowed(doc, state),
-		"unassigned": approval["state"] == PENDING and (not reviewer or original_requester(doc, state, reviewer)),
+		"unassigned": approval["state"] == PENDING
+		and (not reviewer or original_requester(doc, state, reviewer)),
 		"incomplete": approval["state"] != APPROVED and not ready(doc, state),
 		"reason": (approval.get("decision") or {}).get("reason"),
 		"origin": (approval.get("decision") or {}).get("source"),
@@ -165,16 +205,27 @@ def assignments(stage):
 		return {}
 	rows = frappe.qb.DocType(rec.REQUEST)
 	contains = CustomFunction("JSON_CONTAINS", ["document", "value", "path"])
-	query = frappe.qb.from_(rows).select(rows.name, rows.company, rows.beneficiary_company, rows.payload).where(
-		(rows.status == status) & (contains(rows.payload, json.dumps(user), f"$.{key}.approvers") == 1))
+	query = (
+		frappe.qb.from_(rows)
+		.select(rows.name, rows.company, rows.beneficiary_company, rows.payload)
+		.where(
+			(rows.status == status) & (contains(rows.payload, json.dumps(user), f"$.{key}.approvers") == 1)
+		)
+	)
 	if stage == "demand":
 		query = query.where(contains(rows.payload, json.dumps(PENDING), f"$.{key}.state") == 1)
-	return {row.name: subject(row) for row in query.run(as_dict=True) if in_scope(subject(row), user) or json.loads(row.payload).get("unit")}
+	return {
+		row.name: subject(row)
+		for row in query.run(as_dict=True)
+		if in_scope(subject(row), user) or json.loads(row.payload).get("unit")
+	}
 
 
 def eligible_user(company, user):
-	return bool(in_scope(company, user) and frappe.db.exists("User",
-		{"name": user, "enabled": 1, "user_type": "System User"}))
+	return bool(
+		in_scope(company, user)
+		and frappe.db.exists("User", {"name": user, "enabled": 1, "user_type": "System User"})
+	)
 
 
 def group_reviewer(user=None):
@@ -189,7 +240,13 @@ def in_scope(company, user=None):
 
 def _reviewer_allowed(doc, state, *, lock=False):
 	approval = state.get(KEY)
-	if not (approval and approval["state"] == PENDING and doc.status == "Sourcing" and not doc.eligible and ready(doc, state)):
+	if not (
+		approval
+		and approval["state"] == PENDING
+		and doc.status == "Sourcing"
+		and not doc.eligible
+		and ready(doc, state)
+	):
 		return False
 	return _reviewer_matches(doc, state, approval, frappe.session.user, lock=lock)
 
@@ -198,11 +255,14 @@ def _reviewer_matches(doc, state, approval, user, *, lock=False):
 	if "approvers" in approval:
 		if state.get("unit"):
 			from .bu_procurement import active
+
 			if not active(user) or not group_reviewer(user) or user not in approval["approvers"]:
 				return False
 		elif user not in approval["approvers"] or not eligible_user(subject(doc), user):
 			return False
-	elif not group_reviewer(user) and (not in_scope(subject(doc), user) or assigned_reviewer(doc, approval, lock=lock) != user):
+	elif not group_reviewer(user) and (
+		not in_scope(subject(doc), user) or assigned_reviewer(doc, approval, lock=lock) != user
+	):
 		return False
 	# Administrator can forward a named DingTalk request on behalf of its originator.
 	handoff = state.get("oa_handoff") or {}
@@ -256,8 +316,11 @@ def _award_names(doc, state):
 	from .bu_procurement import goods_award
 
 	named = goods_award(state)
-	return [_name(user) for user in state["submission"]["approvers"]
-		if (named or show_reviewer(subject(doc), user)) and rec.award_eligible(doc, state, user)]
+	return [
+		_name(user)
+		for user in state["submission"]["approvers"]
+		if (named or show_reviewer(subject(doc), user)) and rec.award_eligible(doc, state, user)
+	]
 
 
 def reviewers(doc, state, *, preview=False):
@@ -271,9 +334,13 @@ def reviewers(doc, state, *, preview=False):
 		if routing.get("rehearsal") or not show_reviewer(subject(doc), boss):
 			return []
 		route = routes.assignment(subject(doc))
-		if (route.get("enabled") and route.get("boss") == boss
-			and in_scope(subject(doc), boss) and not rec.selection_conflict(doc, state, boss)
-			and frappe.db.exists("User", {"name": boss, "enabled": 1, "user_type": "System User"})):
+		if (
+			route.get("enabled")
+			and route.get("boss") == boss
+			and in_scope(subject(doc), boss)
+			and not rec.selection_conflict(doc, state, boss)
+			and frappe.db.exists("User", {"name": boss, "enabled": 1, "user_type": "System User"})
+		):
 			return [_name(boss)]
 		return []
 	if preview:
@@ -283,20 +350,30 @@ def reviewers(doc, state, *, preview=False):
 			approval["approvers"] = people
 		if doc.get("ding_stage") == "ready":
 			state = {**state, "oa_handoff": {"originator_user_id": doc.get("originator")}}
-	elif approval.get("state") != PENDING or doc.status != "Sourcing" or doc.eligible or not ready(doc, state):
+	elif (
+		approval.get("state") != PENDING or doc.status != "Sourcing" or doc.eligible or not ready(doc, state)
+	):
 		return []
 	candidates = approval.get("approvers")
 	if candidates is None:
 		candidates = dict.fromkeys([assigned_reviewer(doc, approval), *_group_users()])
-	return [label for user in candidates if show_reviewer(subject(doc), user) and _reviewer_matches(doc, state, approval, user)
-		and (label := _name(user))]
+	return [
+		label
+		for user in candidates
+		if show_reviewer(subject(doc), user)
+		and _reviewer_matches(doc, state, approval, user)
+		and (label := _name(user))
+	]
 
 
 def quote_eligible(doc, user):
 	company = subject(doc)
-	return (show_reviewer(company, user) and eligible_user(company, user)
-		and routes.quote_operator(company, user) and (not doc.company or doc.company == company
-			or routes.scope_allows(doc.company, user)))
+	return (
+		show_reviewer(company, user)
+		and eligible_user(company, user)
+		and routes.quote_operator(company, user)
+		and (not doc.company or doc.company == company or routes.scope_allows(doc.company, user))
+	)
 
 
 def quote_names(doc, state, *, preview=False):
@@ -325,6 +402,7 @@ def progress(doc, state):
 	"""Only current revision facts, never the private quotation snapshot or routing payload."""
 	from .bu_procurement import assignment_label, trade_label
 	from .procurement_contracts import demand_contract
+
 	approval = state.get(KEY) or {}
 	preview = doc.get("ding_stage") == "ready" or needs_review(doc, state)
 
@@ -334,7 +412,9 @@ def progress(doc, state):
 
 	return {
 		"reviewers": reviewers(doc, state, preview=preview),
-		"buyers": [] if (state.get("service") or {}).get("executing_unit") else quote_names(doc, state, preview=True),
+		"buyers": []
+		if (state.get("service") or {}).get("executing_unit")
+		else quote_names(doc, state, preview=True),
 		"execution": state.get("execution"),
 		"assignment": assignment_label(state),
 		"contract": demand_contract(doc, state),
@@ -352,37 +432,67 @@ def progress(doc, state):
 def can_revise(doc, state):
 	approval = state.get(KEY)
 	user = frappe.session.user
-	return bool(approval and not state.get("service_work") and not state.get("shortage_selection") and user not in (None, "Guest") and not doc.orders and doc.status != "Ordered"
+	return bool(
+		approval
+		and not state.get("service_work")
+		and not state.get("shortage_selection")
+		and user not in (None, "Guest")
+		and not doc.orders
+		and doc.status != "Ordered"
 		and (approval["state"] == RETURNED or doc.source_type == "Manual")
 		and (state.get("unit") or in_scope(subject(doc)))
-		and (employee_owner(doc) or (routes.buyer() and rec.can_write() and rec.visible(doc)
-			and (not state.get("execution") or doc.owner == user or rec.can_quote(doc, state)))))
+		and (
+			employee_owner(doc)
+			or (
+				routes.buyer()
+				and rec.can_write()
+				and rec.visible(doc)
+				and (not state.get("execution") or doc.owner == user or rec.can_quote(doc, state))
+			)
+		)
+	)
 
 
 def employee_owner(doc):
 	from . import bu_procurement as bu
 
-	return bool(doc.source_type == "Manual" and doc.owner == frappe.session.user and (
-		routes.employee_company() == subject(doc) if subject(doc) else routes.staff() or bu.goods_applicant()))
+	return bool(
+		doc.source_type == "Manual"
+		and doc.owner == frappe.session.user
+		and (
+			routes.employee_company() == subject(doc)
+			if subject(doc)
+			else routes.staff() or bu.goods_applicant()
+		)
+	)
 
 
 def _summary(doc, state):
 	from . import procurement_agency
 	from .procurement_sourcing_queue import request_type
+
 	return {
 		**({"agency": procurement_agency.summary(state)} if state.get("agency") else {}),
 		**{k: doc.get(k) for k in (*HEADERS, "creation", "status")},
-		"demand_approval": status(doc, state), "unit": state.get("unit"),
-		"line_count": len(state["lines"]), "purchase_type": request_type(doc, state),
-		"service": state.get("service"), "currency": doc.get("currency"),
+		"demand_approval": status(doc, state),
+		"unit": state.get("unit"),
+		"line_count": len(state["lines"]),
+		"purchase_type": request_type(doc, state),
+		"service": state.get("service"),
+		"currency": doc.get("currency"),
 	}
 
 
 def pending_reviews(excluded=None, *, unavailable=None, stream="Goods"):
 	"""The badge, worklist and shortcuts use the same unpaginated approval scope."""
 	from .procurement_sourcing_queue import excluded_native
+
 	assigned = assignments("demand")
-	companies = set(frappe.get_all("Company", pluck="name")) if group_reviewer() else reviewer_companies() | (set(assigned.values()) - {None})
+	companies = (
+		set(frappe.get_all("Company", pluck="name"))
+		if group_reviewer()
+		else reviewer_companies() | (set(assigned.values()) - {None})
+	)
 	if not companies and not assigned:
 		return None
 	rows = []
@@ -392,11 +502,19 @@ def pending_reviews(excluded=None, *, unavailable=None, stream="Goods"):
 		excluded = excluded_native(unavailable=unavailable)
 	offset = 0
 	while True:
-		batch = frappe.get_all(rec.REQUEST, filters={"eligible": 0, "status": "Sourcing"},
-			or_filters=[["beneficiary_company", "in", sorted(companies) or [""]], ["company", "in", sorted(companies) or [""]],
-				["name", "in", list(assigned) or [""]]],
+		batch = frappe.get_all(
+			rec.REQUEST,
+			filters={"eligible": 0, "status": "Sourcing"},
+			or_filters=[
+				["beneficiary_company", "in", sorted(companies) or [""]],
+				["company", "in", sorted(companies) or [""]],
+				["name", "in", list(assigned) or [""]],
+			],
 			fields=[*HEADERS, "owner", "source_name", "creation", "status", "eligible", "payload"],
-			order_by="creation desc, name asc", limit_start=offset, limit_page_length=64)
+			order_by="creation desc, name asc",
+			limit_start=offset,
+			limit_page_length=64,
+		)
 		for doc in batch:
 			if doc.name in excluded or (subject(doc) not in companies and doc.name not in assigned):
 				continue
@@ -411,13 +529,16 @@ def pending_reviews(excluded=None, *, unavailable=None, stream="Goods"):
 
 def _review_lines(lines, specs):
 	from .procurement_source_kind import placeholder_item_code
+
 	for line in lines:
 		row = {k: line.get(k) for k in LINE_FIELDS}
 		raw = line.get("source") or {}
 		row["item_name"] = row["item_name"] or raw.get("item_name")
 		code = row["item_code"] or raw.get("item_code")
 		row["item_code"] = None if placeholder_item_code(code) else code
-		if not row["specification"] and (not line.get("item_code") or line["item_code"] == raw.get("item_code")):
+		if not row["specification"] and (
+			not line.get("item_code") or line["item_code"] == raw.get("item_code")
+		):
 			row["source_specification"] = specs.get(line["key"])
 		yield row
 
@@ -425,20 +546,38 @@ def _review_lines(lines, specs):
 @frappe.whitelist(methods=["GET"])
 def review_queue(start: int = 0, page_length: int = 30, stream: str = "Goods"):
 	from .procurement_sourcing_read import aligned_specs
+
 	if stream not in ("Goods", "Service") or start < 0 or not 1 <= page_length <= 100:
 		terms.fail("Invalid sourcing queue filters.")
 	unavailable = set()
 	pending = pending_reviews(unavailable=unavailable, stream=stream)
-	page = (pending or [])[start:start + page_length]
+	page = (pending or [])[start : start + page_length]
 	specs = aligned_specs(page)
 	rows = []
 	for doc, state in page:
 		ref = state.get("source_ref")
-		folio = ref.get("business_id") if isinstance(ref, dict) else doc.source_name if doc.source_type == "Material Request" else None
-		rows.append({**_summary(doc, state), "submitted_at": state[KEY].get("at"), "folio": folio,
-			"item_preview": list(_review_lines(state["lines"][:3], specs.get(doc.name, {})))})
-	return {"rows": rows, "has_more": len(pending or []) > start + page_length, "review_unavailable": bool(unavailable),
-		"review_count": len(pending) if pending is not None else None, "buyer": routes.buyer()}
+		folio = (
+			ref.get("business_id")
+			if isinstance(ref, dict)
+			else doc.source_name
+			if doc.source_type == "Material Request"
+			else None
+		)
+		rows.append(
+			{
+				**_summary(doc, state),
+				"submitted_at": state[KEY].get("at"),
+				"folio": folio,
+				"item_preview": list(_review_lines(state["lines"][:3], specs.get(doc.name, {}))),
+			}
+		)
+	return {
+		"rows": rows,
+		"has_more": len(pending or []) > start + page_length,
+		"review_unavailable": bool(unavailable),
+		"review_count": len(pending) if pending is not None else None,
+		"buyer": routes.buyer(),
+	}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -463,21 +602,28 @@ def decide(name: str, revision: str, decision: str, reason: str | None = None):
 	if doc.source_type == "OA" and (decision == APPROVED or state.get("oa_handoff")):
 		rec.assert_current(doc, state)
 		materials = (state.get("oa_handoff") or {}).get("materials") or {}
-		if decision == APPROVED and materials.get("pending") and any(not line["item_code"] for line in state["lines"]):
+		if (
+			decision == APPROVED
+			and materials.get("pending")
+			and any(not line["item_code"] for line in state["lines"])
+		):
 			terms.fail("请先核对原申请的物料编码、型号和单位")
 	if decision == APPROVED and doc.source_type == "Material Request" and state.get("shortage_selection"):
 		from .procurement_sourcing_shortages import check_approval
+
 		check_approval(doc, state)
 	if decision == APPROVED and state.get("execution"):
 		if doc.source_type == "Manual":
 			rec.assert_current(doc, state)
 		from .bu_procurement import require_buyer
+
 		approval["buyer"] = require_buyer(state)
 	approval["state"] = decision
 	approval["decision"] = {"source": "ERP", "by": frappe.session.user, "at": now(), "reason": reason}
 	doc.eligible = int(decision == APPROVED)
 	if doc.eligible and (state.get("service") or {}).get("executing_unit"):
 		from .procurement_internal_service import start
+
 		start(state, doc.currency)
 		doc.eligible = 0  # Never offer an internal assignment to the supplier-quotation APIs.
 	rec.persist(doc, state, "decide_demand", demand=approval)
@@ -493,6 +639,7 @@ def start_review(name: str, title: str | None = None):
 		terms.fail("This purchase demand already has a review or a supplier quotation.")
 	if doc.source_type == "Material Request":
 		from .procurement_sourcing_sources import confirm
+
 		return {"name": confirm(doc.source_name)}
 	doc.title = terms.plain(title or doc.title, required=True)
 	if not ready(doc, state):
@@ -505,8 +652,13 @@ def start_review(name: str, title: str | None = None):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
-def resubmit(name: str, revision: str, title: str | None = None, lines: list | str | None = None,
-		replace_lines: bool = False):
+def resubmit(
+	name: str,
+	revision: str,
+	title: str | None = None,
+	lines: list | str | None = None,
+	replace_lines: bool = False,
+):
 	"""The requester may revise quantity and purpose without re-entering the demand."""
 	doc, state = _load(name, lock=True)
 	approval = state.get(KEY)
@@ -535,7 +687,9 @@ def resubmit(name: str, revision: str, title: str | None = None, lines: list | s
 			line["specification"] = terms.plain(row["specification"], limit=8000)
 	removed = []
 	if replace_lines:
-		if not (seen and approval["state"] == RETURNED and (state.get("allocation") or {}).get("sales_order")):
+		if not (
+			seen and approval["state"] == RETURNED and (state.get("allocation") or {}).get("sales_order")
+		):
 			terms.fail("Keep at least one original line of the returned trade demand.")
 		removed = [line for line in state["lines"] if line["key"] not in seen]
 		state["lines"] = [line for line in state["lines"] if line["key"] in seen]
@@ -550,7 +704,9 @@ def resubmit(name: str, revision: str, title: str | None = None, lines: list | s
 	if doc.source_type == "OA":
 		rec.assert_current(doc, state)
 	open_review(doc, state)
-	rec.persist(doc, state, "submit_demand", demand=state[KEY], **({"removed_lines": removed} if removed else {}))
+	rec.persist(
+		doc, state, "submit_demand", demand=state[KEY], **({"removed_lines": removed} if removed else {})
+	)
 	return _review_details(doc, state)
 
 
@@ -562,6 +718,7 @@ def _load(name, *, lock=False):
 
 def _review_request(name, *, lock=False):
 	from .procurement_sourcing_queue import excluded_native
+
 	doc, state = _load(name, lock=lock)
 	if not _reviewer_allowed(doc, state, lock=lock) or doc.name in excluded_native():
 		terms.denied()
@@ -570,13 +727,21 @@ def _review_request(name, *, lock=False):
 
 def _review_details(doc, state):
 	from .procurement_sourcing_read import aligned_specs
+
 	ref = state.get("source_ref")
-	source = {"source_name": doc.source_name} if doc.source_type == "Material Request" and frappe.has_permission(
-		"Material Request", "read", doc.source_name) else {}
+	source = (
+		{"source_name": doc.source_name}
+		if doc.source_type == "Material Request"
+		and frappe.has_permission("Material Request", "read", doc.source_name)
+		else {}
+	)
 	if doc.source_type == "OA" and isinstance(ref, dict):
 		from .purchase_source_contract import dingtalk_approval_url
-		source = {"source_ref": {"business_id": ref.get("business_id")},
-			"source_url": dingtalk_approval_url(ref.get("process_instance_id"), identity=ref)}
+
+		source = {
+			"source_ref": {"business_id": ref.get("business_id")},
+			"source_url": dingtalk_approval_url(ref.get("process_instance_id"), identity=ref),
+		}
 	summary = _summary(doc, state)
 	return {
 		**summary,

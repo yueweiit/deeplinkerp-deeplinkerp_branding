@@ -28,8 +28,12 @@ def worklist():
 	_, rows = _project(with_locations=True)
 	unavailable = set()
 	reviews = demand.pending_reviews(unavailable=unavailable)
-	return {"rows": rows, "can_submit": rec.can_write(),
-		"review_count": len(reviews) if reviews is not None else None, "review_unavailable": bool(unavailable)}
+	return {
+		"rows": rows,
+		"can_submit": rec.can_write(),
+		"review_count": len(reviews) if reviews is not None else None,
+		"review_unavailable": bool(unavailable),
+	}
 
 
 def _requests(companies):
@@ -37,14 +41,25 @@ def _requests(companies):
 	scope = read._Scope(companies)
 	fields = scope.fields(MR)
 	line_fields = scope.fields(warehouse.ITEM, MR)
-	if not (frappe.has_permission(MR, "read") and {"company", "items", "material_request_type", "schedule_date"} <= fields
-			and {"qty", "item_code", "uom", "ordered_qty", "stock_qty"} <= line_fields):
+	if not (
+		frappe.has_permission(MR, "read")
+		and {"company", "items", "material_request_type", "schedule_date"} <= fields
+		and {"qty", "item_code", "uom", "ordered_qty", "stock_qty"} <= line_fields
+	):
 		terms.denied()
 	if not scope.companies:
 		return scope, {}
-	names = frappe.get_list(MR, filters={"docstatus": 1, "company": ["in", sorted(scope.companies)],
-		"material_request_type": ["in", sorted(warehouse.ISSUE_TYPES | {"Purchase"})],
-		"status": ["not in", sources.CLOSED]}, pluck="name", limit_page_length=0)
+	names = frappe.get_list(
+		MR,
+		filters={
+			"docstatus": 1,
+			"company": ["in", sorted(scope.companies)],
+			"material_request_type": ["in", sorted(warehouse.ISSUE_TYPES | {"Purchase"})],
+			"status": ["not in", sources.CLOSED],
+		},
+		pluck="name",
+		limit_page_length=0,
+	)
 	return scope, read._documents(MR, set(names))
 
 
@@ -52,22 +67,35 @@ def _open_orders(names):
 	"""Issue requests link to PO rows through their awarded supplier quotation rows."""
 	if not names:
 		return {}
-	items = frappe.db.sql("""SELECT o.parent, i.supplier_quotation_item, i.qty, i.received_qty
+	items = frappe.db.sql(
+		"""SELECT o.parent, i.supplier_quotation_item, i.qty, i.received_qty
 		FROM `tabDLP Sourcing Order` o
 		JOIN `tabPurchase Order` p ON p.name=o.purchase_order
 		JOIN `tabPurchase Order Item` i ON i.parent=p.name
 		WHERE o.parent IN %(names)s AND p.docstatus < 2 AND p.status NOT IN ('Closed', 'Completed')""",
-		{"names": names}, as_dict=True)
+		{"names": names},
+		as_dict=True,
+	)
 	return {(r.parent, r.supplier_quotation_item): max(0, flt(r.qty) - flt(r.received_qty)) for r in items}
 
 
 def _reserve(requests, rows, locked, required):
 	"""Reserve live orders first. A returned or superseded selection cannot hold up its replacement."""
-	records = frappe.db.get_values(rec.REQUEST, {"source_type": MR, "source_name": ["in", list(requests)]},
-		["name", "source_name", "source_version", "status", "payload"], as_dict=True,
-		order_by="creation desc, name", for_update=locked)
-	open_orders = _open_orders([r.name for r in records if r.status == "Ordered"
-		and requests[r.source_name].material_request_type != "Purchase"])
+	records = frappe.db.get_values(
+		rec.REQUEST,
+		{"source_type": MR, "source_name": ["in", list(requests)]},
+		["name", "source_name", "source_version", "status", "payload"],
+		as_dict=True,
+		order_by="creation desc, name",
+		for_update=locked,
+	)
+	open_orders = _open_orders(
+		[
+			r.name
+			for r in records
+			if r.status == "Ordered" and requests[r.source_name].material_request_type != "Purchase"
+		]
+	)
 	remaining = {row.key: row.qty for row in rows if row.qty}
 	active = set()
 	selections = []
@@ -80,7 +108,10 @@ def _reserve(requests, rows, locked, required):
 					key = line["key"]
 					if key in remaining:
 						remaining[key] -= open_orders.get((record.name, line["supplier_quotation_item"]), 0)
-		elif not state.get("shortage_selection") or (state.get(demand.KEY) or {}).get("state") != demand.RETURNED:
+		elif (
+			not state.get("shortage_selection")
+			or (state.get(demand.KEY) or {}).get("state") != demand.RETURNED
+		):
 			selections.append((record, state))
 	for record, state in selections:
 		# One approval covers all its selected lines. It cannot be quoted partially after replenishment.
@@ -113,7 +144,7 @@ def _project(*, companies=None, with_locations=False, required=None, locked=Fals
 	issues = [name for name, m in requests.items() if m.material_request_type != "Purchase"]
 	views = {}
 	for i in range(0, len(issues), 100):
-		views.update(warehouse.get_workspace(issues[i:i+100]))
+		views.update(warehouse.get_workspace(issues[i : i + 100]))
 	picks = {l.name: l for view in views.values() for l in view["lines"]}
 	items = [item for m in requests.values() for item in m.items]
 	prices = read._Prices(scope, [{"offers": [], "lines": items}])
@@ -123,7 +154,12 @@ def _project(*, companies=None, with_locations=False, required=None, locked=Fals
 
 	def priority(item):
 		mr = requests[item.parent]
-		return (str(item.schedule_date or mr.schedule_date or "9999-12-31"), str(mr.creation), mr.name, item.idx)
+		return (
+			str(item.schedule_date or mr.schedule_date or "9999-12-31"),
+			str(mr.creation),
+			mr.name,
+			item.idx,
+		)
 
 	# Filters are applied to these results, never to the pool sharing a balance.
 	for item in sorted(items, key=priority):
@@ -148,13 +184,30 @@ def _project(*, companies=None, with_locations=False, required=None, locked=Fals
 		if gross is not None and gross <= 0:
 			continue
 		source = views.get(mr.name, {}).get("source") or {}
-		row = frappe._dict(material_request=mr.name, key=item.name, company=mr.company,
+		row = frappe._dict(
+			material_request=mr.name,
+			key=item.name,
+			company=mr.company,
 			odt=mr.get("custom_odt") if "custom_odt" in headers else None,
-			product=source.get("product"), product_code=source.get("product_code"),
-			item_code=item.item_code, item_name=(item.item_name if "item_name" in fields else None) or prices.item_labels.get(item.item_code),
-			uom=item.uom, due_date=item.schedule_date if "schedule_date" in fields and item.schedule_date else mr.schedule_date,
-			pending=pending, available=available, reserved=0, qty=gross, issue=issue, purchase=purchase,
-			location=pick.location, warehouse=pick.get("display_warehouse"), bin=pick.get("display_bin"))
+			product=source.get("product"),
+			product_code=source.get("product_code"),
+			item_code=item.item_code,
+			item_name=(item.item_name if "item_name" in fields else None)
+			or prices.item_labels.get(item.item_code),
+			uom=item.uom,
+			due_date=item.schedule_date
+			if "schedule_date" in fields and item.schedule_date
+			else mr.schedule_date,
+			pending=pending,
+			available=available,
+			reserved=0,
+			qty=gross,
+			issue=issue,
+			purchase=purchase,
+			location=pick.location,
+			warehouse=pick.get("display_warehouse"),
+			bin=pick.get("display_bin"),
+		)
 		rows.append(row)
 	_reserve(requests, rows, locked, required)
 	rows = [r for r in rows if r.qty is None or r.qty > 0]
@@ -166,8 +219,10 @@ def _project(*, companies=None, with_locations=False, required=None, locked=Fals
 			locations[mr.company].append(row)
 	for group in locations.values():
 		# The warehouse reader scopes alternative locations to a single company.
-		lookups = [frappe._dict(row, parent=row.material_request, pick_state="short" if row.qty else "unlocated")
-			for row in group]
+		lookups = [
+			frappe._dict(row, parent=row.material_request, pick_state="short" if row.qty else "unlocated")
+			for row in group
+		]
 		warehouse._other_stock_locations(lookups, requests)
 		for row, lookup in zip(group, lookups, strict=True):
 			row.other_bins = lookup.get("other_bins", [])
@@ -183,14 +238,32 @@ def _stock_fingerprint(mr, lines):
 	else:
 		issued = {item.name: item.ordered_qty for item in mr.items}
 		if "mes_integration" in frappe.get_installed_apps():
-			from mes_integration.mes_integration.material_request import get_realtime_issued_stock_qty_by_mr_item
+			from mes_integration.mes_integration.material_request import (
+				get_realtime_issued_stock_qty_by_mr_item,
+			)
+
 			issued = get_realtime_issued_stock_qty_by_mr_item(keys)
-		balances = {(r.warehouse, r.item_code): r.actual_qty for r in frappe.get_all("Bin",
-			filters={"item_code": ["in", list({l["item_code"] for l in lines})],
-				"warehouse": ["in", list({l["warehouse"] for l in lines})]},
-			fields=["warehouse", "item_code", "actual_qty"])}
-		facts = {i.name: [i.qty, i.conversion_factor, issued.get(i.name, 0),
-			balances.get((warehouse._issue_location(mr, i), i.item_code))] for i in mr.items if i.name in keys}
+		balances = {
+			(r.warehouse, r.item_code): r.actual_qty
+			for r in frappe.get_all(
+				"Bin",
+				filters={
+					"item_code": ["in", list({l["item_code"] for l in lines})],
+					"warehouse": ["in", list({l["warehouse"] for l in lines})],
+				},
+				fields=["warehouse", "item_code", "actual_qty"],
+			)
+		}
+		facts = {
+			i.name: [
+				i.qty,
+				i.conversion_factor,
+				issued.get(i.name, 0),
+				balances.get((warehouse._issue_location(mr, i), i.item_code)),
+			]
+			for i in mr.items
+			if i.name in keys
+		}
 	return hashlib.sha256(rec.encode(facts).encode()).hexdigest()
 
 
@@ -201,7 +274,9 @@ def check_approval(doc, state):
 	lines, version = sources.shortage_lines(mr, {l["key"]: l["qty"] for l in state["lines"]})
 	if version != doc.source_version or state["shortage_selection"] != _stock_fingerprint(mr, lines):
 		if (frappe.local.lang or "").startswith("es"):
-			terms.fail("Cambió la demanda o el inventario. Devuelve la solicitud para recalcular el faltante.")
+			terms.fail(
+				"Cambió la demanda o el inventario. Devuelve la solicitud para recalcular el faltante."
+			)
 		terms.fail("需求或库存已变化，请退回，由采购按最新缺料数量重新提交。")
 
 
@@ -211,7 +286,9 @@ def submit(lines, contract=None):
 		terms.denied()
 	selected = defaultdict(dict)
 	for row in lines:
-		name, key, version = (terms.plain(row.get(field), required=True) for field in ("material_request", "key", "version"))
+		name, key, version = (
+			terms.plain(row.get(field), required=True) for field in ("material_request", "key", "version")
+		)
 		if key in selected[name] or set(row) != {"material_request", "key", "version"}:
 			terms.fail("Select each material request line only once.")
 		selected[name][key] = version
@@ -239,15 +316,21 @@ def submit(lines, contract=None):
 		state["shortage_selection"] = _stock_fingerprint(mr, chosen)
 		created.append(sources.save_shortage(mr, doc, state, chosen, basis))
 		if frappe.conf.get("procurement_settlement_start"):
-			from .procurement_contracts import declare, DEMAND
+			from .procurement_contracts import DEMAND, declare
+
 			if len(created) == 1:
 				evidence = declare(DEMAND, doc.name, contract)
 			else:
 				from .procurement_settlement import CONTRACT, record, store
+
 				another = record(CONTRACT, DEMAND, doc.name, lock=True)
 				if not another.is_new():
 					terms.fail("Review the existing contract.")
-				another.update(dict(source_kind=DEMAND, source_name=doc.name, choice=evidence.choice, proof=evidence.proof))
+				another.update(
+					dict(
+						source_kind=DEMAND, source_name=doc.name, choice=evidence.choice, proof=evidence.proof
+					)
+				)
 				store(another, "shared", original=evidence.record_key)
 	return {"requests": created, "count": len(lines)}
 

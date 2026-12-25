@@ -13,8 +13,17 @@ from .operations import COMPANIES, _allow, _check, _digest, _positive, _text
 
 PROCESS = "PROC-B5DDA7C9-FE83-4806-824B-4D56F1480C3E"
 ENTITIES = {n.upper(): c for c, n in COMPANIES.items()}
-ENTITIES.update({"YW MOLDES MX": "MX002", "UV IMPRESION MX": "MX004", "UV IMPRESIÓN MX": "MX004",
-	"IMPRISHOW": "MX007", "东莞意印派": "CN006", "YW TECH_AI悦为智能": "CN005", "AMIGOMART MX": "MX006"})
+ENTITIES.update(
+	{
+		"YW MOLDES MX": "MX002",
+		"UV IMPRESION MX": "MX004",
+		"UV IMPRESIÓN MX": "MX004",
+		"IMPRISHOW": "MX007",
+		"东莞意印派": "CN006",
+		"YW TECH_AI悦为智能": "CN005",
+		"AMIGOMART MX": "MX006",
+	}
+)
 
 
 def _cents(raw):
@@ -50,8 +59,14 @@ def project(record, scope):
 		name = str(_field(line, "费用承担主体") or "").strip()
 		co = ENTITIES.get(name.upper())
 		_allow(co in scope.companies or (not co and scope.admin))
-		rows.append(dict(co=co, entity=name, note=str(_field(line, "事项说明") or "")[:500],
-			amount=_cents(_field(line, "金额"))))
+		rows.append(
+			dict(
+				co=co,
+				entity=name,
+				note=str(_field(line, "事项说明") or "")[:500],
+				amount=_cents(_field(line, "金额")),
+			)
+		)
 	cur = str(_field(form, "币种", "name") or "")
 	cur = {"Peso比索": "MXN", "人民币": "CNY", "美元": "USD"}.get(cur, cur.upper())
 	_check(cur in ("MXN", "USD", "CNY"), "请核对原单币种", "Verifica la moneda de origen")
@@ -64,8 +79,15 @@ def project(record, scope):
 				if a.get("fileId") and a.get("fileName"):
 					proofs.append(dict(name=a["fileName"], key=_digest(str(a["fileId"]))))
 	approved = record["status"] == "COMPLETED" and str(record["result"]).lower() == "agree"
-	return dict(rows=rows, cur=cur, total=total, declared=_cents(declared) if declared else None,
-		proofs=proofs, approved=approved, stamp=str(record["updated_at"]))
+	return dict(
+		rows=rows,
+		cur=cur,
+		total=total,
+		declared=_cents(declared) if declared else None,
+		proofs=proofs,
+		approved=approved,
+		stamp=str(record["updated_at"]),
+	)
 
 
 def _record(number, scope):
@@ -75,15 +97,21 @@ def _record(number, scope):
 	_check(bool(re.fullmatch(r"[0-9]{15,32}", number)), "请填完整审批号", "Folio incompleto")
 	try:
 		with _oa_connection()._connection() as db, db.cursor() as cursor:
-			cursor.execute("""
+			cursor.execute(
+				"""
 				SELECT corp_id, process_instance_id, process_code, deleted_at, status, result, updated_at, form_component_values
 				FROM costing_read.approval_instances_v2 WHERE business_id = %s LIMIT 2
-			""", (number,))
+			""",
+				(number,),
+			)
 			hits = cursor.fetchall()
 	except Exception:
 		frappe.throw(_text("暂时无法读取审批，请稍后再试", "Origen no disponible. Inténtalo más tarde."))
-	_check(len(hits) == 1 and hits[0]["process_code"] == PROCESS and not hits[0]["deleted_at"],
-		"未找到唯一有效的 Gastos 原单", "No hay un folio único y vigente de Gastos")
+	_check(
+		len(hits) == 1 and hits[0]["process_code"] == PROCESS and not hits[0]["deleted_at"],
+		"未找到唯一有效的 Gastos 原单",
+		"No hay un folio único y vigente de Gastos",
+	)
 	return hits[0]
 
 
@@ -100,8 +128,11 @@ def _linked(doc, scope):
 	_allow(row["corp_id"] in corps)
 	current = project(row, scope)
 	saved = doc["oa"]
-	_check(current["approved"] and all(current[k] == saved[k] for k in ("rows", "cur", "total", "declared")),
-		"原单已变更或撤销，请核对入账记录", "El origen cambió o fue revocado. Revisa el registro.")
+	_check(
+		current["approved"] and all(current[k] == saved[k] for k in ("rows", "cur", "total", "declared")),
+		"原单已变更或撤销，请核对入账记录",
+		"El origen cambió o fue revocado. Revisa el registro.",
+	)
 	return row, url, current
 
 
@@ -122,12 +153,19 @@ def voucher(doc, scope, index):
 	proof = doc["oa"]["proofs"][index]
 	row, url, current = _linked(doc, scope)
 	_allow(proof in current["proofs"])
-	error = _text("凭证暂不可用，请在钉钉原单核对", "Comprobante no disponible. Consulta el original en DingTalk.")
+	error = _text(
+		"凭证暂不可用，请在钉钉原单核对", "Comprobante no disponible. Consulta el original en DingTalk."
+	)
 	try:
 		files = api.attachment_manifests(url, [row], exact=True)
-		matches = [f for f in files if f["corp_id"] == row["corp_id"]
+		matches = [
+			f
+			for f in files
+			if f["corp_id"] == row["corp_id"]
 			and f["process_instance_id"] == row["process_instance_id"]
-			and _digest(str(f["file_id"])) == proof["key"] and f["file_name"] == proof["name"]]
+			and _digest(str(f["file_id"])) == proof["key"]
+			and f["file_name"] == proof["name"]
+		]
 		if len(matches) != 1:
 			raise ValueError
 		manifest = matches[0]

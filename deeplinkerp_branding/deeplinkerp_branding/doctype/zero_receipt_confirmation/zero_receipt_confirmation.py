@@ -69,7 +69,8 @@ class ZeroReceiptConfirmation(Document):
 				if request.company != self.company or request.docstatus != 1:
 					frappe.throw(_("第 {0} 行物料需求单来源无效。").format(row.idx))
 				matching_items = [
-					request_item for request_item in request.items
+					request_item
+					for request_item in request.items
 					if request_item.item_code == row.item_code
 					and (not row.material_request_item or request_item.name == row.material_request_item)
 				]
@@ -79,7 +80,12 @@ class ZeroReceiptConfirmation(Document):
 					frappe.throw(_("第 {0} 行物料需求单明细无法唯一确定。").format(row.idx))
 				if not row.material_request_item:
 					row.material_request_item = matching_items[0].name
-			key = (row.item_code, row.target_warehouse, row.material_request or "", row.material_request_item or "")
+			key = (
+				row.item_code,
+				row.target_warehouse,
+				row.material_request or "",
+				row.material_request_item or "",
+			)
 			if key in seen:
 				frappe.throw(_("第 {0} 行物料、目标仓库和来源重复。").format(row.idx))
 			seen.add(key)

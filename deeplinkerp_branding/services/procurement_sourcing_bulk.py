@@ -30,7 +30,17 @@ def _match_id(doc, supplier, row):
 	name = terms.plain(row.get("name"), required=True, limit=8000)
 	spec = terms.plain(row.get("spec"), required=True, limit=8000)
 	# The spreadsheet, unrelated lines and actual supplier wording never enter the purchasing payload.
-	return hashlib.sha256(rec.encode([doc.company, demand.subject(doc) or json.loads(doc.payload).get("unit"), supplier, _normal(name), _normal(spec)]).encode()).hexdigest()
+	return hashlib.sha256(
+		rec.encode(
+			[
+				doc.company,
+				demand.subject(doc) or json.loads(doc.payload).get("unit"),
+				supplier,
+				_normal(name),
+				_normal(spec),
+			]
+		).encode()
+	).hexdigest()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -46,9 +56,14 @@ def find_matches(name: str, supplier: str, rows: list | str):
 		terms.denied()
 	asked = [_match_id(doc, supplier, row) for row in terms.rows(rows)]
 	# Return only codes already disclosed on this demand. History is scoped by service company too.
-	usable = {(l["item_code"], l["uom"]) for l in projected["lines"] if l["item_code"] and l["qty"] and l["uom"]}
-	history = frappe.get_all(rec.REQUEST, filters={"company": doc.company, "payload": ["like", '%"supplier_matches":%']},
-		fields=["company", "group_request", "beneficiary_company", "source_type", "source_name", "payload"])
+	usable = {
+		(l["item_code"], l["uom"]) for l in projected["lines"] if l["item_code"] and l["qty"] and l["uom"]
+	}
+	history = frappe.get_all(
+		rec.REQUEST,
+		filters={"company": doc.company, "payload": ["like", '%"supplier_matches":%']},
+		fields=["company", "group_request", "beneficiary_company", "source_type", "source_name", "payload"],
+	)
 	latest = {}
 	wanted = set(asked)
 	for record in scope.visible(history):
@@ -74,24 +89,41 @@ def _split_offers(doc, state, line, values, active):
 			terms.fail("The quotation changed. Refresh before replacing this price.")
 		qty = terms.number(part["qty"], "qty", positive=True)
 		stock_qty = Decimal(str(qty)) * Decimal(str(item["conversion_factor"]))
-		_check(not (whole and not qty.is_integer() or stock_whole and stock_qty % 1),
-			"该单位要求分配整数数量", "La unidad requiere cantidades enteras")
+		_check(
+			not ((whole and not qty.is_integer()) or (stock_whole and stock_qty % 1)),
+			"该单位要求分配整数数量",
+			"La unidad requiere cantidades enteras",
+		)
 		offers.append(api.checked_offer(doc, state, line, offer_id))
 		parts.append({"offer_id": offer_id, "qty": qty})
-	_check(len({o["supplier"] for o in offers}) == len(parts) >= 2,
-		"拆分数量请选择至少两家不同的供应商", "Elige al menos dos proveedores distintos")
-	_check(sum(Decimal(str(p["qty"])) for p in parts) == Decimal(str(line["qty"])),
-		"各供应商分配数量之和须等于本行采购数量", "La suma debe coincidir con la cantidad de compra de la línea")
+	_check(
+		len({o["supplier"] for o in offers}) == len(parts) >= 2,
+		"拆分数量请选择至少两家不同的供应商",
+		"Elige al menos dos proveedores distintos",
+	)
+	_check(
+		sum(Decimal(str(p["qty"])) for p in parts) == Decimal(str(line["qty"])),
+		"各供应商分配数量之和须等于本行采购数量",
+		"La suma debe coincidir con la cantidad de compra de la línea",
+	)
 	return offers, parts
 
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
-def save_offers(name: str, currency: str, rows: list | str, demand_revision: str | None = None,
-		selection_version: str | None = None, default_supplier: str | None = None,
-		quote_version: str | None = None, valid_until: str | None = None, price_source: str | None = None,
-		operation: str | None = None):
+def save_offers(
+	name: str,
+	currency: str,
+	rows: list | str,
+	demand_revision: str | None = None,
+	selection_version: str | None = None,
+	default_supplier: str | None = None,
+	quote_version: str | None = None,
+	valid_until: str | None = None,
+	price_source: str | None = None,
+	operation: str | None = None,
+):
 	doc, state = api._working(name, price_only=operation == "quote")
 	projected = read.detail(doc, state)
 	if not (doc.company or state.get("unit")) or "save_offer" not in projected["actions"]:
@@ -125,15 +157,23 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 			terms.fail("Confirm the material, quantity and unit before quoting.")
 		pick = assign or (matrix and row.get("selected") is True)
 		if "splits" in row:
-			if (operation != "select" or not pick or key in choices or row.keys() != {"key", "selected", "splits"}
-				or state.get("service") or doc.get("ding_stage") or "select_offer" not in projected["actions"]):
+			if (
+				operation != "select"
+				or not pick
+				or key in choices
+				or row.keys() != {"key", "selected", "splits"}
+				or state.get("service")
+				or doc.get("ding_stage")
+				or "select_offer" not in projected["actions"]
+			):
 				terms.fail("Invalid sourcing rows.")
 			choices[key], splits[key] = _split_offers(doc, state, line, row["splits"], active)
 			continue
 		if operation == "quote" and (pick or row.get("offer_id")):
 			terms.fail("Invalid sourcing rows.")
-		if operation == "select" and (not pick or not row.get("offer_id") or
-				row.keys() - {"key", "offer_id", "selected", "use_default"}):
+		if operation == "select" and (
+			not pick or not row.get("offer_id") or row.keys() - {"key", "offer_id", "selected", "use_default"}
+		):
 			terms.fail("Invalid sourcing rows.")
 		if pick and key in choices:
 			terms.fail("Select only one supplier per line.")
@@ -152,36 +192,57 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 		currencies.add(unit)
 		specific = terms.plain(row.get("supplier"))
 		expires = row.get("valid_until", valid_until) if matrix else valid_until
-		values = terms.offer_terms(specific or (default_supplier if assign else None), unit, row.get("rate"),
-			valid_until=None if assign else expires)
+		values = terms.offer_terms(
+			specific or (default_supplier if assign else None),
+			unit,
+			row.get("rate"),
+			valid_until=None if assign else expires,
+		)
 		source = terms.plain(row.get("price_source") or price_source) if matrix else None
 		if source:
 			from .supplier_quote import reference_prices
+
 			if source not in references:
 				references[source] = reference_prices(projected, source, lock=True)
 			reference = references[source]
 			price = reference["prices"].get(key)
-			if (not price or price["rate"] != values["rate"]
-				or any(reference[k] != values[k] for k in ("supplier", "currency", "valid_until"))):
+			if (
+				not price
+				or price["rate"] != values["rate"]
+				or any(reference[k] != values[k] for k in ("supplier", "currency", "valid_until"))
+			):
 				terms.fail("The native supplier quotation does not match the selected terms.")
-			values.update(price_source=reference["name"], price_source_item=price["item"],
-				price_source_version=reference["version"])
+			values.update(
+				price_source=reference["name"],
+				price_source_item=price["item"],
+				price_source_version=reference["version"],
+			)
 		if round(values["rate"], projected["quote_precision"]) != values["rate"]:
 			terms.fail("The unit price exceeds the precision of the supplier quotation.")
 		supplier = values["supplier"]
 		cell = (key, supplier, unit if matrix else None)
-		if cell in seen or (
-			supplier not in suppliers and _native("Supplier", supplier).name != supplier
-		):
+		if cell in seen or (supplier not in suppliers and _native("Supplier", supplier).name != supplier):
 			terms.fail("Use one price per material line and supplier.")
 		suppliers.add(supplier)
 		seen.add(cell)
-		if matrix and any(not old.get("superseded") and old["id"] not in inactive
-			and (old["line_key"], old["supplier"], old["currency"]) == (key, supplier, unit) for old in state["offers"]):
+		if matrix and any(
+			not old.get("superseded")
+			and old["id"] not in inactive
+			and (old["line_key"], old["supplier"], old["currency"]) == (key, supplier, unit)
+			for old in state["offers"]
+		):
 			# This is an entry form. Existing conditions must be revised explicitly on the demand.
 			terms.fail("The quotation changed. Refresh before replacing this price.")
-		offer, old_ids = api._record_offer(doc, state, key, demand_revision, values, batch=True,
-			expected_id=row.get("previous"), inactive=inactive)
+		offer, old_ids = api._record_offer(
+			doc,
+			state,
+			key,
+			demand_revision,
+			values,
+			batch=True,
+			expected_id=row.get("previous"),
+			inactive=inactive,
+		)
 		if old_ids is not None:
 			changes.append(offer)
 			replaced.extend(old_ids)
@@ -194,7 +255,9 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 		if row.get("remember") is True:
 			match = _match_id(doc, supplier, row)
 			if match in confirmed and confirmed[match]["code"] != line["item_code"]:
-				terms.fail("One supplier description cannot identify two item codes. Clear the conflicting match.")
+				terms.fail(
+					"One supplier description cannot identify two item codes. Clear the conflicting match."
+				)
 			confirmed[match] = {"code": line["item_code"], "uom": line["uom"]}
 	if choices:
 		complete = choices.keys() == lines.keys()
@@ -213,15 +276,28 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 			if plan:
 				state["supplier_plan"] = plan
 			recorded = selected + [o for o in changes if o["id"] not in ids]
-			rec.persist_user_terms(doc, state, "assign_suppliers", offers=recorded, selected=ids, replaces=replaced,
-				**({"splits": splits} if splits else {}))
+			rec.persist_user_terms(
+				doc,
+				state,
+				"assign_suppliers",
+				offers=recorded,
+				selected=ids,
+				replaces=replaced,
+				**({"splits": splits} if splits else {}),
+			)
 		return read.detail(doc, state)
 	memories = state.get("supplier_matches", {})
-	updates = {k: v for k, v in confirmed.items() if any(memories.get(k, {}).get(f) != x for f, x in v.items())}
+	updates = {
+		k: v for k, v in confirmed.items() if any(memories.get(k, {}).get(f) != x for f, x in v.items())
+	}
 	if changes or updates:
 		if updates:
-			state.setdefault("supplier_matches", {}).update({k: dict(v, at=now(), by=frappe.session.user) for k, v in updates.items()})
-		rec.persist_user_terms(doc, state, "save_offer", offers=changes, replaces=replaced, matches=list(updates))
+			state.setdefault("supplier_matches", {}).update(
+				{k: dict(v, at=now(), by=frappe.session.user) for k, v in updates.items()}
+			)
+		rec.persist_user_terms(
+			doc, state, "save_offer", offers=changes, replaces=replaced, matches=list(updates)
+		)
 	return read.detail(doc, state)
 
 
@@ -232,7 +308,9 @@ def _kind(line):
 	if line.get("goods_type") == "Mould":
 		return "Mould"
 	code = (line.get("source") or {}).get("item_code") or ""
-	if re.search(r"模具|\bmolde[s]?\b|\bmou?lds?\b", line.get("item_name") or "", re.I) or re.match(r"^M[A-Z]{2}\d", code, re.I):
+	if re.search(r"模具|\bmolde[s]?\b|\bmou?lds?\b", line.get("item_name") or "", re.I) or re.match(
+		r"^M[A-Z]{2}\d", code, re.I
+	):
 		return "Mould"
 	return "Material"
 
@@ -244,10 +322,13 @@ def _unit(value, conversions=None):
 		for unit in conversions:
 			if _normal(unit) == _normal(value):
 				return unit
-		equivalent = [u for u, factor in conversions.items() if piece and _normal(u) in PIECES and factor == 1]
+		equivalent = [
+			u for u, factor in conversions.items() if piece and _normal(u) in PIECES and factor == 1
+		]
 		return equivalent[0] if len(equivalent) == 1 else None
 	return frappe.db.exists("UOM", {"name": value, "enabled": 1}) or (
-		frappe.db.exists("UOM", {"name": "个：pieza", "enabled": 1}) if piece else None)
+		frappe.db.exists("UOM", {"name": "个：pieza", "enabled": 1}) if piece else None
+	)
 
 
 def _compact(value):
@@ -260,6 +341,7 @@ def _identity(line):
 
 def _compact_name(item):
 	from pypika import CustomFunction
+
 	replace = CustomFunction("REPLACE", ["field", "search", "value"])
 	return replace(replace(item.item_name, " ", ""), "　", "")
 
@@ -275,7 +357,11 @@ def _item_spec(row):
 def _group_identities(lines):
 	"""Only an existence check may cross Item permission boundaries. Never expose restricted codes."""
 	item = frappe.qb.DocType("Item")
-	names = {_compact(l["item_name"]) for l in lines if l["item_name"] and not l["item_code"] and _kind(l) == "Material"}
+	names = {
+		_compact(l["item_name"])
+		for l in lines
+		if l["item_name"] and not l["item_code"] and _kind(l) == "Material"
+	}
 	if not names:
 		return set()
 	fields = [item.item_name, item.description]
@@ -289,8 +375,16 @@ def _group_identities(lines):
 
 
 # A catalogue line may combine the material, model and colour in the name or split them across fields.
-_COLOURS = {"negro": "黑色", "blanco": "白色", "rojo": "红色", "rosa": "粉色",
-	"azul": "蓝色", "azulmarino": "藏蓝色", "verde": "绿色", "amarillo": "黄色"}
+_COLOURS = {
+	"negro": "黑色",
+	"blanco": "白色",
+	"rojo": "红色",
+	"rosa": "粉色",
+	"azul": "蓝色",
+	"azulmarino": "藏蓝色",
+	"verde": "绿色",
+	"amarillo": "黄色",
+}
 # Confirmed for this silicone case family only. Do not merge these shades in other catalogues.
 _CASE_GROUP = "nfl4030"
 _CASE_COLOURS = {"蓝色": "藏蓝色", "浅粉色": "粉色", "酒红色": "红色"}
@@ -301,7 +395,10 @@ def _variant(name, spec, group=""):
 	if not name:
 		return None
 	joined = name + ("-" + spec if spec else "")
-	case = re.fullmatch(r"(硅胶耳机保护套|硅胶耳机壳|耳机壳保护套|apple)?-?(airpods(?:pro)?\d+(?:/(?:pro)?\d+)*)-*(.*)", joined)
+	case = re.fullmatch(
+		r"(硅胶耳机保护套|硅胶耳机壳|耳机壳保护套|apple)?-?(airpods(?:pro)?\d+(?:/(?:pro)?\d+)*)-*(.*)",
+		joined,
+	)
 	if case and (case[1] not in (None, "apple") or "fundadesiliconaparaairpods" in _compact(group)):
 		# Keep Pro, generation ranges and thickness distinct. Headphones and accessories are not cases.
 		colour = case[3]
@@ -319,31 +416,63 @@ def _variant(name, spec, group=""):
 def _material_key(line):
 	# Only learn fully described, uncoded goods. A mould number belongs to a specific application.
 	name, spec, unit = (_normal(line.get(field)) for field in ("item_name", "specification", "uom"))
-	if (_kind(line) != "Material" or not unit or kinds.placeholder_item_code(name)
-		or kinds.placeholder_item_code(spec) or not kinds.placeholder_item_code((line.get("source") or {}).get("item_code"))):
+	if (
+		_kind(line) != "Material"
+		or not unit
+		or kinds.placeholder_item_code(name)
+		or kinds.placeholder_item_code(spec)
+		or not kinds.placeholder_item_code((line.get("source") or {}).get("item_code"))
+	):
 		return None
 	return hashlib.sha256(rec.encode([name, spec, "pcs" if unit in PIECES else unit]).encode()).hexdigest()
 
 
 def remember_material(state, line):
 	if identity := _material_key(line):
-		state.setdefault("material_matches", []).append({"identity": identity, "code": line["item_code"],
-			"key": line["key"], "by": frappe.session.user, "item_name": line["item_name"],
-			"specification": line["specification"], "uom": line["uom"]})
+		state.setdefault("material_matches", []).append(
+			{
+				"identity": identity,
+				"code": line["item_code"],
+				"key": line["key"],
+				"by": frappe.session.user,
+				"item_name": line["item_name"],
+				"specification": line["specification"],
+				"uom": line["uom"],
+			}
+		)
 
 
 def _managed_matches(identities=None):
 	"""Project catalogue mappings only. Keep the backing requisitions and operators private."""
 	rec.require_buyer()
-	marker = f'%"{next(iter(identities))}"%' if identities and len(identities) == 1 else '%"material_matches":%'
-	docs = frappe.get_all(rec.REQUEST, filters={"payload": ["like", marker]},
-		fields=["name", "company", "beneficiary_company", "group_request", "source_type", "source_name", "eligible", "payload"],
-		order_by="name")
+	marker = (
+		f'%"{next(iter(identities))}"%' if identities and len(identities) == 1 else '%"material_matches":%'
+	)
+	docs = frappe.get_all(
+		rec.REQUEST,
+		filters={"payload": ["like", marker]},
+		fields=[
+			"name",
+			"company",
+			"beneficiary_company",
+			"group_request",
+			"source_type",
+			"source_name",
+			"eligible",
+			"payload",
+		],
+		order_by="name",
+	)
 	scope = read._Scope({doc.company for doc in docs if doc.company})
 	if not {"item_name", "item_code", "description", "uom"} <= scope.fields(read.PO + " Item", read.PO):
 		terms.denied()
 	visible = [(doc, json.loads(doc.payload)) for doc in scope.visible(docs)]
-	codes = {m["code"] for _, state in visible for m in state.get("material_matches", []) if scope.allowed("Item", m["code"])}
+	codes = {
+		m["code"]
+		for _, state in visible
+		for m in state.get("material_matches", [])
+		if scope.allowed("Item", m["code"])
+	}
 	items = read._documents("Item", codes)
 	groups = {}
 	write, manager = rec.can_write(), rec.is_manager() or frappe.session.user == "Administrator"
@@ -356,12 +485,27 @@ def _managed_matches(identities=None):
 			item = items.get(entry["code"])
 			# Older entries refer to the line. Never relabel them from a revised specification.
 			line = entry if "item_name" in entry else lines.get(entry["key"])
-			if not item or not line or _material_key(line) != entry["identity"] or not scope.allowed("UOM", line["uom"]):
+			if (
+				not item
+				or not line
+				or _material_key(line) != entry["identity"]
+				or not scope.allowed("UOM", line["uom"])
+			):
 				continue
-			group = groups.setdefault((entry["identity"], entry["code"]), {
-				"item_name": line["item_name"], "specification": line["specification"], "uom": line["uom"],
-				"code": entry["code"], "label": item.item_name if "item_name" in scope.fields("Item") else None,
-				"count": 0, "companies": set(), "refs": [], "disabled": bool(item.disabled or not item.is_purchase_item)})
+			group = groups.setdefault(
+				(entry["identity"], entry["code"]),
+				{
+					"item_name": line["item_name"],
+					"specification": line["specification"],
+					"uom": line["uom"],
+					"code": entry["code"],
+					"label": item.item_name if "item_name" in scope.fields("Item") else None,
+					"count": 0,
+					"companies": set(),
+					"refs": [],
+					"disabled": bool(item.disabled or not item.is_purchase_item),
+				},
+			)
 			group["count"] += 1
 			group["companies"].add(demand.subject(doc))
 			if can_change and (manager or entry.get("by") == frappe.session.user):
@@ -439,20 +583,32 @@ def _update_matches(refs, code, current=None, current_state=None):
 			if code is None:
 				entries.pop(index)
 			else:
-				entries[index] = dict(entries[index], code=code, updated_by=frappe.session.user, updated_at=now())
+				entries[index] = dict(
+					entries[index], code=code, updated_by=frappe.session.user, updated_at=now()
+				)
 		if not entries:
 			state.pop("material_matches", None)
 		if name == current:
 			continue  # Save this request once, with its corrected line and approval revision.
 		previous = next(iter(changes.values()))
-		rec.persist(doc, state, "manage_material_match", previous=previous["code"], replacement=code,
-			identity=previous["identity"], keys=[m["key"] for m in changes.values()])
+		rec.persist(
+			doc,
+			state,
+			"manage_material_match",
+			previous=previous["code"],
+			replacement=code,
+			identity=previous["identity"],
+			keys=[m["key"] for m in changes.values()],
+		)
 
 
 def _corrections(doc, state, view, requested):
 	"""Read one permission-filtered memory snapshot for every line being replaced."""
-	previous = {terms.plain(r.get("key"), required=True): terms.plain(r["previous"], required=True)
-		for r in requested if r.get("previous")}
+	previous = {
+		terms.plain(r.get("key"), required=True): terms.plain(r["previous"], required=True)
+		for r in requested
+		if r.get("previous")
+	}
 	if not previous:
 		return {}
 	visible = {line["key"]: line for line in view["lines"]}
@@ -481,9 +637,17 @@ def _corrections(doc, state, view, requested):
 						refs.append(ref)
 						separate.add(group["code"])
 		version = [doc.name, str(doc.modified), view["demand_approval"]["revision"], key, previous[key], refs]
-		result[key] = (refs, {"can_remember": bool(identity), "count": len(refs), "remaining": remaining,
-			"saved_codes": sorted(separate), "has_quotes": any(not o.get("superseded") for o in state["offers"]),
-			"token": hashlib.sha256(rec.encode(version).encode()).hexdigest()})
+		result[key] = (
+			refs,
+			{
+				"can_remember": bool(identity),
+				"count": len(refs),
+				"remaining": remaining,
+				"saved_codes": sorted(separate),
+				"has_quotes": any(not o.get("superseded") for o in state["offers"]),
+				"token": hashlib.sha256(rec.encode(version).encode()).hexdigest(),
+			},
+		)
 	return result
 
 
@@ -492,7 +656,9 @@ def preview_material_correction(name: str, line_key: str, revision: str, previou
 	doc, state = rec.load_request(name, quote=True)
 	rec.require_write_scope(doc, state)
 	view = read.detail(doc, state)
-	impact = _corrections(doc, state, view, [{"key": line_key, "previous": terms.plain(previous, required=True)}])
+	impact = _corrections(
+		doc, state, view, [{"key": line_key, "previous": terms.plain(previous, required=True)}]
+	)
 	if view["demand_approval"]["revision"] != revision:
 		terms.fail("The purchase demand has changed. Open it again before confirming items.")
 	return impact[line_key][1]
@@ -503,8 +669,14 @@ def preview_material_correction(name: str, line_key: str, revision: str, previou
 @rec.atomic
 def correct_material_code(name: str, line_key: str, revision: str, previous: str, new_code: str, token: str):
 	# Already-open Desk pages send a single replacement without the batch preview fields.
-	row = dict(key=line_key, previous=terms.plain(previous, required=True), code=new_code, token=token,
-		mode="existing", confirmed=True)
+	row = dict(
+		key=line_key,
+		previous=terms.plain(previous, required=True),
+		code=new_code,
+		token=token,
+		mode="existing",
+		confirmed=True,
+	)
 	return _confirm_codes(name, [row], revision, single=True)
 
 
@@ -514,14 +686,17 @@ def _material_history(lines):
 	if not keys:
 		return {}
 	history = defaultdict(set)
-	for identity, code in frappe.db.sql("""
+	for identity, code in frappe.db.sql(
+		"""
 		SELECT DISTINCT m.fingerprint, m.item_code
 		FROM `tabDLP Sourcing Request` r
 		JOIN JSON_TABLE(r.payload, '$.material_matches[*]' COLUMNS (
 			fingerprint CHAR(64) PATH '$.identity', item_code VARCHAR(140) PATH '$.code'
 		)) m ON m.fingerprint IN %(keys)s
 		WHERE r.payload LIKE %(marker)s
-	""", {"keys": tuple(set(keys.values())), "marker": '%"material_matches":%'}):
+	""",
+		{"keys": tuple(set(keys.values())), "marker": '%"material_matches":%'},
+	):
 		history[identity].add(code)
 	return {key: history[k] for key, k in keys.items()}
 
@@ -564,13 +739,18 @@ def _keywords(line):
 
 def _related_items(lines, fields):
 	from pypika import Criterion
+
 	terms = {word for line in lines for word in _keywords(line)}
 	if not terms:
 		return []
 	item = frappe.qb.DocType("Item")
-	return (goods._catalogue_query("Material", fields)
+	return (
+		goods._catalogue_query("Material", fields)
 		.where(Criterion.any([_compact_name(item).like("%" + word + "%") for word in sorted(terms)[:36]]))
-		.orderby(item.name).limit(400).run(as_dict=True))
+		.orderby(item.name)
+		.limit(400)
+		.run(as_dict=True)
+	)
 
 
 def _similarity(line, row, words):
@@ -581,7 +761,12 @@ def _similarity(line, row, words):
 		return 0
 	model = re.match(r"[a-z]+[0-9][a-z0-9/.-]*", spec)
 	# Prefer the item itself over an accessory that only mentions the model in its description.
-	return hits * 2 + 4 * bool(model and model[0] in candidate) + 3 * candidate.startswith(name[:4]) + int(name in candidate)
+	return (
+		hits * 2
+		+ 4 * bool(model and model[0] in candidate)
+		+ 3 * candidate.startswith(name[:4])
+		+ int(name in candidate)
+	)
 
 
 def _catalogue(lines, pasted, *, suggest=False, history=None):
@@ -599,7 +784,9 @@ def _catalogue(lines, pasted, *, suggest=False, history=None):
 		codes = {pasted.get(l["key"]) or (l.get("source") or {}).get("item_code") for l in requested}
 		for line in requested:
 			codes.update(history.get(line["key"], ()))
-		condition = item.name.isin([v for v in codes if v] or [""]) | _compact_name(item).isin([_compact(n) for n in names] or [""])
+		condition = item.name.isin([v for v in codes if v] or [""]) | _compact_name(item).isin(
+			[_compact(n) for n in names] or [""]
+		)
 		items = goods._catalogue_query(kind, fields).where(condition).orderby(item.name).run(as_dict=True)
 		variants = {}
 		if suggest and kind == "Material":
@@ -611,8 +798,11 @@ def _catalogue(lines, pasted, *, suggest=False, history=None):
 		if not items:
 			continue
 		conversions = {r.name: {r.stock_uom: 1} for r in items}
-		for u in frappe.get_all("UOM Conversion Detail", filters={"parenttype":"Item", "parent":["in", list(conversions)]},
-			fields=["parent", "uom", "conversion_factor"]):
+		for u in frappe.get_all(
+			"UOM Conversion Detail",
+			filters={"parenttype": "Item", "parent": ["in", list(conversions)]},
+			fields=["parent", "uom", "conversion_factor"],
+		):
 			if u.conversion_factor:
 				conversions[u.parent][u.uom] = u.conversion_factor
 		for line in requested:
@@ -633,8 +823,10 @@ def _catalogue(lines, pasted, *, suggest=False, history=None):
 				priority = same or equivalent or row.name in previous or _normal(row.name) in direct
 				close = False
 				if variant and variant[0] == "case" and other and other[:2] == variant[:2]:
-					close = (_normal(row.item_group).split(" ", 1)[0] == _CASE_GROUP
-						and _CASE_COLOURS.get(variant[2]) == other[2])
+					close = (
+						_normal(row.item_group).split(" ", 1)[0] == _CASE_GROUP
+						and _CASE_COLOURS.get(variant[2]) == other[2]
+					)
 					priority = priority or close
 					rank = 1
 				elif not priority and variant and variant[0] == "case":
@@ -644,8 +836,15 @@ def _catalogue(lines, pasted, *, suggest=False, history=None):
 				if not priority and not rank and _normal(row.item_name) != _normal(line["item_name"]):
 					continue
 				unit = _unit(line["uom"], conversions[row.name])
-				match = {"code": row.name, "name": row.item_name, "spec": spec,
-					"unit": unit or row.stock_uom, "compatible": bool(unit), "same": same, "exact": bool(unit and same)}
+				match = {
+					"code": row.name,
+					"name": row.item_name,
+					"spec": spec,
+					"unit": unit or row.stock_uom,
+					"compatible": bool(unit),
+					"same": same,
+					"exact": bool(unit and same),
+				}
 				if unit and row.name in previous:
 					match["remembered"] = True
 				if equivalent:
@@ -656,7 +855,7 @@ def _catalogue(lines, pasted, *, suggest=False, history=None):
 					result[key].append(match)
 				else:
 					related.append((rank, match))
-			result[key].extend(m for _, m in sorted(related, key=lambda pair:-pair[0])[:12])
+			result[key].extend(m for _, m in sorted(related, key=lambda pair: -pair[0])[:12])
 	return result
 
 
@@ -674,12 +873,20 @@ def preview_codes(name: str, pasted: list | str | None = None):
 
 def _creation_rule(line, matches, known):
 	"""An inferred match needs an explicit override. Identical master data needs a distinct spec."""
-	if (_kind(line) != "Material" or not line["item_name"] or line["item_code"] or not line["uom"]
-		or not kinds.placeholder_item_code((line.get("source") or {}).get("item_code"))):
+	if (
+		_kind(line) != "Material"
+		or not line["item_name"]
+		or line["item_code"]
+		or not line["uom"]
+		or not kinds.placeholder_item_code((line.get("source") or {}).get("item_code"))
+	):
 		return None
 	exact = _identity(line) in known
-	suggestions = sorted((m["code"], bool(m.get("remembered"))) for m in matches
-		if m["same"] or m.get("variant") or m.get("case_shade") or m.get("remembered"))
+	suggestions = sorted(
+		(m["code"], bool(m.get("remembered")))
+		for m in matches
+		if m["same"] or m.get("variant") or m.get("case_shade") or m.get("remembered")
+	)
 	if exact and not any(m["same"] for m in matches):
 		return None  # No access to the matching master, or it is disabled.
 	if not suggestions:
@@ -697,12 +904,18 @@ def _new_material(line, row):
 
 def code_preview(view, pasted=None, changes=None):
 	changes = changes or {}
-	if not changes and not {"confirm_item", "correct_request", "continue_purchase"}.intersection(view["actions"]):
+	if not changes and not {"confirm_item", "correct_request", "continue_purchase"}.intersection(
+		view["actions"]
+	):
 		terms.denied()
 	choices = {terms.plain(r.get("key"), required=True): r for r in pasted or []}
 	entries = {key: terms.plain(r["code"], required=True) for key, r in choices.items() if r.get("code")}
-	lines = [dict(l, item_code=None) if l["key"] in changes else
-		dict(l, specification=l.get("display_specification") or l["specification"]) for l in view["lines"]]
+	lines = [
+		dict(l, item_code=None)
+		if l["key"] in changes
+		else dict(l, specification=l.get("display_specification") or l["specification"])
+		for l in view["lines"]
+	]
 	history = _material_history(lines)
 	catalogue = _catalogue(lines, entries, suggest=True, history=history)
 	known = _group_identities(lines)
@@ -718,9 +931,18 @@ def code_preview(view, pasted=None, changes=None):
 			if line["uom"] not in units:
 				units[line["uom"]] = _unit(line["uom"])
 			unit = units[line["uom"]]
-		row = {"key": key, "code": code, "matches": matches, "unit": unit,
-			"can_create": bool(unit and not rule), "can_remember": key in history, "kind": _kind(line),
-			"known": registered or bool(rule), "needs_detail": registered, "can_override": bool(unit and rule)}
+		row = {
+			"key": key,
+			"code": code,
+			"matches": matches,
+			"unit": unit,
+			"can_create": bool(unit and not rule),
+			"can_remember": key in history,
+			"kind": _kind(line),
+			"known": registered or bool(rule),
+			"needs_detail": registered,
+			"can_override": bool(unit and rule),
+		}
 		if key in changes:
 			row["impact"] = changes[key][1]
 		choice = choices.get(key, {})
@@ -732,8 +954,13 @@ def code_preview(view, pasted=None, changes=None):
 					row["override"] = rule
 		result.append(row)
 	generate = any(r["unit"] for r in result)
-	groups = frappe.get_list("Item Group", filters={"is_group": 0, "name": ["like", "FL %"]},
-		pluck="name", limit_page_length=2) if generate and frappe.has_permission("Item Group", "read") else []
+	groups = (
+		frappe.get_list(
+			"Item Group", filters={"is_group": 0, "name": ["like", "FL %"]}, pluck="name", limit_page_length=2
+		)
+		if generate and frappe.has_permission("Item Group", "read")
+		else []
+	)
 	first = goods._next_number() if generate else None
 	planned = {}
 	if any(r.get("extra_spec") for r in choices.values()):
@@ -752,9 +979,12 @@ def code_preview(view, pasted=None, changes=None):
 		if unit != row["unit"]:
 			terms.fail("Check the purchase unit before confirming the item.")
 		row.update(proposed=code, new_spec=target["specification"])
-	return {"lines": result, "next_number": first,
+	return {
+		"lines": result,
+		"next_number": first,
 		"default_group": groups[0] if len(groups) == 1 else None,
-		"revision": (view["demand_approval"] or {}).get("revision") or view["source_version"]}
+		"revision": (view["demand_approval"] or {}).get("revision") or view["source_version"],
+	}
 
 
 def apply_codes(doc, state, rows, *, corrections=None, single=False):
@@ -834,7 +1064,9 @@ def apply_codes(doc, state, rows, *, corrections=None, single=False):
 			change.update(item_group=group.name, specification=line["specification"])
 		changes.append(change)
 		manual = row.get("mode") == "existing" and row.get("automatic") is not True
-		remember = key in corrections or ((manual or row.get("override")) and row.get("remember", True) is True)
+		remember = key in corrections or (
+			(manual or row.get("override")) and row.get("remember", True) is True
+		)
 		if remember and (identity := _material_key(line)):
 			saved, refs, _ = memories.setdefault(identity, (line, [], change))
 			if saved["item_code"] != code:
@@ -874,10 +1106,20 @@ def _confirm_codes(name, rows, revision, *, single=False):
 	view = read.detail(doc, state)
 	corrections = _corrections(doc, state, view, rows)
 	assign = len(corrections) < len(rows)
-	if (state.get("service") or doc.orders or doc.source_type == read.MR
-		or not state.get(demand.KEY) or revision != state[demand.KEY]["revision"]
-		or (assign and (doc.status not in ("Sourcing", "Rejected")
-			or not {"confirm_item", "correct_request"}.intersection(view["actions"])))):
+	if (
+		state.get("service")
+		or doc.orders
+		or doc.source_type == read.MR
+		or not state.get(demand.KEY)
+		or revision != state[demand.KEY]["revision"]
+		or (
+			assign
+			and (
+				doc.status not in ("Sourcing", "Rejected")
+				or not {"confirm_item", "correct_request"}.intersection(view["actions"])
+			)
+		)
+	):
 		terms.fail("The purchase demand has changed. Open it again before confirming items.")
 	rec.assert_current(doc, state)
 	changes = apply_codes(doc, state, rows, corrections=corrections, single=single)
@@ -885,5 +1127,7 @@ def _confirm_codes(name, rows, revision, *, single=False):
 	state["participants"] = sorted({*state["participants"], frappe.session.user})
 	action = "correct_material_code" if recode else "confirm_item"
 	updated = sum(c.get("updated_matches", 0) for c in changes)
-	rec.persist_user_terms(doc, state, action, changes=changes, updated_matches=updated, demand=state[demand.KEY])
+	rec.persist_user_terms(
+		doc, state, action, changes=changes, updated_matches=updated, demand=state[demand.KEY]
+	)
 	return read.detail(doc, state)

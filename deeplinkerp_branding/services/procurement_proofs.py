@@ -43,6 +43,7 @@ def _request_access(name):
 		demand._review_request(name)
 		return False
 	from .procurement_group import can_view_award
+
 	if can_view_award(doc, state) and not routes.buyer():
 		return False
 	rec.load_request(name)

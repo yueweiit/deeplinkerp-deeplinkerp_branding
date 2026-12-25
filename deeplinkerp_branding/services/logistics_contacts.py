@@ -101,7 +101,9 @@ def change_status(name: str, modified: str, action: str):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if action == "delete":
 		doc.check_permission("delete")
-		if any(frappe.db.exists("DLP Shipment", {field: current.snapshot}) for field in ("origin", "destination")):
+		if any(
+			frappe.db.exists("DLP Shipment", {field: current.snapshot}) for field in ("origin", "destination")
+		):
 			frappe.throw(_("物流单已使用此地址，请停用而非删除"))
 		doc.delete()
 	else:

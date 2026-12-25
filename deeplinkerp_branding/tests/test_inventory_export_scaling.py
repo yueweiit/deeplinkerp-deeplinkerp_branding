@@ -59,10 +59,16 @@ def test_large_category_export_uses_streaming_and_keeps_all_rows(monkeypatch, ca
 	def groups():
 		for index in range(service.EXPORT_STREAM_THRESHOLD + 1):
 			yield {
-				"item_code": f"ITEM-{index}", "item_name": "Item", "warehouse": "W",
-				"actual_qty": 1, "difference_qty": None, "stock_uom": "kg",
-				"bom_usage_status": "unused", "inventory_status": "无参考快照",
-				"item_group": "PROCESS-LEAF", "display_item_group": "PRODUCT-A",
+				"item_code": f"ITEM-{index}",
+				"item_name": "Item",
+				"warehouse": "W",
+				"actual_qty": 1,
+				"difference_qty": None,
+				"stock_uom": "kg",
+				"bom_usage_status": "unused",
+				"inventory_status": "无参考快照",
+				"item_group": "PROCESS-LEAF",
+				"display_item_group": "PRODUCT-A",
 				"color": "Negro",
 				"company": "C1" if index % 2 == 0 else "C2",
 				"locations": [
@@ -95,9 +101,13 @@ def test_large_category_export_uses_streaming_and_keeps_all_rows(monkeypatch, ca
 @pytest.mark.parametrize("category", list(service.CATEGORY_DEFINITIONS))
 def test_cross_company_export_keeps_same_item_in_two_companies_as_separate_rows(monkeypatch, category):
 	monkeypatch.setattr(service, "frappe", None)
-	groups = [{"item_code": "I1", "warehouse": "WA", "company": "C1", "actual_qty": 2, "stock_uom": "kg"},
-		{"item_code": "I1", "warehouse": "WB", "company": "C2", "actual_qty": 3, "stock_uom": "kg"}]
-	content = service.build_categorized_inventory_xlsx({"category": category, "all_companies": True, "groups": groups})
+	groups = [
+		{"item_code": "I1", "warehouse": "WA", "company": "C1", "actual_qty": 2, "stock_uom": "kg"},
+		{"item_code": "I1", "warehouse": "WB", "company": "C2", "actual_qty": 3, "stock_uom": "kg"},
+	]
+	content = service.build_categorized_inventory_xlsx(
+		{"category": category, "all_companies": True, "groups": groups}
+	)
 	sheet = load_workbook(BytesIO(content)).active
 	colored = category in service.COLOR_INVENTORY_CATEGORIES
 	company_column = 5 if colored else 3

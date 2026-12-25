@@ -60,14 +60,27 @@ class MainSiteLaneTests(unittest.TestCase):
 	def test_rq_history_failure_persists_exact_pair_and_all_callers_share_guard(self):
 		lane = self.module()
 		self.assertTrue(hasattr(lane, "observe_rq_history"), "Durable shared history observation required")
-		base = {"queues": {}, "intermediate": {}, "registries": {}, "workers": {}, "jobs": {}, "executions": {}, "historical_orphans": {}}
+		base = {
+			"queues": {},
+			"intermediate": {},
+			"registries": {},
+			"workers": {},
+			"jobs": {},
+			"executions": {},
+			"historical_orphans": {},
+		}
 		unknown = copy.deepcopy(base)
 		unknown["registries"] = {"finished:bench:short": [["unknown-history", 1.0]]}
 		unknown["historical_orphans"] = copy.deepcopy(unknown["registries"])
 		with tempfile.TemporaryDirectory() as directory:
 			root = Path(directory)
-			with patch.object(lane, "main_rq_snapshot", side_effect=[base, unknown]), self.assertRaisesRegex(AssertionError, "HOLD"):
-				lane.wait_main_drain("image", "build", evidence_root=root, phase="drain-before-auth", timeout=0)
+			with (
+				patch.object(lane, "main_rq_snapshot", side_effect=[base, unknown]),
+				self.assertRaisesRegex(AssertionError, "HOLD"),
+			):
+				lane.wait_main_drain(
+					"image", "build", evidence_root=root, phase="drain-before-auth", timeout=0
+				)
 			path = root / "rq-history-drain-before-auth.json"
 			audit = json.loads(path.read_bytes())
 			self.assertEqual((audit["before"], audit["after"]), (base, unknown))
@@ -83,11 +96,23 @@ class MainSiteLaneTests(unittest.TestCase):
 
 	def test_main_rq_drain_still_waits_for_main_and_rejects_unknown_live(self):
 		lane = self.module()
-		base = {"queues": {"bench:short": []}, "intermediate": {}, "registries": {}, "workers": {}, "jobs": {}, "executions": {}, "historical_orphans": {}}
+		base = {
+			"queues": {"bench:short": []},
+			"intermediate": {},
+			"registries": {},
+			"workers": {},
+			"jobs": {},
+			"executions": {},
+			"historical_orphans": {},
+		}
 		for job in ("deeplinkerp.com||pending", "unknown-live"):
 			live = copy.deepcopy(base)
 			live["queues"]["bench:short"] = [job]
-			with self.subTest(job=job), patch.object(lane, "main_rq_snapshot", side_effect=[base, live, base]), patch.object(lane.time, "sleep") as sleep:
+			with (
+				self.subTest(job=job),
+				patch.object(lane, "main_rq_snapshot", side_effect=[base, live, base]),
+				patch.object(lane.time, "sleep") as sleep,
+			):
 				if job.startswith("unknown"):
 					with self.assertRaisesRegex(AssertionError, "Unknown"):
 						lane.wait_main_drain("image", "build")

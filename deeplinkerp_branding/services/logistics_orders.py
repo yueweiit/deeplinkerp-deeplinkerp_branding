@@ -77,7 +77,9 @@ def check_cargo(doc, strict=False):
 		if row.kind == "样品":
 			if not row.purchase_order and row.receive_mode not in ("直接签收", "样品入库"):
 				frappe.throw(_("请选择样品收货方式"))
-			if strict and (not (row.item_code or row.description) or (not doc.transport_data and not row.purpose)):
+			if strict and (
+				not (row.item_code or row.description) or (not doc.transport_data and not row.purpose)
+			):
 				frappe.throw(_("样品需填品名及用途"))
 			if row.project and row.department:
 				frappe.throw(_("请选择项目或部门其中一项"))

@@ -46,7 +46,12 @@ class ProcurementNavigationTest(unittest.TestCase):
 			Row(name="material", link_type="DocType", link_to="Material Request", label="Material Request"),
 			Row(name="order", link_type="DocType", link_to="Purchase Order", label="Purchase Order"),
 			Row(name="old-goods", link_type="Page", link_to="procurement-quotations", label="货物采购报价"),
-			Row(name="old-service", link_type="Page", link_to="procurement-service-quotes", label="服务采购报价"),
+			Row(
+				name="old-service",
+				link_type="Page",
+				link_to="procurement-service-quotes",
+				label="服务采购报价",
+			),
 			Row(name="invoice", link_type="DocType", link_to="Purchase Invoice", label="Purchase Invoice"),
 			Row(
 				name="custom",
@@ -62,8 +67,20 @@ class ProcurementNavigationTest(unittest.TestCase):
 		self.assertTrue(navigation.reconcile_links(doc, "items"))
 		self.assertEqual(
 			[row.link_to for row in doc["items"]],
-			["Buying", "procurement-sourcing", "procurement-nonproduction", "procurement-services", "procurement-subcontract", "procurement-projects", "Purchase Order",
-			 "Purchase Receipt", "purchase-payables", "purchase-payment-records", "Purchase Order", "Purchase Analytics"],
+			[
+				"Buying",
+				"procurement-sourcing",
+				"procurement-nonproduction",
+				"procurement-services",
+				"procurement-subcontract",
+				"procurement-projects",
+				"Purchase Order",
+				"Purchase Receipt",
+				"purchase-payables",
+				"purchase-payment-records",
+				"Purchase Order",
+				"Purchase Analytics",
+			],
 		)
 		self.assertEqual(doc["items"][1].link_type, "Page")
 		self.assertEqual(doc["items"][2].link_type, "Page")
@@ -80,7 +97,9 @@ class ProcurementNavigationTest(unittest.TestCase):
 			links=[
 				Row(name="card", type="Card Break", label="Buying"),
 				Row(name="po", link_to="Purchase Order", label="Purchase Order"),
-				Row(name="material", link_type="DocType", link_to="Material Request", label="Material Request"),
+				Row(
+					name="material", link_type="DocType", link_to="Material Request", label="Material Request"
+				),
 				Row(
 					name="legacy-report",
 					link_type="Report",
@@ -106,7 +125,7 @@ class ProcurementNavigationTest(unittest.TestCase):
 		self.assertTrue(navigation.reconcile_workspace(doc))
 		content = json.loads(doc.content)
 		self.assertEqual(
-			[block["data"]["shortcut_name"] for block in content[:len(navigation.ENTRIES)]],
+			[block["data"]["shortcut_name"] for block in content[: len(navigation.ENTRIES)]],
 			[entry[0] for entry in navigation.ENTRIES],
 		)
 		self.assertEqual(content[-1]["id"], "mine")
@@ -129,26 +148,35 @@ class ProcurementNavigationTest(unittest.TestCase):
 		doc = Doc(links=[], shortcuts=[custom], content=json.dumps([block]))
 		self.assertTrue(navigation.reconcile_workspace(doc))
 		self.assertNotIn(block, json.loads(doc.content))
-		self.assertEqual([row.link_to for row in doc.shortcuts if row.label == "生产性采购"], ["procurement-sourcing"])
+		self.assertEqual(
+			[row.link_to for row in doc.shortcuts if row.label == "生产性采购"], ["procurement-sourcing"]
+		)
 		self.assertIn("procurement-sourcing", [row.link_to for row in doc.links])
 		self.assertFalse(navigation.reconcile_workspace(doc))
 
 	def test_buying_keeps_a_native_new_order_shortcut_beside_the_canonical_list(self):
 		new = Row(name="new", type="DocType", link_to="Purchase Order", doc_view="New", label="New order")
-		old = Row(name="list", type="DocType", link_to="Purchase Order", doc_view="List", label="Purchase Order")
+		old = Row(
+			name="list", type="DocType", link_to="Purchase Order", doc_view="List", label="Purchase Order"
+		)
 		block = {"id": "native-new", "type": "shortcut", "data": {"shortcut_name": "New order"}}
 		doc = Doc(links=[], shortcuts=[new, old], content=json.dumps([block]))
 		self.assertTrue(navigation.reconcile_workspace(doc))
-		self.assertEqual([row.name for row in doc.shortcuts if row.link_to == "Purchase Order"], ["new", "list"])
+		self.assertEqual(
+			[row.name for row in doc.shortcuts if row.link_to == "Purchase Order"], ["new", "list"]
+		)
 		self.assertEqual(new.doc_view, "New")
 		self.assertIn(block, json.loads(doc.content))
 		self.assertFalse(navigation.reconcile_workspace(doc))
 
 	def test_missing_sourcing_page_does_not_publish_a_broken_link(self):
-		fake.db = types.SimpleNamespace(exists=lambda dt, name: (dt, name) != ("Page", "procurement-sourcing"))
+		fake.db = types.SimpleNamespace(
+			exists=lambda dt, name: (dt, name) != ("Page", "procurement-sourcing")
+		)
 		with patch.object(fake, "get_doc", create=True) as get_doc:
 			self.assertEqual(
-				navigation.ensure_procurement_navigation(), {"ok": False, "missing_page": "procurement-sourcing"}
+				navigation.ensure_procurement_navigation(),
+				{"ok": False, "missing_page": "procurement-sourcing"},
 			)
 			get_doc.assert_not_called()
 

@@ -12,7 +12,6 @@ from frappe.utils import escape_html
 from frappe.utils.print_format import download_pdf as native_download_pdf
 from frappe.utils.response import as_pdf
 
-
 ORDER_FIELD = "custom_issue_order_number"
 
 
@@ -41,20 +40,25 @@ class StockIssuePrint:
 def install_issue_order_field():
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-	create_custom_fields({
-		"Stock Entry": [{
-			"fieldname": ORDER_FIELD,
-			"fieldtype": "Data",
-			"label": "Issue Order Number",
-			"insert_after": "stock_entry_type",
-			"depends_on": "eval:doc.purpose === 'Material Issue'",
-			"length": 100,
-			"print_hide": 1,
-			"allow_on_submit": 1,
-			"read_only_depends_on": "eval:doc.docstatus == 1 && doc.custom_mes_status == 'Pushed'",
-			"no_copy": 1,
-		}]
-	}, update=True)
+	create_custom_fields(
+		{
+			"Stock Entry": [
+				{
+					"fieldname": ORDER_FIELD,
+					"fieldtype": "Data",
+					"label": "Issue Order Number",
+					"insert_after": "stock_entry_type",
+					"depends_on": "eval:doc.purpose === 'Material Issue'",
+					"length": 100,
+					"print_hide": 1,
+					"allow_on_submit": 1,
+					"read_only_depends_on": "eval:doc.docstatus == 1 && doc.custom_mes_status == 'Pushed'",
+					"no_copy": 1,
+				}
+			]
+		},
+		update=True,
+	)
 
 
 @frappe.whitelist(allow_guest=True)
@@ -71,8 +75,14 @@ def download_pdf(
 	if doctype == "Stock Entry":
 		doc = frappe.get_doc(doctype, name)
 	native_download_pdf(
-		doctype, name, format=format, doc=doc, no_letterhead=no_letterhead,
-		language=language, letterhead=letterhead, pdf_generator=pdf_generator,
+		doctype,
+		name,
+		format=format,
+		doc=doc,
+		no_letterhead=no_letterhead,
+		language=language,
+		letterhead=letterhead,
+		pdf_generator=pdf_generator,
 	)
 	if doctype == "Stock Entry" and _order_number(doc):
 		return _named_pdf(doc, language)
@@ -85,7 +95,7 @@ def _order_number(doc):
 
 
 def _file_basename(doc):
-	order = re.sub(r'[^\w.-]+', "-", _order_number(doc)).strip(".-_")[:100]
+	order = re.sub(r"[^\w.-]+", "-", _order_number(doc)).strip(".-_")[:100]
 	return "_".join(part for part in (_("Stock Issue"), order, doc.name) if part)
 
 

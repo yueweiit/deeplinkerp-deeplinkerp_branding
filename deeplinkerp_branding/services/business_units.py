@@ -29,8 +29,7 @@ BILLS = ("water", "power", "rent", "utilities")
 
 
 def _co(unit, s):
-	_check(unit in UNITS,
-		"请确认业务单元主体", "Confirma la entidad de la unidad")
+	_check(unit in UNITS, "请确认业务单元主体", "Confirma la entidad de la unidad")
 	code = UNITS[unit][0]
 	_allow(code in s.companies)
 	return code
@@ -56,8 +55,16 @@ def _trade(d, data, s):
 	q = _positive(data.get("q"), 99999999)
 	p = _positive(data.get("p"))
 	cost = _positive(data.get("cost")) if data["kind"] == "goods" else 0
-	d.update(b=data["b"], kind=data["kind"], q=q, p=p, cost=cost, total=_positive(q * p),
-		files=_files(data.get("files", []), s.user), parts=[{**_part(co), "amount": q * p}])
+	d.update(
+		b=data["b"],
+		kind=data["kind"],
+		q=q,
+		p=p,
+		cost=cost,
+		total=_positive(q * p),
+		files=_files(data.get("files", []), s.user),
+		parts=[{**_part(co), "amount": q * p}],
+	)
 	_check(cost * q <= 99999999999)
 
 
@@ -67,29 +74,45 @@ def _split(d, data, s):
 	oa = source(d["ref"], s) if data.get("oa") is True else None
 	total = _positive(data.get("total"))
 	if oa:
-		_check(oa["approved"] and oa["stamp"] == data.get("stamp")
-			and oa["cur"] == d["cur"] and oa["total"] == total and oa["declared"] in (None, total),
-			"请复核审批状态、原单版本和金额", "Revisa el estado, la versión y el importe originales")
+		_check(
+			oa["approved"]
+			and oa["stamp"] == data.get("stamp")
+			and oa["cur"] == d["cur"]
+			and oa["total"] == total
+			and oa["declared"] in (None, total),
+			"请复核审批状态、原单版本和金额",
+			"Revisa el estado, la versión y el importe originales",
+		)
 	else:
-		_check(not re.fullmatch(r"\d{15,32}", d["ref"]),
-			"钉钉审批号请从原单导入", "Usa la importación para folios de DingTalk")
-	d.update(rows=[], oa=oa, total=total, files=_files(data.get("files", []), s.user),
-		payment=_string(data.get("payment"), 100))
+		_check(
+			not re.fullmatch(r"\d{15,32}", d["ref"]),
+			"钉钉审批号请从原单导入",
+			"Usa la importación para folios de DingTalk",
+		)
+	d.update(
+		rows=[],
+		oa=oa,
+		total=total,
+		files=_files(data.get("files", []), s.user),
+		payment=_string(data.get("payment"), 100),
+	)
 	totals, groups, seen = defaultdict(int), {}, set()
 	for row in rows:
 		_check(isinstance(row, dict))
 		unit = _string(row.get("unit"))
 		_check(unit in UNITS)
-		co = _string(row.get("co")) if d.get("by_unit") else _co(unit,s)
+		co = _string(row.get("co")) if d.get("by_unit") else _co(unit, s)
 		_allow(co in s.companies)
 		idx = row.get("idx") if oa else len(d["rows"])
 		proofs = row.get("proofs", [])
-		_check(isinstance(proofs, list) and all(oa and type(j) is int and 0 <= j < len(oa["proofs"]) for j in proofs))
+		_check(
+			isinstance(proofs, list)
+			and all(oa and type(j) is int and 0 <= j < len(oa["proofs"]) for j in proofs)
+		)
 		if oa:
 			_check(type(idx) is int and 0 <= idx < len(oa["rows"]) and (idx, unit) not in seen)
 			line = oa["rows"][idx]
-			_check(line["co"] == co,
-				"承担主体与原单不一致", "La empresa no corresponde al origen")
+			_check(line["co"] == co, "承担主体与原单不一致", "La empresa no corresponde al origen")
 			seen.add((idx, unit))
 		kind = row.get("kind")
 		_check(kind in (*BILLS, "other"))
@@ -98,10 +121,24 @@ def _split(d, data, s):
 		amount = _positive(row.get("amount"))
 		totals[idx] += amount
 		groups.setdefault(co, _part(co))["amount"] += amount
-		d["rows"].append(dict(idx=idx, unit=unit, co=co, note=_string(row.get("note"), 500),
-			kind=kind, amount=amount, files=files, proofs=proofs))
-	_check(sum(totals.values()) == total and (not oa or all(totals[i] == r["amount"]
-		for i, r in enumerate(oa["rows"]))), "分摊金额与原单不符", "El prorrateo no coincide con el original")
+		d["rows"].append(
+			dict(
+				idx=idx,
+				unit=unit,
+				co=co,
+				note=_string(row.get("note"), 500),
+				kind=kind,
+				amount=amount,
+				files=files,
+				proofs=proofs,
+			)
+		)
+	_check(
+		sum(totals.values()) == total
+		and (not oa or all(totals[i] == r["amount"] for i, r in enumerate(oa["rows"]))),
+		"分摊金额与原单不符",
+		"El prorrateo no coincide con el original",
+	)
 	d["parts"] = list(groups.values())
 	for part in d["parts"]:
 		if part["co"] == d["payer"]:
@@ -111,6 +148,7 @@ def _split(d, data, s):
 
 def _internal_scope(s):
 	from frappe.permissions import get_user_permissions
+
 	return s.finance and not get_user_permissions(s.user).get("Company")
 
 
@@ -119,15 +157,25 @@ def service_reviewer():
 	from .operations import FINANCE
 
 	user = _limit().get("reviewer")
-	if user and _active(user) and _internal_scope(frappe._dict(user=user, finance=FINANCE.intersection(frappe.get_roles(user)))):
+	if (
+		user
+		and _active(user)
+		and _internal_scope(frappe._dict(user=user, finance=FINANCE.intersection(frappe.get_roles(user))))
+	):
 		return user
 
 
 def can_review_service(doc, user):
 	if user != doc["applicant"]:
 		return True
-	if not (doc.get("service_request") and doc.get("internal_only") and doc.get("kind") == "service"
-		and doc.get("type") == "trade" and doc.get("state") == "review" and user == service_reviewer()):
+	if not (
+		doc.get("service_request")
+		and doc.get("internal_only")
+		and doc.get("kind") == "service"
+		and doc.get("type") == "trade"
+		and doc.get("state") == "review"
+		and user == service_reviewer()
+	):
 		return False
 	return frappe.db.get_global("dlp_internal_service_self_reviewer") == user
 
@@ -138,8 +186,11 @@ def _authorized(doc, s):
 			return False
 	if doc.get("internal_only"):
 		return _internal_scope(s)
-	return s.finance and doc["payer"] in s.companies and all(
-		(UNITS[p["unit"]][0] if p.get("unit") else p["co"]) in s.companies for p in doc["parts"])
+	return (
+		s.finance
+		and doc["payer"] in s.companies
+		and all((UNITS[p["unit"]][0] if p.get("unit") else p["co"]) in s.companies for p in doc["parts"])
+	)
 
 
 def _read(name, lock=False):
@@ -172,16 +223,33 @@ def submit(data: dict | str):
 	t = data.get("type")
 	_check(t in ("allocation", "trade") and data.get("cur") in ("MXN", "CNY", "USD"))
 	ref = _string(data.get("ref"))
-	_check(not re.fullmatch(r"OP-[a-f0-9]{20}", ref, re.I), "付款申请在出纳登记时自动分摊", "El pago se distribuye al registrarlo en tesorería")
-	_check(not ref.upper().startswith("BSM-"), "BU 库存交接自动记账，无需重填", "Los traspasos de inventario se registran automáticamente")
+	_check(
+		not re.fullmatch(r"OP-[a-f0-9]{20}", ref, re.I),
+		"付款申请在出纳登记时自动分摊",
+		"El pago se distribuye al registrarlo en tesorería",
+	)
+	_check(
+		not ref.upper().startswith("BSM-"),
+		"BU 库存交接自动记账，无需重填",
+		"Los traspasos de inventario se registran automáticamente",
+	)
 	if re.fullmatch(r"(?:PR|DLP-SR)-[a-f0-9]{28}", ref, re.I):
 		from .procurement_internal_service import check_manual_reference
+
 		check_manual_reference(ref)
 	key = t + "|" + " ".join(ref.casefold().split())
 	name = "BU-" + _digest(key)[:20]
-	d = dict(id=name, ref=ref, type=t, cur=data["cur"], a=_string(data.get("a")),
-		date=_date(data.get("date")).isoformat(), note=_string(data.get("note"), 500),
-		applicant=s.user, state="review")
+	d = dict(
+		id=name,
+		ref=ref,
+		type=t,
+		cur=data["cur"],
+		a=_string(data.get("a")),
+		date=_date(data.get("date")).isoformat(),
+		note=_string(data.get("note"), 500),
+		applicant=s.user,
+		state="review",
+	)
 	_check(d["a"] in UNITS)
 	if data.get("by_unit") is True:
 		d["by_unit"] = True
@@ -192,7 +260,7 @@ def submit(data: dict | str):
 			d["payer"] = _string(data.get("payer"))
 			_allow(d["payer"] in s.companies)
 	else:
-		d["payer"] = _co(d["a"],s)
+		d["payer"] = _co(d["a"], s)
 	if t == "allocation":
 		_split(d, data, s)
 	else:
@@ -202,8 +270,11 @@ def submit(data: dict | str):
 		old = _load(name, s, True)
 		_check(old.get("kind") != "agency")
 		_fresh(old, data.get("version"))
-		_allow(old["applicant"] == s.user and old["state"] == "returned"
-			and bool(old.get("by_unit")) == bool(d.get("by_unit")))
+		_allow(
+			old["applicant"] == s.user
+			and old["state"] == "returned"
+			and bool(old.get("by_unit")) == bool(d.get("by_unit"))
+		)
 		d.update(history=old.pop("history"), version=old["version"])
 		return _save(d, "resubmit", previous=old)
 	_check(not frappe.db.exists(SOURCE, name), "原单已经登记", "Este folio ya está registrado")
@@ -218,9 +289,11 @@ def act(name: str, version: int, action: str, co: str = "", ref: str = "", amoun
 	agency = doc.get("kind") == "agency"
 	if agency and (doc["state"] == "review" or doc.get("change")):
 		from .agency_settlement import review
+
 		return review(doc, s.user, action, ref)
 	if agency and action in ("register", "receive"):
 		from .agency_settlement import require_current
+
 		require_current(doc["agency"])
 	if doc["state"] == "review":
 		_allow(can_review_service(doc, s.user))
@@ -229,15 +302,28 @@ def act(name: str, version: int, action: str, co: str = "", ref: str = "", amoun
 		doc["reason"] = _string(ref, 200) if action == "return" else ""
 		if doc.get("service_request"):
 			from .procurement_internal_service import reviewed
+
 			reviewed(doc)
 		if action == "accept" and doc.get("oa"):
-			_check(source(doc["ref"], s) == doc["oa"], "原单发生变动，请退回", "Devuelve la solicitud: cambió el origen")
+			_check(
+				source(doc["ref"], s) == doc["oa"],
+				"原单发生变动，请退回",
+				"Devuelve la solicitud: cambió el origen",
+			)
 		return _save(doc, action, note=doc["reason"])
 	_check(doc["state"] == "posted")
-	_check(not doc.get("return_pending"), "退货待确认，暂不能结算", "Devolución pendiente; no se puede liquidar")
-	part = next((p for p in doc["parts"] if p["co"] == co and p.get("unit", "") == unit and not p.get("local")), None)
+	_check(
+		not doc.get("return_pending"), "退货待确认，暂不能结算", "Devolución pendiente; no se puede liquidar"
+	)
+	part = next(
+		(p for p in doc["parts"] if p["co"] == co and p.get("unit", "") == unit and not p.get("local")), None
+	)
 	_check(part and part["amount"] != part["paid"])
-	_check(not part.get("request"), "已发起付款申请，请按原申请办理", "Hay una solicitud en curso. Usa la solicitud original.")
+	_check(
+		not part.get("request"),
+		"已发起付款申请，请按原申请办理",
+		"Hay una solicitud en curso. Usa la solicitud original.",
+	)
 	target = dict(unit=unit) if unit else dict(co=co)
 	due = part["amount"] - part["paid"]
 	flow = part["pending"]
@@ -245,7 +331,9 @@ def act(name: str, version: int, action: str, co: str = "", ref: str = "", amoun
 		_check(not flow)
 		ref = _string(ref, 100)
 		_check_reference(part, ref)
-		flow = dict(ref=ref, amount=_positive(amount, abs(due)) * (1 if due > 0 else -1), by=s.user, date=today())
+		flow = dict(
+			ref=ref, amount=_positive(amount, abs(due)) * (1 if due > 0 else -1), by=s.user, date=today()
+		)
 		if unit or co != doc["payer"]:
 			part["pending"] = flow
 			return _save(doc, action, ref=ref, amount=amount, **target)
@@ -271,8 +359,11 @@ def public_record(doc):
 def documents(s, page=None, posted=False, section="", company=""):
 	if not s.finance:
 		return
-	filters = {"source_system": ORIGIN, "source_sheet": ["in", ["bu:trade", "bu:allocation"]],
-		"company": ["in", list(s.companies.values())]}
+	filters = {
+		"source_system": ORIGIN,
+		"source_sheet": ["in", ["bu:trade", "bu:allocation"]],
+		"company": ["in", list(s.companies.values())],
+	}
 	if _internal_scope(s):
 		filters.pop("company")
 	if section in ("trade", "allocation"):
@@ -296,8 +387,14 @@ def documents(s, page=None, posted=False, section="", company=""):
 def _records(filters):
 	offset = 0
 	while True:
-		rows = frappe.get_all(SOURCE, filters=filters, fields=FIELDS, order_by="modified desc, name",
-			limit_start=offset, limit_page_length=100)
+		rows = frappe.get_all(
+			SOURCE,
+			filters=filters,
+			fields=FIELDS,
+			order_by="modified desc, name",
+			limit_start=offset,
+			limit_page_length=100,
+		)
 		for row in rows:
 			yield _open(row)
 		if len(rows) < 100:
@@ -306,8 +403,11 @@ def _records(filters):
 
 
 def _check_reference(part, ref):
-	_check(not any(ref.casefold() == p["ref"].casefold() for p in part["flows"]),
-		"结算凭据重复", "Comprobante duplicado")
+	_check(
+		not any(ref.casefold() == p["ref"].casefold() for p in part["flows"]),
+		"结算凭据重复",
+		"Comprobante duplicado",
+	)
 
 
 def _settlement_part(doc, unit):
@@ -321,7 +421,11 @@ def _settlement_original(doc):
 	from .operations import _record
 
 	original = _record(doc["operation"])
-	_allow(original.get("allocation") == doc["id"] and original["flow"] == "paid" and original["category"] == doc["category"])
+	_allow(
+		original.get("allocation") == doc["id"]
+		and original["flow"] == "paid"
+		and original["category"] == doc["category"]
+	)
 	return original
 
 
@@ -331,15 +435,32 @@ def _settlement_due(doc, part, original):
 	period = doc["note"]
 	if doc["category"] == "daily":
 		period = original.get("period") or original["date"][:7]
-		items = list(dict.fromkeys(r["expense_type"] for r in doc["rows"]
-			if not r["co"] and r["unit"] == part["unit"] and "expense_type" in r))
+		items = list(
+			dict.fromkeys(
+				r["expense_type"]
+				for r in doc["rows"]
+				if not r["co"] and r["unit"] == part["unit"] and "expense_type" in r
+			)
+		)
 		if not items:
 			items = list(dict.fromkeys(r[0] for r in original["lines"]))
-	return dict(source=doc["id"], original=doc["operation"], period=period, nature=doc["nature"],
-		category=doc["category"], expense_types=items,
-		bu=part["unit"], to=doc["a"], cur=doc["cur"], company=doc["payer"],
-		account=original["bank"], account_label=original["bank_label"], invoice_count=len(original.get("invoices", [])),
-		amount=part["amount"], sum=part["amount"] - part["paid"])
+	return dict(
+		source=doc["id"],
+		original=doc["operation"],
+		period=period,
+		nature=doc["nature"],
+		category=doc["category"],
+		expense_types=items,
+		bu=part["unit"],
+		to=doc["a"],
+		cur=doc["cur"],
+		company=doc["payer"],
+		account=original["bank"],
+		account_label=original["bank_label"],
+		invoice_count=len(original.get("invoices", [])),
+		amount=part["amount"],
+		sum=part["amount"] - part["paid"],
+	)
 
 
 def settlement_dues(units):
@@ -353,8 +474,14 @@ def settlement_dues(units):
 		for part in visible:
 			line = _settlement_due(doc, part, original)
 			latest = part["flows"][-1] if part["flows"] else {}
-			line.update(request=part.get("request") or latest.get("request", ""),
-				state="paid" if not line["sum"] else "pending" if part["pending"] or part.get("request") else "open")
+			line.update(
+				request=part.get("request") or latest.get("request", ""),
+				state="paid"
+				if not line["sum"]
+				else "pending"
+				if part["pending"] or part.get("request")
+				else "open",
+			)
 			yield line
 
 
@@ -371,6 +498,7 @@ def records(page: int = 0, section: str = "", company: str = "", service_trade: 
 		from itertools import chain, islice
 
 		from .bu_order_books import settlement_rows
+
 		rows = chain(settlement_rows(scope, company), documents(scope, posted=True, company=company))
 		return list(islice(rows, page * 50, (page + 1) * 50))
 	return list(documents(scope, page, section=section, company=company))

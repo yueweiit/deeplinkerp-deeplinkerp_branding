@@ -7,10 +7,10 @@ from unittest.mock import Mock, patch
 
 import erpnext
 import frappe
+from erpnext.stock.doctype.repost_item_valuation import repost_item_valuation as riv
 
 from deeplinkerp_branding.services import purchase_native_repost as native
 from deeplinkerp_branding.tests import test_purchase_reversal_scope as scope_fixtures
-from erpnext.stock.doctype.repost_item_valuation import repost_item_valuation as riv
 
 
 class HistoricalGLRepostTests(unittest.TestCase):
@@ -20,12 +20,19 @@ class HistoricalGLRepostTests(unittest.TestCase):
 		self.fixture = scope_fixtures.ReversalScopeTests()
 		self.fixture.setUp()
 		self.addCleanup(self.fixture.doCleanups)
-		self.source = self.fixture.add(scope_fixtures.document(
-			"Purchase Receipt", "PR", items=[scope_fixtures.item("R")],
-		))
+		self.source = self.fixture.add(
+			scope_fixtures.document(
+				"Purchase Receipt",
+				"PR",
+				items=[scope_fixtures.item("R")],
+			)
+		)
 		self.fixture.sle(self.source, self.source.items[0])
 		self.fixture.docs["Warehouse", "W1"] = scope_fixtures.document(
-			"Warehouse", "W1", disabled=1, is_group=0,
+			"Warehouse",
+			"W1",
+			disabled=1,
+			is_group=0,
 		)
 		self.reposts = {}
 		self.child_errors = []
@@ -70,9 +77,17 @@ class HistoricalGLRepostTests(unittest.TestCase):
 
 		self.Task = Task
 		self.parent = Task(
-			doctype="Repost Item Valuation", name="ROOT", company="C", docstatus=1, status="Queued",
-			based_on="Item and Warehouse", item_code="A", warehouse="W1", posting_date="2026-01-10",
-			posting_time="12:00:00", repost_only_accounting_ledgers=0,
+			doctype="Repost Item Valuation",
+			name="ROOT",
+			company="C",
+			docstatus=1,
+			status="Queued",
+			based_on="Item and Warehouse",
+			item_code="A",
+			warehouse="W1",
+			posting_date="2026-01-10",
+			posting_time="12:00:00",
+			repost_only_accounting_ledgers=0,
 		)
 		self.reposts["ROOT"] = frappe._dict(deepcopy(dict(self.parent)))
 		self.original_gl = riv.repost_gl_entries
@@ -93,9 +108,14 @@ class HistoricalGLRepostTests(unittest.TestCase):
 			patch.object(frappe, "flags", frappe._dict()),
 			patch.object(frappe, "in_test", True),
 			patch.object(frappe.db, "MAX_WRITES_PER_TRANSACTION", 200000),
-			patch.object(frappe.db, "exists", side_effect=lambda dt, name=None, **kw:
-				(dt == "Repost Item Valuation" and isinstance(name, str) and name in self.reposts)
-				or (dt == "Purchase Receipt" and name == "PR")),
+			patch.object(
+				frappe.db,
+				"exists",
+				side_effect=lambda dt, name=None, **kw: (
+					dt == "Repost Item Valuation" and isinstance(name, str) and name in self.reposts
+				)
+				or (dt == "Purchase Receipt" and name == "PR"),
+			),
 			patch.object(frappe.db, "get_values", side_effect=self.rows),
 			patch.object(frappe.db, "get_single_value", side_effect=self.setting),
 			patch.object(erpnext, "is_perpetual_inventory_enabled", return_value=True),
@@ -123,8 +143,11 @@ class HistoricalGLRepostTests(unittest.TestCase):
 	def rows(self, doctype, filters, fields, **kwargs):
 		if doctype == "Repost Item Valuation":
 			self.assertTrue(kwargs.get("for_update"))
-			return [deepcopy(row) for row in self.reposts.values()
-				if all(row.get(key) == value for key, value in filters.items())][:kwargs["limit"]]
+			return [
+				deepcopy(row)
+				for row in self.reposts.values()
+				if all(row.get(key) == value for key, value in filters.items())
+			][: kwargs["limit"]]
 		kwargs.pop("for_update", None)
 		return self.fixture.rows(doctype, filters, fields, **kwargs)
 
@@ -132,9 +155,16 @@ class HistoricalGLRepostTests(unittest.TestCase):
 		return int(field == "enable_separate_reposting_for_gl")
 
 	def new_task(self, doctype):
-		return self.Task(doctype=doctype, based_on="Transaction", docstatus=0,
-			flags=frappe._dict(), allow_negative_stock=1, allow_zero_rate=0,
-			posting_date="2026-01-10", posting_time="12:00:00")
+		return self.Task(
+			doctype=doctype,
+			based_on="Transaction",
+			docstatus=0,
+			flags=frappe._dict(),
+			allow_negative_stock=1,
+			allow_zero_rate=0,
+			posting_date="2026-01-10",
+			posting_time="12:00:00",
+		)
 
 	def dispatch(self, doc):
 		self.native_gl_calls.append(doc.name)
@@ -174,20 +204,28 @@ class HistoricalGLRepostTests(unittest.TestCase):
 			self.assertEqual(doctype, "Repost Item Valuation")
 			self.reposts[name].update(values)
 
-		with patch.object(frappe, "in_test", False), patch.object(frappe, "message_log", []), \
-			patch.object(frappe, "get_traceback", return_value="GL child creation failed"), \
-			patch.object(frappe, "get_cached_value", return_value=None), \
-			patch.object(frappe.db, "set_value", side_effect=write_failure), \
-			patch.object(frappe.db, "commit"), patch.object(frappe, "sendmail") as sendmail:
+		with (
+			patch.object(frappe, "in_test", False),
+			patch.object(frappe, "message_log", []),
+			patch.object(frappe, "get_traceback", return_value="GL child creation failed"),
+			patch.object(frappe, "get_cached_value", return_value=None),
+			patch.object(frappe.db, "set_value", side_effect=write_failure),
+			patch.object(frappe.db, "commit"),
+			patch.object(frappe, "sendmail") as sendmail,
+		):
 			riv.repost(self.parent)
 			sendmail.assert_not_called()
 		self.assertEqual(self.reposts["ROOT"].status, "Failed")
 		self.assertNotIn(("ROOT", "Completed"), self.statuses)
 
 	def test_partial_child_creation_cannot_complete_parent(self):
-		second = self.fixture.add(scope_fixtures.document(
-			"Purchase Receipt", "PR2", items=[scope_fixtures.item("R2")],
-		))
+		second = self.fixture.add(
+			scope_fixtures.document(
+				"Purchase Receipt",
+				"PR2",
+				items=[scope_fixtures.item("R2")],
+			)
+		)
 		self.fixture.sle(second, second.items[0])
 		original = self.new_task
 
@@ -196,9 +234,17 @@ class HistoricalGLRepostTests(unittest.TestCase):
 				self.fail_child = True
 			return original(doctype)
 
-		with patch.object(riv, "_get_directly_dependent_vouchers", return_value=[
-			("Purchase Receipt", "PR"), ("Purchase Receipt", "PR2"),
-		]), patch.object(frappe, "new_doc", side_effect=fail_second):
+		with (
+			patch.object(
+				riv,
+				"_get_directly_dependent_vouchers",
+				return_value=[
+					("Purchase Receipt", "PR"),
+					("Purchase Receipt", "PR2"),
+				],
+			),
+			patch.object(frappe, "new_doc", side_effect=fail_second),
+		):
 			with self.assertRaises(frappe.ValidationError) as error:
 				riv.repost(self.parent)
 		self.assertEqual(error.exception.purchase_error_id, "stock_repost_gl_children_incomplete")
@@ -208,9 +254,17 @@ class HistoricalGLRepostTests(unittest.TestCase):
 	def test_old_completed_or_wrong_company_children_cannot_cover_missing_work(self):
 		for status, company in (("Completed", "C"), ("Skipped", "C"), ("Queued", "OTHER")):
 			with self.subTest(status=status, company=company):
-				self.reposts["STALE"] = frappe._dict(name="STALE", company=company, docstatus=1,
-					based_on="Transaction", repost_only_accounting_ledgers=1, reposting_reference="ROOT",
-					voucher_type="Purchase Receipt", voucher_no="PR", status=status)
+				self.reposts["STALE"] = frappe._dict(
+					name="STALE",
+					company=company,
+					docstatus=1,
+					based_on="Transaction",
+					repost_only_accounting_ledgers=1,
+					reposting_reference="ROOT",
+					voucher_type="Purchase Receipt",
+					voucher_no="PR",
+					status=status,
+				)
 				self.fail_child = True
 				with self.assertRaises(frappe.ValidationError):
 					riv.repost(self.parent)
@@ -218,8 +272,13 @@ class HistoricalGLRepostTests(unittest.TestCase):
 
 	def test_plain_new_gl_task_cannot_forge_historical_parent_authority(self):
 		child = self.new_task("Repost Item Valuation")
-		child.update(company="C", voucher_type="Purchase Receipt", voucher_no="PR",
-			repost_only_accounting_ledgers=1, reposting_reference="ROOT")
+		child.update(
+			company="C",
+			voucher_type="Purchase Receipt",
+			voucher_no="PR",
+			repost_only_accounting_ledgers=1,
+			reposting_reference="ROOT",
+		)
 		with self.assertRaises(frappe.ValidationError):
 			child.submit()
 		self.assertEqual(set(self.reposts), {"ROOT"})
@@ -235,9 +294,10 @@ class HistoricalGLRepostTests(unittest.TestCase):
 		with patch.object(erpnext, "is_perpetual_inventory_enabled", return_value=False):
 			riv.repost(self.parent)
 		self.assertEqual(set(self.reposts), {"ROOT"})
-		with patch.object(frappe.db, "get_single_value", return_value=0), patch.object(
-			riv, "repost_gle_for_stock_vouchers"
-		) as inline:
+		with (
+			patch.object(frappe.db, "get_single_value", return_value=0),
+			patch.object(riv, "repost_gle_for_stock_vouchers") as inline,
+		):
 			riv.repost(self.parent)
 		inline.assert_called_once()
 		self.assertEqual(self.native_gl_calls, ["ROOT", "ROOT"])
@@ -256,13 +316,21 @@ class HistoricalGLRepostTests(unittest.TestCase):
 		self.assertNotIn(("ROOT", "Completed"), self.statuses)
 
 	def test_native_scope_expansion_is_not_hidden_by_original_children_existing(self):
-		self.fixture.add(scope_fixtures.document(
-			"Purchase Receipt", "UNEXPECTED", items=[scope_fixtures.item("R2")],
-		))
-		with patch.object(riv, "_get_directly_dependent_vouchers", side_effect=[
-			[("Purchase Receipt", "PR")],
-			[("Purchase Receipt", "PR"), ("Purchase Receipt", "UNEXPECTED")],
-		]):
+		self.fixture.add(
+			scope_fixtures.document(
+				"Purchase Receipt",
+				"UNEXPECTED",
+				items=[scope_fixtures.item("R2")],
+			)
+		)
+		with patch.object(
+			riv,
+			"_get_directly_dependent_vouchers",
+			side_effect=[
+				[("Purchase Receipt", "PR")],
+				[("Purchase Receipt", "PR"), ("Purchase Receipt", "UNEXPECTED")],
+			],
+		):
 			with self.assertRaises(frappe.ValidationError) as error:
 				riv.repost(self.parent)
 		self.assertEqual(error.exception.purchase_error_id, "stock_repost_gl_children_incomplete")
@@ -273,9 +341,12 @@ class HistoricalGLRepostTests(unittest.TestCase):
 	def test_child_company_parent_status_and_stock_options_remain_guarded(self):
 		riv.repost(self.parent)
 		original = deepcopy(self.reposts["GL-1"])
-		for field, value in (("recreate_stock_ledgers", 1),
-			("recalculate_valuation_rate", 1), ("via_landed_cost_voucher", 1),
-			("reposting_reference", "MISSING")):
+		for field, value in (
+			("recreate_stock_ledgers", 1),
+			("recalculate_valuation_rate", 1),
+			("via_landed_cost_voucher", 1),
+			("reposting_reference", "MISSING"),
+		):
 			with self.subTest(field=field):
 				child = self.Task(original)
 				child[field] = value

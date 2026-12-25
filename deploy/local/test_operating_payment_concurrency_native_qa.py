@@ -4,6 +4,7 @@ This test commits only its unique fixture on the dedicated QA site and removes
 exactly that fixture in finally. It creates only an unposted native JE draft;
 it never creates GL or Payment Entry.
 """
+
 import copy
 import json
 import threading

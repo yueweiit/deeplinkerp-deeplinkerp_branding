@@ -1,4 +1,5 @@
 """Read-only dispatch evidence for visible commercial orders and their historical factory orders."""
+
 import json
 from collections import defaultdict
 from decimal import Decimal
@@ -14,34 +15,69 @@ def shipment_states(docs, item_fields, posted_at=None, batches=None, quantities=
 
 	orders = {name: name for name in docs}
 	lines = {(doc.name, row.name): row.name for doc in docs.values() for row in doc.get("items")}
-	targets = {doc.name: {row.name: Decimal(str(row.stock_qty)) for row in doc.get("items") if row.stock_qty and row.stock_qty > 0} for doc in docs.values()}
+	targets = {
+		doc.name: {
+			row.name: Decimal(str(row.stock_qty))
+			for row in doc.get("items")
+			if row.stock_qty and row.stock_qty > 0
+		}
+		for doc in docs.values()
+	}
 	legacy = [doc.name for doc in docs.values() if doc.get("custom_delegated_fulfilment")]
 	if legacy and "custom_factory_origin_row" in item_fields:
-		children = frappe.get_list("Sales Order", filters={"custom_factory_parent": ["in", legacy], "docstatus": 1},
-			fields=["name", "custom_factory_parent"], limit_page_length=0)
+		children = frappe.get_list(
+			"Sales Order",
+			filters={"custom_factory_parent": ["in", legacy], "docstatus": 1},
+			fields=["name", "custom_factory_parent"],
+			limit_page_length=0,
+		)
 		for child in children:
 			orders[child.name] = child.custom_factory_parent
 		if children:
-			for row in frappe.get_all("Sales Order Item", filters={"parent": ["in", [c.name for c in children]], "parenttype": "Sales Order", "parentfield": "items"},
-				fields=["name", "parent", "custom_factory_origin_row"], limit_page_length=0):
+			for row in frappe.get_all(
+				"Sales Order Item",
+				filters={
+					"parent": ["in", [c.name for c in children]],
+					"parenttype": "Sales Order",
+					"parentfield": "items",
+				},
+				fields=["name", "parent", "custom_factory_origin_row"],
+				limit_page_length=0,
+			):
 				if row.custom_factory_origin_row in targets[orders[row.parent]]:
 					lines[row.parent, row.name] = row.custom_factory_origin_row
 
 	net = defaultdict(lambda: defaultdict(Decimal))
 	returned = set()
-	for dt, link, origin in (("Delivery Note", "against_sales_order", "dn_detail"), ("Sales Invoice", "sales_order", "sales_invoice_item")):
+	for dt, link, origin in (
+		("Delivery Note", "against_sales_order", "dn_detail"),
+		("Sales Invoice", "sales_order", "sales_invoice_item"),
+	):
 		_add_posted(net, returned, orders, lines, dt, link, origin, posted_at, batches)
 	if quantities is not None and "qty" in item_fields:
 		for name, qty in net.items():
 			# Convert each posted stock unit back to its own order unit. Ignore ambiguous mappings.
-			if not qty.keys() <= targets[name].keys() or any(q < 0 or q > targets[name][k] for k, q in qty.items()):
+			if not qty.keys() <= targets[name].keys() or any(
+				q < 0 or q > targets[name][k] for k, q in qty.items()
+			):
 				continue
-			quantities[name] = sum(qty[i.name] * Decimal(str(i.qty)) / targets[name][i.name]
-				for i in docs[name].get("items") if i.name in qty)
-	return {name: ("returned" if not any(q > 0 for q in qty.values()) else
-		"full" if targets[name] and all(qty.get(k, 0) >= v for k, v in targets[name].items()) else
-		"partial_returned" if name in returned else "partial")
-		for name, qty in net.items()}
+			quantities[name] = sum(
+				qty[i.name] * Decimal(str(i.qty)) / targets[name][i.name]
+				for i in docs[name].get("items")
+				if i.name in qty
+			)
+	return {
+		name: (
+			"returned"
+			if not any(q > 0 for q in qty.values())
+			else "full"
+			if targets[name] and all(qty.get(k, 0) >= v for k, v in targets[name].items())
+			else "partial_returned"
+			if name in returned
+			else "partial"
+		)
+		for name, qty in net.items()
+	}
 
 
 def _add_posted(net, returned, orders, lines, dt, link, origin, posted_at, batches):
@@ -49,10 +85,14 @@ def _add_posted(net, returned, orders, lines, dt, link, origin, posted_at, batch
 		return
 	child = dt + " Item"
 	invoice = dt == "Sales Invoice"
-	fields = {"so_detail", link, "stock_qty", origin, "item_code"} | ({"dn_detail", "delivery_note"} if invoice else set())
+	fields = {"so_detail", link, "stock_qty", origin, "item_code"} | (
+		{"dn_detail", "delivery_note"} if invoice else set()
+	)
 	doc_filters = {"docstatus": 1, **({"update_stock": 1} if invoice else {})}
 	try:
-		_require_fields(dt, {"items", "is_return", "return_against"} | ({"update_stock"} if invoice else set()))
+		_require_fields(
+			dt, {"items", "is_return", "return_against"} | ({"update_stock"} if invoice else set())
+		)
 		_require_fields(child, fields, dt)
 	except frappe.PermissionError:
 		return
@@ -62,24 +102,41 @@ def _add_posted(net, returned, orders, lines, dt, link, origin, posted_at, batch
 		try:
 			_require_fields(dt, {"posting_date", "posting_time"})
 			dates = ["posting_date", "posting_time"]
-			if not invoice and batches is not None and frappe.get_meta(dt).has_field("custom_crm_shipment_no"):
+			if (
+				not invoice
+				and batches is not None
+				and frappe.get_meta(dt).has_field("custom_crm_shipment_no")
+			):
 				_require_fields(dt, {"custom_crm_shipment_no"})
 				dates.append("custom_crm_shipment_no")
 		except frappe.PermissionError:
 			pass
-	headers = frappe.get_list(dt, filters=doc_filters,
+	headers = frappe.get_list(
+		dt,
+		filters=doc_filters,
 		or_filters=[[child, link, "in", list(orders)], [child, "so_detail", "in", list(by_detail) or [""]]],
-		fields=["name", "is_return", "return_against", *dates], distinct=True, limit_page_length=0)
+		fields=["name", "is_return", "return_against", *dates],
+		distinct=True,
+		limit_page_length=0,
+	)
 	if not headers:
 		return
 	notes = {h.name: h for h in headers}
 	outgoing = [h.name for h in headers if not h.is_return]
 	if outgoing:
-		for h in frappe.get_list(dt, filters={**doc_filters, "is_return": 1, "return_against": ["in", outgoing]},
-			fields=["name", "is_return", "return_against"], limit_page_length=0):
+		for h in frappe.get_list(
+			dt,
+			filters={**doc_filters, "is_return": 1, "return_against": ["in", outgoing]},
+			fields=["name", "is_return", "return_against"],
+			limit_page_length=0,
+		):
 			notes[h.name] = h
-	rows = frappe.get_all(child, filters={"parent": ["in", list(notes)], "parenttype": dt, "parentfield": "items"},
-		fields=["name", "parent", *sorted(fields)], limit_page_length=0)
+	rows = frappe.get_all(
+		child,
+		filters={"parent": ["in", list(notes)], "parenttype": dt, "parentfield": "items"},
+		fields=["name", "parent", *sorted(fields)],
+		limit_page_length=0,
+	)
 	source = {}
 	for row in rows:
 		order = row.get(link) or by_detail.get(row.so_detail)
@@ -120,10 +177,25 @@ CRM_DISPATCH = "Sales Outbound Evidence"
 CRM_REVIEW = "Sales Order History Review"
 MES_PROGRESS = "Sales Order Report Evidence"
 ORDER_FIELDS = {
-	"custom_crm_order_no", "custom_crm_order_id", "custom_delegated_fulfilment",
-	"custom_factory_parent", "currency", "company", "customer", "customer_name", "grand_total",
-	"party_account_currency", "advance_paid", "per_billed", "rounded_total", "base_grand_total",
-	"base_rounded_total", "total", "status", "docstatus", "custom_process_status",
+	"custom_crm_order_no",
+	"custom_crm_order_id",
+	"custom_delegated_fulfilment",
+	"custom_factory_parent",
+	"currency",
+	"company",
+	"customer",
+	"customer_name",
+	"grand_total",
+	"party_account_currency",
+	"advance_paid",
+	"per_billed",
+	"rounded_total",
+	"base_grand_total",
+	"base_rounded_total",
+	"total",
+	"status",
+	"docstatus",
+	"custom_process_status",
 }
 
 
@@ -139,8 +211,15 @@ def commercial_orders(names=None):
 	filters = {"custom_factory_parent": ["is", "not set"], "docstatus": 1}
 	if names is not None:
 		filters["name"] = ["in", names]
-	docs = {d.name: d for d in frappe.get_list("Sales Order", filters=filters,
-		fields=["name", *sorted(ORDER_FIELDS & fields)], limit_page_length=0)}
+	docs = {
+		d.name: d
+		for d in frappe.get_list(
+			"Sales Order",
+			filters=filters,
+			fields=["name", *sorted(ORDER_FIELDS & fields)],
+			limit_page_length=0,
+		)
+	}
 	if not docs:
 		return {}
 	child = set(get_permitted_fields("Sales Order Item", parenttype="Sales Order", permission_type="read"))
@@ -148,10 +227,20 @@ def commercial_orders(names=None):
 		return {}
 	for doc in docs.values():
 		doc["items"] = []
-	for item in frappe.get_all("Sales Order Item", filters={
-		"parent": ["in", list(docs)], "parenttype": "Sales Order", "parentfield": "items",
-	}, fields=["parent", "name", *sorted(child & {"item_code", "stock_qty", "stock_uom", "qty", "custom_crm_order_item_id"})],
-		limit_page_length=0):
+	for item in frappe.get_all(
+		"Sales Order Item",
+		filters={
+			"parent": ["in", list(docs)],
+			"parenttype": "Sales Order",
+			"parentfield": "items",
+		},
+		fields=[
+			"parent",
+			"name",
+			*sorted(child & {"item_code", "stock_qty", "stock_uom", "qty", "custom_crm_order_item_id"}),
+		],
+		limit_page_length=0,
+	):
 		docs[item.parent]["items"].append(item)
 	return docs
 
@@ -159,9 +248,17 @@ def commercial_orders(names=None):
 def dispatch_signature(order):
 	import hashlib
 
-	lines = sorted((i.name, i.item_code, str(i.qty), i.get("custom_crm_order_item_id")) for i in order.get("items"))
-	identity = [order.name, order.get("custom_crm_order_no"), order.get("custom_crm_order_id"),
-		order.get("customer"), order.get("company"), lines]
+	lines = sorted(
+		(i.name, i.item_code, str(i.qty), i.get("custom_crm_order_item_id")) for i in order.get("items")
+	)
+	identity = [
+		order.name,
+		order.get("custom_crm_order_no"),
+		order.get("custom_crm_order_id"),
+		order.get("customer"),
+		order.get("company"),
+		lines,
+	]
 	return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 
@@ -174,10 +271,20 @@ def _history(docs, source, event):
 	if not docs or source.lower() + "_integration" not in frappe.get_installed_apps():
 		return {}
 	history = {}
-	for log in frappe.get_all(source + " Integration Log", filters={
-		"event": event, "status": "Success", "direction": "Outbound", "source": source,
-		"reference_doctype": "Sales Order", "reference_name": ["in", list(docs)],
-	}, fields=["reference_name", "response_payload"], order_by="creation asc, name asc", limit_page_length=0):
+	for log in frappe.get_all(
+		source + " Integration Log",
+		filters={
+			"event": event,
+			"status": "Success",
+			"direction": "Outbound",
+			"source": source,
+			"reference_doctype": "Sales Order",
+			"reference_name": ["in", list(docs)],
+		},
+		fields=["reference_name", "response_payload"],
+		order_by="creation asc, name asc",
+		limit_page_length=0,
+	):
 		record = json.loads(log.response_payload)
 		if record.get("signature") == dispatch_signature(docs[log.reference_name]):
 			history[log.reference_name] = record
@@ -188,12 +295,27 @@ def _settled(docs):
 	"""Only allocated customer receipts or fully paid invoices. Never use production release or intercompany advances."""
 	paid = set()
 	for dt, table, link, fields in (
-		("Payment Entry", "references", "reference_name", {"party", "payment_type", "paid_from_account_currency"}),
-		("Sales Invoice", "items", "sales_order", {"status", "outstanding_amount", "customer", "is_return", "currency"}),
+		(
+			"Payment Entry",
+			"references",
+			"reference_name",
+			{"party", "payment_type", "paid_from_account_currency"},
+		),
+		(
+			"Sales Invoice",
+			"items",
+			"sales_order",
+			{"status", "outstanding_amount", "customer", "is_return", "currency"},
+		),
 	):
 		invoice = dt == "Sales Invoice"
-		names = [d.name for d in docs.values() if (d.get("per_billed") or 0) >= 100] if invoice else [
-			d.name for d in docs.values() if (d.get("advance_paid") or 0) > 0 and not d.get("per_billed")]
+		names = (
+			[d.name for d in docs.values() if (d.get("per_billed") or 0) >= 100]
+			if invoice
+			else [
+				d.name for d in docs.values() if (d.get("advance_paid") or 0) > 0 and not d.get("per_billed")
+			]
+		)
 		if not names or not frappe.has_permission(dt, "read"):
 			continue
 		child = "Sales Invoice Item" if invoice else "Payment Entry Reference"
@@ -203,24 +325,49 @@ def _settled(docs):
 			_require_fields(child, columns | {link}, dt)
 		except frappe.PermissionError:
 			continue
-		parents = {r.name: r for r in frappe.get_list(dt,
-			filters=[[dt, "docstatus", "=", 1], [child, link, "in", names]],
-			fields=["name", "company", *sorted(fields)], distinct=True, limit_page_length=0)}
+		parents = {
+			r.name: r
+			for r in frappe.get_list(
+				dt,
+				filters=[[dt, "docstatus", "=", 1], [child, link, "in", names]],
+				fields=["name", "company", *sorted(fields)],
+				distinct=True,
+				limit_page_length=0,
+			)
+		}
 		if not parents:
 			continue
 		totals, blocked = defaultdict(Decimal), set()
-		for line in frappe.get_all(child, filters={"parent": ["in", list(parents)], "parenttype": dt,
-			"parentfield": table, link: ["in", names]}, fields=["parent", link, *sorted(columns)], limit_page_length=0):
+		for line in frappe.get_all(
+			child,
+			filters={
+				"parent": ["in", list(parents)],
+				"parenttype": dt,
+				"parentfield": table,
+				link: ["in", names],
+			},
+			fields=["parent", link, *sorted(columns)],
+			limit_page_length=0,
+		):
 			entry, name = parents[line.parent], line.get(link)
 			order = docs[name]
-			if entry.company != order.get("company") or (entry.customer if invoice else entry.party) != order.get("customer"):
+			if entry.company != order.get("company") or (
+				entry.customer if invoice else entry.party
+			) != order.get("customer"):
 				continue
 			if invoice:
-				if entry.is_return or entry.status != "Paid" or entry.outstanding_amount or entry.currency != order.get("currency"):
+				if (
+					entry.is_return
+					or entry.status != "Paid"
+					or entry.outstanding_amount
+					or entry.currency != order.get("currency")
+				):
 					blocked.add(name)
 				totals[name] += Decimal(str(line.amount))
 			elif line.reference_doctype == "Sales Order":
-				if entry.payment_type != "Receive" or entry.paid_from_account_currency != order.get("party_account_currency"):
+				if entry.payment_type != "Receive" or entry.paid_from_account_currency != order.get(
+					"party_account_currency"
+				):
 					blocked.add(name)
 				totals[name] += Decimal(str(line.allocated_amount))
 		for name, amount in totals.items():
@@ -232,7 +379,9 @@ def _settled(docs):
 			else:
 				due = order.get("rounded_total") or order.get("grand_total")
 				if order.get("currency") != order.get("party_account_currency"):
-					if frappe.get_cached_value("Company", order.company, "default_currency") != order.get("party_account_currency"):
+					if frappe.get_cached_value("Company", order.company, "default_currency") != order.get(
+						"party_account_currency"
+					):
 						continue
 					due = order.get("base_rounded_total") or order.get("base_grand_total")
 				amount = min(amount, Decimal(str(order.advance_paid)))
@@ -275,9 +424,16 @@ def dispatch_rows(docs, item_fields):
 		stamp = posted_at.get(name)
 		source = "ERP"
 		record = history.get(name)
-		if record and (not state or (state == "partial" and batches[name]
-			and record["state"] in ("partial", "full") and batches[name] < set(record["batches"])
-			and (name not in quantities or Decimal(record["quantity"]) > quantities[name]))):
+		if record and (
+			not state
+			or (
+				state == "partial"
+				and batches[name]
+				and record["state"] in ("partial", "full")
+				and batches[name] < set(record["batches"])
+				and (name not in quantities or Decimal(record["quantity"]) > quantities[name])
+			)
+		):
 			# Never add the two totals: the local document may be one of the CRM batches.
 			state = record["state"]
 			stamp = max(stamp or "", record["at"])

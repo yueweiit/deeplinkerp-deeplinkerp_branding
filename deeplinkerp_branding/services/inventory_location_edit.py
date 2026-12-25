@@ -19,7 +19,12 @@ def _http(method: str):
 
 @_http("POST")
 def save_inventory_location(
-	category: str, company: str, item_code: str, target_warehouse: str, expected_qty: float | str, source_warehouse: str = "",
+	category: str,
+	company: str,
+	item_code: str,
+	target_warehouse: str,
+	expected_qty: float | str,
+	source_warehouse: str = "",
 ) -> dict:
 	"""Move one displayed balance, or set a preferred location when it is zero."""
 	inventory._require_categorized_inventory_read_permission()
@@ -35,18 +40,27 @@ def save_inventory_location(
 		frappe.throw(_("库存余额已变化，请刷新后重试。"))
 	scope = warehouse_scope(category, company=company)
 	permitted = stock_entry_warehouses(scope.names)
-	if target_warehouse not in scope.storage_locations or target_warehouse not in permitted or (
-		source_warehouse and source_warehouse not in permitted
+	if (
+		target_warehouse not in scope.storage_locations
+		or target_warehouse not in permitted
+		or (source_warehouse and source_warehouse not in permitted)
 	):
 		frappe.throw(_("没有该库位的操作权限。"), frappe.PermissionError)
 	item = inventory._validate_item(item_code)
 	from .mexico_factory import stock_catalog
+
 	catalog = stock_catalog()
 	if not catalog and quantity == 0:
 		frappe.throw(_("暂时无法读取 MES 用料，请稍后重试。"))
-	assignment = catalog.assign(item.name,item.item_group,item.get("custom_mes_bom_product"),item.item_name) if catalog else None
-	owner,stage = (assignment.company,assignment.category) if assignment else ("","")
-	if (stage and stage != category) or (not stage and inventory._category_group_bounds(category, item.item_group) is None):
+	assignment = (
+		catalog.assign(item.name, item.item_group, item.get("custom_mes_bom_product"), item.item_name)
+		if catalog
+		else None
+	)
+	owner, stage = (assignment.company, assignment.category) if assignment else ("", "")
+	if (stage and stage != category) or (
+		not stage and inventory._category_group_bounds(category, item.item_group) is None
+	):
 		frappe.throw(_("物料不属于当前库存分类。"))
 
 	result = {"warehouse": target_warehouse, **scope.locations[target_warehouse]}
@@ -55,7 +69,9 @@ def save_inventory_location(
 			frappe.throw(_("没有该库位的操作权限。"), frappe.PermissionError)
 		_set_default_location(item.name, scope, source_warehouse, target_warehouse, company)
 	else:
-		result["stock_entry"] = _transfer_balance(item.name, source_warehouse, target_warehouse, quantity, company)
+		result["stock_entry"] = _transfer_balance(
+			item.name, source_warehouse, target_warehouse, quantity, company
+		)
 	return result
 
 
@@ -101,19 +117,29 @@ def set_location_edit_permissions(rows: list[dict], scope: WarehouseScope) -> No
 		)
 
 
-def _set_default_location(item_code: str, scope: WarehouseScope, source: str, target: str, company: str = COMPANY) -> None:
+def _set_default_location(
+	item_code: str, scope: WarehouseScope, source: str, target: str, company: str = COMPANY
+) -> None:
 	item = frappe.get_doc("Item", item_code, for_update=True)
 	item.check_permission("write")
 	defaults = next((row for row in item.item_defaults if row.company == company), None)
 	current = defaults.default_warehouse if defaults else ""
-	if current and (not stock_entry_warehouses((current,)) or not frappe.get_cached_doc("Warehouse", current).has_permission("read")):
+	if current and (
+		not stock_entry_warehouses((current,))
+		or not frappe.get_cached_doc("Warehouse", current).has_permission("read")
+	):
 		frappe.throw(_("没有该库位的操作权限。"), frappe.PermissionError)
 	visible_default = current if current in scope.storage_locations else ""
-	if source != visible_default or frappe.db.get_value("Bin", {
-		"item_code": item_code,
-		"warehouse": source or ["in", scope.names],
-		"actual_qty": ["!=", 0],
-	}, "name", for_update=True):
+	if source != visible_default or frappe.db.get_value(
+		"Bin",
+		{
+			"item_code": item_code,
+			"warehouse": source or ["in", scope.names],
+			"actual_qty": ["!=", 0],
+		},
+		"name",
+		for_update=True,
+	):
 		frappe.throw(_("库存余额或库位已变化，请刷新后重试。"))
 	if current == target:
 		return
@@ -124,7 +150,9 @@ def _set_default_location(item_code: str, scope: WarehouseScope, source: str, ta
 	item.save()
 
 
-def _transfer_balance(item_code: str, source: str, target: str, quantity: float, company: str = COMPANY) -> str:
+def _transfer_balance(
+	item_code: str, source: str, target: str, quantity: float, company: str = COMPANY
+) -> str:
 	from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 	from erpnext.stock.stock_ledger import get_previous_sle
 	from frappe.utils import now_datetime
@@ -137,20 +165,41 @@ def _transfer_balance(item_code: str, source: str, target: str, quantity: float,
 		frappe.throw(_("请选择不同的目标库位。"))
 	posting = now_datetime()
 	entry = make_stock_entry(
-		item_code=item_code, qty=quantity, company=company, from_warehouse=source, to_warehouse=target,
-		purpose="Material Transfer", posting_date=posting.date(), posting_time=posting.time(), do_not_save=True,
+		item_code=item_code,
+		qty=quantity,
+		company=company,
+		from_warehouse=source,
+		to_warehouse=target,
+		purpose="Material Transfer",
+		posting_date=posting.date(),
+		posting_time=posting.time(),
+		do_not_save=True,
 	)
 	entry.remarks = _("库存明细调整库位")
 	# Take the submit boundary before checking the amount or saving the draft.
 	posting_entry = frappe.get_doc({**entry.as_dict(), "docstatus": 1})
 	with document_boundary(posting_entry, creating=True):
-		balance = frappe.db.get_value("Bin", {"item_code": item_code, "warehouse": source},
-			["actual_qty", "valuation_rate"], as_dict=True, for_update=True)
+		balance = frappe.db.get_value(
+			"Bin",
+			{"item_code": item_code, "warehouse": source},
+			["actual_qty", "valuation_rate"],
+			as_dict=True,
+			for_update=True,
+		)
 		if not balance or not math.isclose(float(balance.actual_qty), quantity, abs_tol=1e-9, rel_tol=0):
 			frappe.throw(_("库存余额已变化，请刷新后重试。"))
-		latest = get_previous_sle(frappe._dict(item_code=item_code, warehouse=source,
-			posting_date=entry.posting_date, posting_time=entry.posting_time), for_update=True)
-		if not latest or not math.isclose(float(latest.qty_after_transaction), quantity, abs_tol=1e-9, rel_tol=0):
+		latest = get_previous_sle(
+			frappe._dict(
+				item_code=item_code,
+				warehouse=source,
+				posting_date=entry.posting_date,
+				posting_time=entry.posting_time,
+			),
+			for_update=True,
+		)
+		if not latest or not math.isclose(
+			float(latest.qty_after_transaction), quantity, abs_tol=1e-9, rel_tol=0
+		):
 			frappe.throw(_("来源库位的库存余额与库存流水不一致。"))
 		entry.items[0].allow_zero_valuation_rate = int(balance.valuation_rate == latest.valuation_rate == 0)
 		entry.insert()

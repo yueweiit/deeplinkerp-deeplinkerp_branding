@@ -11,7 +11,9 @@ COMPANY = YUEWEI
 COMPANY_SUFFIX = " - YWFM"
 WAREHOUSE_RENAMES = {old: BRANCHES[key] for key, old in OLD_LABELS.items()}
 WAREHOUSE_ROOTS = {
-	"semi_finished": ("semi_finished",), "finished_goods": ("finished_goods",), "mold": ("mold",),
+	"semi_finished": ("semi_finished",),
+	"finished_goods": ("finished_goods",),
+	"mold": ("mold",),
 	"material": ("material", "iml"),
 }
 LEGACY_BALANCE_WAREHOUSES = {"semi_finished": "半成品 - YWFM", "finished_goods": "成品 - YWFM"}
@@ -35,8 +37,11 @@ class WarehouseScope:
 
 	@property
 	def storage_locations(self) -> tuple[str, ...]:
-		return tuple(name for name, display in self.locations.items()
-			if not display.get("location_pending") and (self.targets is None or name in self.targets))
+		return tuple(
+			name
+			for name, display in self.locations.items()
+			if not display.get("location_pending") and (self.targets is None or name in self.targets)
+		)
 
 
 def warehouse_scope(category: str, selected: str = "", company: str = COMPANY) -> WarehouseScope:
@@ -44,17 +49,19 @@ def warehouse_scope(category: str, selected: str = "", company: str = COMPANY) -
 	root_names = WAREHOUSE_ROOTS[category]
 	if company not in SUFFIX:
 		frappe.throw(inventory._("没有权限查看所选仓库。"), frappe.PermissionError)
-	root_ids = {
-		label + SUFFIX[company]
-		for key in BRANCHES
-		for label in (BRANCHES[key], OLD_LABELS[key])
-	}
+	root_ids = {label + SUFFIX[company] for key in BRANCHES for label in (BRANCHES[key], OLD_LABELS[key])}
 	fields = ["name", "warehouse_name", "parent_warehouse", "is_group", "lft", "rgt"]
 	active = {"company": company, "disabled": 0}
 	# A permitted leaf can be visible even when the root is not a selectable link.
-	roots = frappe.get_all("Warehouse", filters={**active, "is_group": 1, "name": ["in", sorted(root_ids)]},
-		fields=fields, limit_page_length=0)
-	warehouses = frappe.get_list("Warehouse", filters=active, fields=fields, order_by="name asc", limit_page_length=0)
+	roots = frappe.get_all(
+		"Warehouse",
+		filters={**active, "is_group": 1, "name": ["in", sorted(root_ids)]},
+		fields=fields,
+		limit_page_length=0,
+	)
+	warehouses = frappe.get_list(
+		"Warehouse", filters=active, fields=fields, order_by="name asc", limit_page_length=0
+	)
 	by_name = {row["name"]: row for row in warehouses}
 	branches = {}
 	for row in warehouses:
@@ -68,18 +75,32 @@ def warehouse_scope(category: str, selected: str = "", company: str = COMPANY) -
 		frappe.throw(inventory._("没有权限查看所选仓库。"), frappe.PermissionError)
 
 	leaves = [
-		row for row in warehouses
-		if row["name"] in branches and not row["is_group"] and (not selected_node or _inside(row, selected_node))
+		row
+		for row in warehouses
+		if row["name"] in branches
+		and not row["is_group"]
+		and (not selected_node or _inside(row, selected_node))
 	]
-	locations = {
-		row["name"]: _location_display(row, branches[row["name"]], by_name)
-		for row in leaves
-	}
-	targets = tuple(name for name, root in branches.items() if root["name"] in {
-		label + SUFFIX[company] for key in root_names for label in (BRANCHES[key], OLD_LABELS[key])})
-	pending = [row["name"] for row in warehouses if not selected and not row["is_group"] and row["name"] not in branches]
+	locations = {row["name"]: _location_display(row, branches[row["name"]], by_name) for row in leaves}
+	targets = tuple(
+		name
+		for name, root in branches.items()
+		if root["name"]
+		in {label + SUFFIX[company] for key in root_names for label in (BRANCHES[key], OLD_LABELS[key])}
+	)
+	pending = [
+		row["name"]
+		for row in warehouses
+		if not selected and not row["is_group"] and row["name"] not in branches
+	]
 	legacy = LEGACY_BALANCE_WAREHOUSES.get(category) if company == COMPANY else None
-	if not selected and legacy and legacy in by_name and legacy not in locations and not by_name[legacy]["is_group"]:
+	if (
+		not selected
+		and legacy
+		and legacy in by_name
+		and legacy not in locations
+		and not by_name[legacy]["is_group"]
+	):
 		if legacy not in pending:
 			pending.append(legacy)
 	return WarehouseScope(
@@ -103,15 +124,22 @@ def _location_display(row: dict, root: dict, by_name: dict[str, dict]) -> dict[s
 	parent_label = parent["warehouse_name"]
 	previous = next((old for old, new in WAREHOUSE_RENAMES.items() if new == parent_label), parent_label)
 	for label in dict.fromkeys((parent_label, previous)):
-		display = inventory._warehouse_display_fields({
-			"warehouse": row["name"], "warehouse_name": row["warehouse_name"],
-			"parent_warehouse": root["name"], "parent_warehouse_name": label,
-		})
+		display = inventory._warehouse_display_fields(
+			{
+				"warehouse": row["name"],
+				"warehouse_name": row["warehouse_name"],
+				"parent_warehouse": root["name"],
+				"parent_warehouse_name": label,
+			}
+		)
 		if display["warehouse_location"]:
 			return display
 		suffix = " " + label
 		if row["warehouse_name"].endswith(suffix):
-			return {"display_warehouse":root["name"], "warehouse_location":row["warehouse_name"][:-len(suffix)]}
+			return {
+				"display_warehouse": root["name"],
+				"warehouse_location": row["warehouse_name"][: -len(suffix)],
+			}
 	if inventory._is_location_code(row["warehouse_name"]):
 		return {"display_warehouse": root["name"], "warehouse_location": row["warehouse_name"]}
 	return {
@@ -145,8 +173,10 @@ def warehouse_query(doctype, txt, searchfield, start, page_len, filters):
 			inventory._require_stock_entry_create_permission()
 			choices = stock_entry_warehouses(scope.storage_locations)
 	term = inventory._text(txt).casefold()
-	matches = sorted((name for name in choices if term in name.casefold()),
-		key=lambda name: (name.casefold() != term, name.casefold()))
+	matches = sorted(
+		(name for name in choices if term in name.casefold()),
+		key=lambda name: (name.casefold() != term, name.casefold()),
+	)
 	offset = inventory._parse_start(start)
 	length = max(1, min(100, inventory._parse_start(page_len)))
 	return [(name,) for name in matches[offset : offset + length]]
@@ -159,7 +189,9 @@ def _standard_warehouse_choices(company: str, all_companies: bool) -> tuple[str,
 		if not companies:
 			return ()
 		filters["company"] = ["in", companies]
-	rows = inventory.frappe.get_list("Warehouse", filters=filters, fields=["name", "is_group"], limit_page_length=0)
+	rows = inventory.frappe.get_list(
+		"Warehouse", filters=filters, fields=["name", "is_group"], limit_page_length=0
+	)
 	locations = inventory._warehouse_location_codes(tuple(row["name"] for row in rows if not row["is_group"]))
 	return tuple(row["name"] for row in rows if row["name"] not in locations)
 
@@ -174,9 +206,15 @@ def exact_sku(context: dict, filters: dict) -> str:
 	if keyword in context["items"]:
 		return keyword
 	if context["sku_field"]:
-		matches = inventory.frappe.get_list("Item", filters={
-			"custom_sku": keyword, "name": ["in", context["items"]],
-		}, pluck="name", limit_page_length=2)
+		matches = inventory.frappe.get_list(
+			"Item",
+			filters={
+				"custom_sku": keyword,
+				"name": ["in", context["items"]],
+			},
+			pluck="name",
+			limit_page_length=2,
+		)
 		if len(matches) == 1:
 			return matches[0]
 	return ""

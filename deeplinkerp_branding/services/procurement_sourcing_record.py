@@ -51,6 +51,7 @@ def atomic(action):
 				raise
 			frappe.db.release_savepoint(point)
 			return result
+
 	return run
 
 
@@ -83,6 +84,7 @@ def can_quote(doc, state):
 	user = frappe.session.user
 	if state.get("execution"):
 		from .bu_procurement import eligible_buyer
+
 		return bool(doc.eligible and user in people and eligible_buyer(user))
 	return not people or (user in people and quote_eligible(doc, user))
 
@@ -91,14 +93,23 @@ def admin_price_entry(doc, state):
 	"""Administrator may price an approved demand without becoming its assigned buyer."""
 	from . import procurement_demand_approval as demand
 
-	return bool(frappe.session.user == "Administrator" and doc.eligible and state.get(demand.KEY)
-		and doc.status in ("Sourcing", "Rejected") and demand.approved(doc, state))
+	return bool(
+		frappe.session.user == "Administrator"
+		and doc.eligible
+		and state.get(demand.KEY)
+		and doc.status in ("Sourcing", "Rejected")
+		and demand.approved(doc, state)
+	)
 
 
 def admin_rehearsal():
-	return (frappe.session.user == "Administrator" and frappe.local.site.startswith("test-")
-		and frappe.local.site.endswith(".localhost") and bool(frappe.conf.get("allow_tests"))
-		and frappe.conf.get("procurement_admin_rehearsal") == 1)
+	return (
+		frappe.session.user == "Administrator"
+		and frappe.local.site.startswith("test-")
+		and frappe.local.site.endswith(".localhost")
+		and bool(frappe.conf.get("allow_tests"))
+		and frappe.conf.get("procurement_admin_rehearsal") == 1
+	)
 
 
 def is_manager():
@@ -106,41 +117,56 @@ def is_manager():
 
 
 def can_resolve():
-	return ("Purchase Manager" in frappe.get_roles() and not get_user_permissions(frappe.session.user).get("Company"))
+	return "Purchase Manager" in frappe.get_roles() and not get_user_permissions(frappe.session.user).get(
+		"Company"
+	)
 
 
 def visible_before_signing(doc):
 	from .bu_procurement import assigned_buyer, eligible_buyer
 	from .procurement_group_routes import buyer
 
-	if not (doc.get("group_request") and doc.get("source_type") == "Manual" and doc.get("payload") and buyer()):
+	if not (
+		doc.get("group_request") and doc.get("source_type") == "Manual" and doc.get("payload") and buyer()
+	):
 		return False
 	state = json.loads(doc.payload)
 	if not state.get("unit") or (state.get("service") or {}).get("executing_unit"):
 		return False
-	if state.get("purchase_type") == "Service" and frappe.session.user not in ("Administrator", doc.get("owner")):
+	if state.get("purchase_type") == "Service" and frappe.session.user not in (
+		"Administrator",
+		doc.get("owner"),
+	):
 		return assigned_buyer(state) == frappe.session.user and eligible_buyer(frappe.session.user)
 	return True
 
 
 def visible(doc):
-	if not doc.company and doc.get("group_request") and doc.get("source_type") == "Manual" and doc.get("payload"):
+	if (
+		not doc.company
+		and doc.get("group_request")
+		and doc.get("source_type") == "Manual"
+		and doc.get("payload")
+	):
 		return visible_before_signing(doc)
 	if doc.company:
 		allowed = get_user_permissions(frappe.session.user).get("Company", [])
-		if ((allowed and doc.company not in {p.doc for p in allowed})
-			or not frappe.has_permission("Company", "read", doc=doc.company)):
+		if (allowed and doc.company not in {p.doc for p in allowed}) or not frappe.has_permission(
+			"Company", "read", doc=doc.company
+		):
 			return False
 	elif not can_resolve():
 		return False
 	if doc.get("group_request"):
 		from .procurement_group_routes import scope_allows
+
 		if not scope_allows(doc.beneficiary_company):
 			return False
 	# OA read includes private finance fields. The company-scoped purchasing projection
 	# is a different authorization boundary; never grant/open the entire OA document.
-	return doc.source_type != "Material Request" or bool(frappe.has_permission(
-		"Material Request", "read", doc=doc.source_name))
+	return doc.source_type != "Material Request" or bool(
+		frappe.has_permission("Material Request", "read", doc=doc.source_name)
+	)
 
 
 def request_doc(name, *, lock=False):
@@ -164,13 +190,22 @@ def load_request(name, *, write=False, quote=False, price_only=False):
 		denied()
 	state = json.loads(doc.payload)
 	# Demand intake and corrections before approval keep their existing access rules.
-	if (quote or price_only) and (doc.eligible or state.get("execution")) and not can_quote(doc, state) and not (
-		price_only and admin_price_entry(doc, state)):
+	if (
+		(quote or price_only)
+		and (doc.eligible or state.get("execution"))
+		and not can_quote(doc, state)
+		and not (price_only and admin_price_entry(doc, state))
+	):
 		denied()
 	if write:
 		from .procurement_sourcing_queue import managed
-		if (doc.source_type == "OA" and doc.status != "Ordered" and not state.get("oa_handoff")
-			and managed(doc.source_name)):
+
+		if (
+			doc.source_type == "OA"
+			and doc.status != "Ordered"
+			and not state.get("oa_handoff")
+			and managed(doc.source_name)
+		):
 			fail("This historical requisition is read-only.")
 		require_write_scope(doc, state)
 	return doc, state
@@ -182,14 +217,18 @@ def require_write_scope(doc, state):
 
 	scope = _Scope({doc.company} if doc.company else set())
 	tables = (PO, MR) if doc.source_type == MR else (PO,)
-	if not scope.visible([doc]) or any("items" not in scope.fields(dt)
-		or not {"item_code", "qty", "uom"} <= scope.fields(dt + " Item", dt) for dt in tables):
+	if not scope.visible([doc]) or any(
+		"items" not in scope.fields(dt) or not {"item_code", "qty", "uom"} <= scope.fields(dt + " Item", dt)
+		for dt in tables
+	):
 		denied()
 	prices = _Prices(scope, [state])
 	if not state["lines"] and not prices.unmapped:
 		denied()
 	for line in state["lines"]:
-		if not prices.item_allowed(line) or (line.get("source") and not prices.item_allowed(line["source"], raw=True)):
+		if not prices.item_allowed(line) or (
+			line.get("source") and not prices.item_allowed(line["source"], raw=True)
+		):
 			denied()
 	# An unverified vendor string in the original evidence is not a registered offer.
 	for offer in state["offers"]:
@@ -216,9 +255,11 @@ def new_request(kind, source=None):
 def persist(doc, state, action, **details):
 	if state.get("agency") and action in ("correct_material_code", "confirm_item", "submit_demand"):
 		from .procurement_agency import mark_changed
+
 		mark_changed(state)
 	if (state.get("service") or {}).get("executing_unit"):
 		from .service_notices import record_assignment
+
 		record_assignment(doc, state, details)
 	state["audit"].append({"action": action, "by": frappe.session.user, "at": now(), "details": details})
 	doc.payload = encode(state)
@@ -238,6 +279,7 @@ def editable(doc):
 
 def reopen(doc, state):
 	from .procurement_agency import mark_changed
+
 	editable(doc)
 	mark_changed(state)
 	doc.status = "Sourcing"
@@ -246,16 +288,24 @@ def reopen(doc, state):
 
 
 def selection_makers(doc, state):
-	return {doc.owner, frappe.session.user, *state["participants"],
-		*(o.get("by") for o in state["offers"]), *(line.get("selected_by") for line in state["lines"])}
+	return {
+		doc.owner,
+		frappe.session.user,
+		*state["participants"],
+		*(o.get("by") for o in state["offers"]),
+		*(line.get("selected_by") for line in state["lines"]),
+	}
 
 
 def selection_conflict(doc, state, user):
+	from .bu_procurement import assigned_buyer
 	from .procurement_demand_approval import original_requester
 
-	from .bu_procurement import assigned_buyer
-	return (user in state["submission"].get("makers", []) or original_requester(doc, state, user)
-		or user == assigned_buyer(state))
+	return (
+		user in state["submission"].get("makers", [])
+		or original_requester(doc, state, user)
+		or user == assigned_buyer(state)
+	)
 
 
 def award_eligible(doc, state, user):
@@ -265,6 +315,7 @@ def award_eligible(doc, state, user):
 		return False
 	if state.get("unit"):
 		from .bu_procurement import active, award_reviewers, goods_award
+
 		if goods_award(state):
 			# Both the submitted list and the current named assignment must still authorize the user.
 			return user in award_reviewers(state["unit"])
@@ -276,7 +327,9 @@ def decision_allowed(doc, state):
 	from .procurement_demand_approval import approved, reviewer_companies
 
 	submission = state.get("submission") or {}
-	if not (doc.eligible and doc.status == "Pending Approval" and submission.get("by") and approved(doc, state)):
+	if not (
+		doc.eligible and doc.status == "Pending Approval" and submission.get("by") and approved(doc, state)
+	):
 		return False
 	user = frappe.session.user
 	routing = submission.get("routing") or {}
@@ -288,7 +341,8 @@ def decision_allowed(doc, state):
 		return False
 	if doc.get("group_request"):
 		return user == "Administrator" or (
-			doc.beneficiary_company in reviewer_companies() and routing.get("boss") == user)
+			doc.beneficiary_company in reviewer_companies() and routing.get("boss") == user
+		)
 	return is_manager()
 
 
@@ -302,18 +356,22 @@ def submission_id(state):
 def assert_current(doc, state=None, *, check_payment=False):
 	if doc.source_type == "Manual" and state and (state.get("allocation") or {}).get("sales_order"):
 		from .bu_procurement import check_trade_qty
+
 		check_trade_qty(doc, state)
 	elif doc.source_type == "OA":
 		from .procurement_sourcing_intake import assert_current as assert_current_oa
+
 		source = frappe.get_doc("OA Purchase Request", doc.source_name)
 		if historical_order(source):
 			fail("The original application already has a purchase order.")
 		if state and state.get("oa_handoff"):
 			from .procurement_sourcing_handoff import assert_current as assert_handoff
+
 			return assert_handoff(doc, source, state, check_payment=check_payment)
 		assert_current_oa(doc.source_name, doc.source_version)
 	elif doc.source_type == "Material Request":
 		from .procurement_sourcing_sources import check_shortage
+
 		check_shortage(doc)
 
 
@@ -321,4 +379,5 @@ def historical_order(source):
 	if source.get("purchase_order"):
 		return True
 	return frappe.get_meta("Purchase Order").has_field("custom_oa_purchase_expense") and bool(
-		frappe.db.exists("Purchase Order", {"custom_oa_purchase_expense": source.name}))
+		frappe.db.exists("Purchase Order", {"custom_oa_purchase_expense": source.name})
+	)

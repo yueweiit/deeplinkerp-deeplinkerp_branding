@@ -17,11 +17,13 @@ from . import logistics_packing as packing
 _MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 _DATE = re.compile(
 	r"(?<!\d)(?:(20\d{2})[./-](\d{1,2})[./-](\d{1,2})|(\d{1,2})[/-](\d{1,2})[/-](20\d{2})"
-	r"|(\d{1,2})\s*de\s*([a-z]+)\s+de\s+(20\d{2}))(?!\d)", re.I
+	r"|(\d{1,2})\s*de\s*([a-z]+)\s+de\s+(20\d{2}))(?!\d)",
+	re.I,
 )
 _GUIDE = re.compile(
 	r"(?:DHL|FEDEX|货柜号|运单号|(?<!订)单号|c[oó]digo de rastreo)\s*(?:快递)?\s*(?:单号)?\s*[:：]?\s*"
-	r"([a-z]{0,4}\d{6,15})(?!\d)", re.I
+	r"([a-z]{0,4}\d{6,15})(?!\d)",
+	re.I,
 )
 _DELIVERY = re.compile(
 	r"已(?:经)?(?:签收|送达|收货|到工厂|到厂|入库)|收货确认完毕|env[ií]o entregado|recibo de contenedor"
@@ -31,17 +33,20 @@ _DELIVERY = re.compile(
 _NEGATIVE = re.compile(
 	r"未(?:收|到|签)|还没|没有(?:收|到|签)|尚未|拒收|[?？¿]|是否|请确认|预计|待签收|如果|未能|尚不|"
 	r"单据|发票|文件已|资料已|货代已|转运仓|货代仓|签收单|已入库申请|已到厂复核|已送达服务点|"
-	r"\b(?:no|sin recibir|pendiente|a[uú]n no|por confirmar|estimad[oa]|previst[oa]|eta)\b", re.I
+	r"\b(?:no|sin recibir|pendiente|a[uú]n no|por confirmar|estimad[oa]|previst[oa]|eta)\b",
+	re.I,
 )
 _SHORT = re.compile(
 	r"少发|少收|收货差异|到货不符|缺(?:少|货)|短装|部分(?:签收|到货|收货)|"
-	r"\b(?:faltando|faltantes?|incomplet[oa]s?|recepci[oó]n parcial|solo se recibe)\b", re.I
+	r"\b(?:faltando|faltantes?|incomplet[oa]s?|recepci[oó]n parcial|solo se recibe)\b",
+	re.I,
 )
 _RETURN = re.compile(r"退回发件人|已退回|retornad[oa] al remitente|devuelto al remitente", re.I)
 _IMAGE = re.compile(r"https://static\.dingtalk\.com/media/[\w.-]+\.(?:png|jpe?g|webp)", re.I)
 _RECEIPT_FILE = re.compile(
 	r"(?:签收|收货凭证|收货回单|comprobante de entrega|acuse de recibo|recepci[oó]n|proof of delivery|"
-	r"\bPOD\b).*\.(?:png|jpe?g|webp)$", re.I
+	r"\bPOD\b).*\.(?:png|jpe?g|webp)$",
+	re.I,
 )
 
 
@@ -52,13 +57,20 @@ def source(row, number):
 	raw = dict(operationRecords=operations, tasks=frappe.parse_json(row.tasks or "[]"))
 	nodes = milestones(dict(raw=raw, status=row.state))
 	return dict(
-		number=number, corp=row.corp, instance=row.instance, operations=operations,
+		number=number,
+		corp=row.corp,
+		instance=row.instance,
+		operations=operations,
 		related=frappe.parse_json(row.related or "[]"),
 		files=[
-			m for m in frappe.parse_json(row.receipts or "[]")
-			if m.get("corp_id") == row.corp and m.get("process_instance_id") == row.instance
-			and m.get("archive_status") == "archived" and not m.get("retired_at")
-			and 0 < (m.get("actual_size") or 0) <= 4_000_000 and m.get("sha256")
+			m
+			for m in frappe.parse_json(row.receipts or "[]")
+			if m.get("corp_id") == row.corp
+			and m.get("process_instance_id") == row.instance
+			and m.get("archive_status") == "archived"
+			and not m.get("retired_at")
+			and 0 < (m.get("actual_size") or 0) <= 4_000_000
+			and m.get("sha256")
 			and _RECEIPT_FILE.search(m.get("file_name") or "")
 		],
 		nodes={k: nodes[k] for k in ("warehouse", "review") if nodes.get(k)},
@@ -106,7 +118,11 @@ def _pictures(src):
 			continue
 		for url in op.get("images") or []:
 			if isinstance(url, str) and _IMAGE.fullmatch(url):
-				yield packing._digest(src["corp"], src["instance"], op["date"], url), url, str(op["date"])[:10]
+				yield (
+					packing._digest(src["corp"], src["instance"], op["date"], url),
+					url,
+					str(op["date"])[:10],
+				)
 
 
 def _within(day, row, observed, today):
@@ -126,7 +142,9 @@ def _read(row, src, today):
 		if _RETURN.search(text):
 			info["problem"] = "return"
 			continue
-		if _SHORT.search(text) and not re.search(r"没有差异|无差异|sin faltantes|缺少(?:单号|文件|资料|凭证)", text, re.I):
+		if _SHORT.search(text) and not re.search(
+			r"没有差异|无差异|sin faltantes|缺少(?:单号|文件|资料|凭证)", text, re.I
+		):
 			info["shortage"] = True
 		if _NEGATIVE.search(text):
 			if re.search(r"未签收|未收到|没[有]?收到|no (?:lo )?hemos recibido|no recibido", text, re.I):
@@ -202,7 +220,8 @@ def _purchase_issues(sources):
 			   FROM oc_ls_source WHERE instance IN %(ids)s AND kind='expense'
 			    AND JSON_VALUE(data,'$.status') IN ('RUNNING','COMPLETED')
 			    AND JSON_VALUE(data,'$.invalid')='0' AND JSON_VALUE(data,'$.approval_result') != 'refuse'""",
-			dict(ids=list(wanted)), as_dict=True,
+			dict(ids=list(wanted)),
+			as_dict=True,
 		)
 	}
 
@@ -234,11 +253,14 @@ def apply(rows, sources, today):
 			elif (
 				(guide and numbers[guide] > 1)
 				or (not guide and numbers[info.get("guide")] > 0)
-				or row.get("review") or row.get("split") or "tracking" in (row.get("differences") or {})
+				or row.get("review")
+				or row.get("split")
+				or "tracking" in (row.get("differences") or {})
 			):
 				info["problem"] = "guide"
 			elif (row.get("follow") and row.get("excel")) or (
-				any(k in work for k in ("signed_on", "delivered_on")) or work.get("status") not in (None, "", "待确认")
+				any(k in work for k in ("signed_on", "delivered_on"))
+				or work.get("status") not in (None, "", "待确认")
 			):
 				info["problem"] = "manual"
 			_check_purchase(src, guide, info, issues)
@@ -248,7 +270,13 @@ def apply(rows, sources, today):
 			if info.get("problem"):
 				continue
 			# A number recovered from a remark must never change workbook matching or tracking API calls.
-			if not guide and info.get("guide") and info.get("warehouse") and not row.get("excel") and "tracking" not in work:
+			if (
+				not guide
+				and info.get("guide")
+				and info.get("warehouse")
+				and not row.get("excel")
+				and "tracking" not in work
+			):
 				row["tracking"] = info["guide"]
 				row["oa_guide"] = True
 			if row.get("placeholder") and not row.get("excel"):
@@ -263,9 +291,9 @@ def _check_purchase(src, guide, info, issues):
 	link = (src.get("proof") or {}).get("purchase") if info.get("proof") else None
 	for instance in set(src["related"]) | ({link["instance"]} if link else set()):
 		for stamp, comment in issues.get((src["corp"], instance), []):
-			if (link and instance == link["instance"] and packing._digest(stamp, comment) == link["event"]) or (
-				re.search(rf"(?<![A-Z0-9]){re.escape(guide)}(?![A-Z0-9])", comment, re.I)
-			):
+			if (
+				link and instance == link["instance"] and packing._digest(stamp, comment) == link["event"]
+			) or (re.search(rf"(?<![A-Z0-9]){re.escape(guide)}(?![A-Z0-9])", comment, re.I)):
 				info.update(shortage=True, purchase_note=stamp[:10])
 				if re.search("未登记|编码不存在|no tenemos registrado", comment, re.I):
 					info["code_check"] = True
@@ -284,7 +312,8 @@ def _proof_date(text, guide, has_warehouse):
 	):
 		return
 	lines = [
-		line for line in text.splitlines()
+		line
+		for line in text.splitlines()
 		if re.search(rf"(?<![A-Z0-9]){re.escape(guide)}(?![A-Z0-9])", line, re.I)
 	]
 	if len(lines) == 1:
@@ -311,7 +340,9 @@ def _image_text(ref):
 			return ""
 		factor = min(4, 2400 / max(image.size))
 		png = BytesIO()
-		image.convert("RGB").resize(tuple(max(1, round(n * factor)) for n in image.size)).save(png, format="PNG")
+		image.convert("RGB").resize(tuple(max(1, round(n * factor)) for n in image.size)).save(
+			png, format="PNG"
+		)
 	print("RECEIPT " + base64.b64encode(png.getvalue()).decode("ascii"), flush=True)
 	text = json.loads(input())
 	if text is None:
@@ -324,10 +355,16 @@ def _candidates():
 
 	rows = register(view="combined", export=1)["rows"]
 	return {
-		r["batch"]: r for r in rows
-		if r.get("batch") and r.get("tracking") and not r.get("shared_approval")
-		and (info := r.get("oa_receipt")) and info.get("picture") and not info.get("proof")
-		and info.get("problem") in (None, "unverified", "warehouse") and not info.get("date")
+		r["batch"]: r
+		for r in rows
+		if r.get("batch")
+		and r.get("tracking")
+		and not r.get("shared_approval")
+		and (info := r.get("oa_receipt"))
+		and info.get("picture")
+		and not info.get("proof")
+		and info.get("problem") in (None, "unverified", "warehouse")
+		and not info.get("date")
 	}
 
 
@@ -340,14 +377,26 @@ def scan_receipts(*, read_image=_image_text, reviewed=None, dry_run=False):
 	report = dict(state="complete", candidates=len(rows), saved=0, failed=0, pending=0)
 	if not rows:
 		return report
-	batches = {r.name: r for r in frappe.get_all(
-		packing.costs.BATCH, filters={"name": ["in", list(rows)]}, fields=BATCH_FIELDS, limit=0,
-	)}
+	batches = {
+		r.name: r
+		for r in frappe.get_all(
+			packing.costs.BATCH,
+			filters={"name": ["in", list(rows)]},
+			fields=BATCH_FIELDS,
+			limit=0,
+		)
+	}
 	sources = _approval_states(batches, receipts=True) or {}
-	sheets = {d.source_name: d for d in frappe.get_all(
-		packing.DOCTYPE, filters={"source_type": packing.costs.BATCH, "source_name": ["in", list(rows)]},
-		fields=["source_name", "source_row", "modified", "source_version", "sheet_data"], limit=0,
-	) if not d.source_row}
+	sheets = {
+		d.source_name: d
+		for d in frappe.get_all(
+			packing.DOCTYPE,
+			filters={"source_type": packing.costs.BATCH, "source_name": ["in", list(rows)]},
+			fields=["source_name", "source_row", "modified", "source_version", "sheet_data"],
+			limit=0,
+		)
+		if not d.source_row
+	}
 	checks, changes = {}, []
 	for name, src in sources.items():
 		row, batch, sheet = rows[name], batches[name], sheets.get(name)
@@ -380,7 +429,9 @@ def scan_receipts(*, read_image=_image_text, reviewed=None, dry_run=False):
 			if not check_info.get("shortage"):
 				frappe.throw(packing.STALE)
 		checks[name] = check
-		changes.append(dict(ref=dict(batch=name, revision=packing._revision(version, sheet, batch)), fields={}))
+		changes.append(
+			dict(ref=dict(batch=name, revision=packing._revision(version, sheet, batch)), fields={})
+		)
 	if dry_run:
 		report["checks"] = checks
 	elif changes:
@@ -388,4 +439,3 @@ def scan_receipts(*, read_image=_image_text, reviewed=None, dry_run=False):
 	if report["failed"]:
 		report["state"] = "partial"
 	return report
-

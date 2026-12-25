@@ -32,7 +32,9 @@ def enabled():
 
 
 def enrolled(doc):
-	return enabled() and get_datetime(doc.creation or now()) >= get_datetime(frappe.conf.procurement_settlement_start)
+	return enabled() and get_datetime(doc.creation or now()) >= get_datetime(
+		frappe.conf.procurement_settlement_start
+	)
 
 
 def record(kind, source, name, *, lock=False):
@@ -45,7 +47,11 @@ def record(kind, source, name, *, lock=False):
 
 
 def expect(item, revision):
-	_check(int(item.revision or 0) == revision, "资料已更新，请刷新核对。", "Los datos cambiaron. Actualiza y revisa.")
+	_check(
+		int(item.revision or 0) == revision,
+		"资料已更新，请刷新核对。",
+		"Los datos cambiaron. Actualiza y revisa.",
+	)
 
 
 def store(item, action, **changes):
@@ -87,28 +93,48 @@ def carried_advance(order, *, lock=False):
 
 def carry_advance(name, unit, cashier, *, modified):
 	"""Administrator-only cutover of a verified private payment on an unreceived standalone PO."""
-	from . import procurement_contracts as contracts, operation_orders as orders
+	from . import operation_orders as orders
+	from . import procurement_contracts as contracts
+	from .operations import UNITS
 	from .procurement_agency import cents
 	from .procurement_discussion import _original
-	from .operations import UNITS
 
 	_allow(frappe.session.user == "Administrator" and enabled())
 	link, po = contracts._scope(PO, name, write=True)
-	_check(link.is_new() and contracts.source(po) == (PO, name) and unit in UNITS
-		and str(po.modified) == modified and po.docstatus == 1 and enrolled(po)
-		and po.status == "To Receive and Bill" and not po.per_received and not po.per_billed
-		and not frappe.db.exists(ACCEPTANCE, {"purchase_order":name}))
+	_check(
+		link.is_new()
+		and contracts.source(po) == (PO, name)
+		and unit in UNITS
+		and str(po.modified) == modified
+		and po.docstatus == 1
+		and enrolled(po)
+		and po.status == "To Receive and Bill"
+		and not po.per_received
+		and not po.per_billed
+		and not frappe.db.exists(ACCEPTANCE, {"purchase_order": name})
+	)
 	_check(not orders._reservations(True).get(name) and orders._balance(po, True) == (0, ""))
 	original = _original(po)
-	_check(original and original["number"] == cashier["number"] and cashier["currency"] == po.currency
-		and cashier["total"] == cents(contracts._order_value(po)) and 0 < cashier["paid"] < cashier["total"]
-		and cashier["ref"] > 0 and cashier["date"] and cashier["receipts"])
+	_check(
+		original
+		and original["number"] == cashier["number"]
+		and cashier["currency"] == po.currency
+		and cashier["total"] == cents(contracts._order_value(po))
+		and 0 < cashier["paid"] < cashier["total"]
+		and cashier["ref"] > 0
+		and cashier["date"]
+		and cashier["receipts"]
+	)
 	# Serialize competing imports on the actual OA source, then recheck its immutable cashier reference.
 	source = frappe.db.get_value(contracts.OA, cashier["source"], "name", for_update=True)
 	_check(source and source in po.terms)
 	table = frappe.qb.DocType(CONTRACT)
-	for (raw,) in (frappe.qb.from_(table).select(table.history).where(
-			(table.source_kind == PO) & table.history.like("%carry_advance%")).for_update()).run():
+	for (raw,) in (
+		frappe.qb.from_(table)
+		.select(table.history)
+		.where((table.source_kind == PO) & table.history.like("%carry_advance%"))
+		.for_update()
+	).run():
 		old = json.loads(raw)[0].get("cashier", {})
 		_check(old.get("ref") != cashier["ref"] and old.get("number") != cashier["number"])
 	link.update(dict(source_kind=PO, source_name=name, unit=unit))

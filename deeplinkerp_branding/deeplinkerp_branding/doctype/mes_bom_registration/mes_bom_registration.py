@@ -1,6 +1,7 @@
+from contextvars import ContextVar
+
 import frappe
 from frappe.model.document import Document
-from contextvars import ContextVar
 
 register_action = ContextVar("mes_bom_register_action", default=None)
 

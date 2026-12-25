@@ -192,9 +192,14 @@ def record_history(row, *, dry_run=True, checked=None, note=None):
 		key = merge.checked_history_key(row, evidence["version"])
 		current = arrival._visible(row["key"])
 		if (
-			not key or not checked or not note or not note.get("zh") or not note.get("es")
+			not key
+			or not checked
+			or not note
+			or not note.get("zh")
+			or not note.get("es")
 			or current.get("approval_no") != row.get("approval_no")
-			or current.get("arrival_restricted") or arrival._batch(current) != evidence["batch"]
+			or current.get("arrival_restricted")
+			or arrival._batch(current) != evidence["batch"]
 			or merge.checked_history_key(current, evidence["version"]) != key
 			or set(evidence["numbers"]) - checked.keys()
 		):
@@ -212,14 +217,17 @@ def record_history(row, *, dry_run=True, checked=None, note=None):
 			codes = {str(i.get("item_code") or "").strip().upper() for i in facts.get("items") or []}
 			state = mirror.contract.oa.approval_state(facts.get("status"), facts.get("result"))
 			if (
-				state not in ("pending", "approved") or not checked[number]
+				state not in ("pending", "approved")
+				or not checked[number]
 				or not set(checked[number]) <= shipped & codes
 				or any(placeholder_item_code(c) for c in checked[number])
 			):
 				frappe.throw(_("采购原单或本票物料不匹配，请先核对"))
 	data = dict(orders=names, reference_only=evidence["review"])
 	if checked is not None:
-		partial = bool(shipped - set().union(*checked.values())) or any(not g.get("item") for g in row["detail"])
+		partial = bool(shipped - set().union(*checked.values())) or any(
+			not g.get("item") for g in row["detail"]
+		)
 		data.update(checked=checked, note=note, partial=partial)
 	existing = frappe.db.get_value(packing.DOCTYPE, key, "sheet_data")
 	if existing and frappe.parse_json(existing) != data:
@@ -275,8 +283,14 @@ def history(key: str):
 		return dict(orders=[], review=False)
 	if not frappe.has_permission(mirror.DOCTYPE, "read"):
 		raise frappe.PermissionError
-	sheet = merge.checked_history_key(row, evidence["version"]) if row.get("purchase_checked") else _history_key(evidence)
-	saved = frappe.db.get_value(packing.DOCTYPE, sheet, "sheet_data") if sheet and packing.available() else None
+	sheet = (
+		merge.checked_history_key(row, evidence["version"])
+		if row.get("purchase_checked")
+		else _history_key(evidence)
+	)
+	saved = (
+		frappe.db.get_value(packing.DOCTYPE, sheet, "sheet_data") if sheet and packing.available() else None
+	)
 	index = frappe.parse_json(saved) if saved else {}
 	checked = index.get("checked") or {}
 	if checked:
@@ -815,7 +829,8 @@ def milestones(source):
 	raw = source.get("raw") or {}
 	# After a transfer the task can lose its title while the executed step retains it.
 	steps = [
-		op for op in raw.get("operationRecords") or []
+		op
+		for op in raw.get("operationRecords") or []
 		if op.get("type") == "EXECUTE_TASK_NORMAL" and op.get("result") == "AGREE"
 	]
 	for task in [*(raw.get("tasks") or []), *steps]:

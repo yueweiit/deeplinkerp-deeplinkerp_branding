@@ -1,10 +1,8 @@
 from hashlib import sha256
 from urllib.parse import quote, urlencode
 
-from werkzeug.wrappers import Response
-
 import frappe
-
+from werkzeug.wrappers import Response
 
 BRAND_BASE_TEMPLATE = "deeplinkerp_branding/templates/deeplinkerp_branding_base.html"
 BRAND_FAVICON = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_64.png?v=0.0.9"
@@ -12,9 +10,9 @@ BRAND_SPLASH_IMAGE = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_192.png
 # Frappe substitutes its own logo for a blank source. Keep the native removal timing.
 STARTUP_DOTS = "data:image/svg+xml," + quote(
 	'<svg xmlns="http://www.w3.org/2000/svg" width="28" height="6" fill="#8996a4">'
-	'<style>@media (prefers-reduced-motion:no-preference){'
-	'circle{animation:pulse 1.2s ease-in-out infinite alternate}'
-	'@keyframes pulse{from{opacity:.3}to{opacity:1}}}</style>'
+	"<style>@media (prefers-reduced-motion:no-preference){"
+	"circle{animation:pulse 1.2s ease-in-out infinite alternate}"
+	"@keyframes pulse{from{opacity:.3}to{opacity:1}}}</style>"
 	'<circle cx="3" cy="3" r="3"/><circle cx="14" cy="3" r="3" style="animation-delay:-.4s"/>'
 	'<circle cx="25" cy="3" r="3" style="animation-delay:-.8s"/></svg>'
 )
@@ -45,20 +43,51 @@ DESK_ASSET_UPDATES = {
 # Only independent, route-specific assets belong here. Keep global handlers (including
 # payment actions shared by Sales and Expenses) in the original Desk script order.
 ROUTE_ASSETS = {
-	("inventory-location-detail", "semi-finished-inventory-detail", "finished-goods-inventory-detail",
-	 "mold-inventory-detail"): (
-		"js/inventory_detail.bundle.js", "js/inventory_bom_lookup.js", "css/inventory_detail.bundle.css",
+	(
+		"inventory-location-detail",
+		"semi-finished-inventory-detail",
+		"finished-goods-inventory-detail",
+		"mold-inventory-detail",
+	): (
+		"js/inventory_detail.bundle.js",
+		"js/inventory_bom_lookup.js",
+		"css/inventory_detail.bundle.css",
 	),
 	# The consolidated ExpenseManagementPage already loads its own dependencies.
-	("operating-expenses", "china-expenses", "china-expense-details", "china-expense-review",
-	 "china-expense-reports", "china-budget-execution", "china-management-reports", "china-personnel-report"): (
-		"js/operating_payment_panel.js", "js/operating_expense_settings.js", "js/operating_expense_drawer.js",
-		"js/operating_expenses.js", "css/operating_expenses.css",
+	(
+		"operating-expenses",
+		"china-expenses",
+		"china-expense-details",
+		"china-expense-review",
+		"china-expense-reports",
+		"china-budget-execution",
+		"china-management-reports",
+		"china-personnel-report",
+	): (
+		"js/operating_payment_panel.js",
+		"js/operating_expense_settings.js",
+		"js/operating_expense_drawer.js",
+		"js/operating_expenses.js",
+		"css/operating_expenses.css",
 	),
-	("purchase-order", "purchase-receipt", "purchase-invoice", "purchase-payables", "purchase-payment-records",
-	 "payment-entry", "oa-purchase-request", "procurement-sourcing", "procurement-nonproduction", "procurement-trade",
-	 "procurement-services", "procurement-project-requests", "procurement-projects", "procurement-subcontract",
-	 "procurement-quotations", "procurement-service-quotes"): (
+	(
+		"purchase-order",
+		"purchase-receipt",
+		"purchase-invoice",
+		"purchase-payables",
+		"purchase-payment-records",
+		"payment-entry",
+		"oa-purchase-request",
+		"procurement-sourcing",
+		"procurement-nonproduction",
+		"procurement-trade",
+		"procurement-services",
+		"procurement-project-requests",
+		"procurement-projects",
+		"procurement-subcontract",
+		"procurement-quotations",
+		"procurement-service-quotes",
+	): (
 		# Order and receipt metadata can capture DeepLinkERPMaterialList before routing.
 		# Keep purchase_material_list.js in the original Desk includes.
 		"js/crossborder_procurement.js",
@@ -98,7 +127,9 @@ def update_context(context):
 	template = context.get("template")
 	values = {
 		"favicon": BRAND_FAVICON,
-		"splash_image": STARTUP_DOTS if template in ("www/desk.html", "www/login.html") else BRAND_SPLASH_IMAGE,
+		"splash_image": STARTUP_DOTS
+		if template in ("www/desk.html", "www/login.html")
+		else BRAND_SPLASH_IMAGE,
 	}
 	if template == "www/login.html" and context.get("logo") == BRAND_SPLASH_IMAGE:
 		values["logo"] = BRAND_FAVICON
@@ -109,7 +140,9 @@ def update_context(context):
 			assets = values.get(key, context.get(key, []))
 			if any(url in DESK_ASSET_UPDATES for url in assets):
 				values[key] = [
-					url.partition("?")[0] + "?v=" + DESK_ASSET_UPDATES[url] if url in DESK_ASSET_UPDATES else url
+					url.partition("?")[0] + "?v=" + DESK_ASSET_UPDATES[url]
+					if url in DESK_ASSET_UPDATES
+					else url
 					for url in assets
 				]
 		_defer_route_assets(context, values)
@@ -127,7 +160,9 @@ def _defer_route_assets(context, values):
 	if not request or (request.path != "/desk" and not request.path.startswith("/desk/")):
 		return
 	scripts = values.get("app_include_js", context.get("app_include_js", []))
-	if not any(url.partition("?")[0] == "/assets/deeplinkerp_branding/js/desk_first_load.js" for url in scripts):
+	if not any(
+		url.partition("?")[0] == "/assets/deeplinkerp_branding/js/desk_first_load.js" for url in scripts
+	):
 		return
 	# Direct links keep native parallel downloads. Preserve hook URLs (including hot revisions).
 	entry = request.path.removeprefix("/desk").strip("/").split("/")[0] or context["boot"].get("home_page")
@@ -219,7 +254,7 @@ def _preload_register_assets(values):
 	hints = [
 		f"<{url}>; rel=preload; as=script"
 		for url in values["app_include_js"]
-		if url.startswith(page) and re.fullmatch("[a-f0-9]{64}", url[len(page):])
+		if url.startswith(page) and re.fullmatch("[a-f0-9]{64}", url[len(page) :])
 	][:1]
 	# Revalidated scripts take precedence over year-long cached framework bundles.
 	bundles = []
@@ -364,8 +399,18 @@ def _page_script(name, panel):
 	if page.get("_dynamic_page") or page.get("standard") != "Yes" or not page.get("script"):
 		return
 	# PageView consumes only the static definition. Never ship user data or child rows.
-	fields = ("name", "script", "style") if panel else (
-		"doctype", "name", "title", "module", "script", "style", "content",
+	fields = (
+		("name", "script", "style")
+		if panel
+		else (
+			"doctype",
+			"name",
+			"title",
+			"module",
+			"script",
+			"style",
+			"content",
+		)
 	)
 	data = frappe.utils.orjson_dumps({field: page.get(field) for field in fields}, decode=False)
 	if panel:
@@ -384,7 +429,9 @@ def desk_page(name: str, v: str, panel: str = ""):
 
 
 def _translation_script(messages):
-	return b"frappe._messages=frappe.boot.__messages=" + frappe.utils.orjson_dumps(messages, decode=False) + b";"
+	return (
+		b"frappe._messages=frappe.boot.__messages=" + frappe.utils.orjson_dumps(messages, decode=False) + b";"
+	)
 
 
 @frappe.whitelist(methods=["GET"])
