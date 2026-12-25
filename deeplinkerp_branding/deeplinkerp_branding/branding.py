@@ -1,4 +1,5 @@
 import hashlib
+import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -386,6 +387,46 @@ def is_workspace_sidebar_icon_visible(icon, workspace_sidebar_item, blocked_modu
 	return bool(module and not is_module_blocked(module, blocked_modules))
 
 
+POS_LINKS = frozenset({
+	"point-of-sale", "POS Profile", "POS Invoice", "POS Opening Entry",
+	"POS Closing Entry", "POS Invoice Merge Log", "POS Settings",
+})
+
+
+def _hide_pos_navigation(bootinfo):
+	"""Filter the Desk projection, never the shared Workspace or invoice metadata."""
+	sidebars = bootinfo["workspace_sidebar_item"]
+	for key in ("selling", "erpnext settings", "deeplinkerp settings", "accounts"):
+		sidebar = sidebars.get(key)
+		if not sidebar:
+			continue
+		items = [
+			row for row in sidebar.get("items", [])
+			if row.get("link_to") not in POS_LINKS
+			and not (row.get("type") == "Section Break" and row.get("label") in {"POS", "Point of Sale"})
+		]
+		sidebars[key] = dict(sidebar, items=items)
+
+	info = bootinfo.get("page_info") or {}
+	if "point-of-sale" in info:
+		bootinfo["page_info"] = {key: page for key, page in info.items() if key != "point-of-sale"}
+
+	workspaces = bootinfo.get("workspaces") or {}
+	for index, page in enumerate(workspaces.get("pages") or []):
+		if page.get("name") != "Selling" or not page.get("content"):
+			continue
+		raw = page["content"]
+		blocks = json.loads(raw) if isinstance(raw, str) else raw
+		visible = [
+			block for block in blocks
+			if not (block.get("type") == "card" and block.get("data", {}).get("card_name") == "Point of Sale")
+		]
+		pages = list(workspaces["pages"])
+		pages[index] = dict(page, content=json.dumps(visible, ensure_ascii=False) if isinstance(raw, str) else visible)
+		bootinfo["workspaces"] = dict(workspaces, pages=pages)
+		break
+
+
 def apply_boot_branding(bootinfo):
 	"""Brand app labels in bootinfo before the desk sidebar is rendered."""
 	_apply_purchase_page_code_versions(bootinfo)
@@ -427,6 +468,7 @@ def apply_boot_branding(bootinfo):
 			sidebar["app"] = PRODUCT_MODULE_APP_KEYS[key]
 
 	filter_workspace_sidebar_items(workspace_sidebar_item, blocked_modules)
+	_hide_pos_navigation(bootinfo)
 	subcontract = workspace_sidebar_item.get("subcontracting")
 	if subcontract and "procurement-subcontract" in (bootinfo.get("page_info") or {}):
 		if frappe.session.user == "Administrator" or {"Purchase User", "Purchase Manager"}.intersection(frappe.get_roles()):

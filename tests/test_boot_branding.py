@@ -1,6 +1,7 @@
 import copy
 import importlib
 import hashlib
+import json
 from pathlib import Path
 import sys
 import types
@@ -84,6 +85,33 @@ class BootBrandingTest(unittest.TestCase):
 			"module_app": {},
 			"workspace_sidebar_item": copy.deepcopy(workspace_sidebar_item or {}),
 		}
+
+	def test_pos_is_hidden_without_touching_invoice_access_or_shared_metadata(self):
+		invoice = {"link_type": "DocType", "link_to": "Sales Invoice"}
+		pos = [{"type": "Section Break", "label": "POS"}] + [
+			{"link_to": name, "label": "Caja"} for name in (
+				"POS Settings", "POS Opening Entry", "POS Closing Entry",
+				"POS Profile", "POS Invoice", "POS Invoice Merge Log", "point-of-sale",
+			)
+		]
+		cards = [{"type": "card", "data": {"card_name": name}} for name in ("Selling", "Point of Sale")]
+		for content in (cards, json.dumps(cards)):
+			boot = self.bootinfo([], {
+				"selling": {"items": [invoice, *pos]},
+				"erpnext settings": {"items": [invoice, pos[1]]},
+			})
+			boot["workspaces"] = {"pages": [{"name": "Selling", "content": content}]}
+			boot["page_info"] = {"point-of-sale": {}}
+			shared = boot.copy()
+			before = copy.deepcopy(shared)
+			branding.apply_boot_branding(boot)
+			for sidebar in boot["workspace_sidebar_item"].values():
+				self.assertEqual(sidebar["items"], [invoice])
+			self.assertNotIn("point-of-sale", boot["page_info"])
+			shown = boot["workspaces"]["pages"][0]["content"]
+			self.assertEqual(json.loads(shown) if isinstance(shown, str) else shown, cards[:1])
+			for key in ("workspaces", "page_info", "workspace_sidebar_item"):
+				self.assertEqual(shared[key], before[key])
 
 	def test_regular_user_cannot_see_framework_settings_or_framework_children(self):
 		bootinfo = self.bootinfo(
