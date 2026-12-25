@@ -392,6 +392,12 @@ def register_payment(source_id, values, expected_source_version, request_id):
                 frappe.throw(_i18n("同期财务操作发生冲突，请刷新后重试"))
 
 
+def _confirmation(value):
+    if value not in (True, False, 1, 0, "true", "false", "1", "0"):
+        frappe.throw(_i18n("确认值无效"))
+    return value in (True, 1, "true", "1")
+
+
 @frappe.whitelist(methods=["POST"])
 def reverse_payment(source_id, payment_id, reason, request_id, discard_drafts=False):
     expenses._finance()

@@ -141,7 +141,12 @@
 			const warning = finance.association_error ? "收款与订单关联异常，请联系财务核对。" : finance.receipts_complete === false ? "部分收款记录受权限限制，请联系财务核对。" : "";
 			return records + (warning ? `${records ? "<br>" : ""}<small class="text-warning">${esc(tr(warning))}</small>` : "") || esc(tr("未找到可见的关联收款记录"));
 		}
-		if (field === "dlp_sync") return doc.dlp_finance ? esc(tr(syncWarning(doc) || "—")) : esc(tr("正在核验订单…"));
+		if (field === "dlp_sync") {
+			const finance=doc.dlp_finance;
+			if(!finance)return esc(tr("正在核验订单…"));
+			if(finance.can_release===true && finance.sync_error?.code==='ZERO_ORDER_TOTAL')return esc(tr("待人工确认允许生产"));
+			return esc(tr((finance.reason_code==='ZERO_ORDER_TOTAL' && finance.reason) || syncWarning(doc) || "—"));
+		}
 		if (field === "dlp_last_confirmation") { const audit = doc.dlp_finance?.last_confirmation, warning = syncWarning(doc); return `${audit ? `${esc(audit.user)}<br>${esc(audit.creation)}` : "—"}${warning ? `<br><small class="text-warning">${esc(tr(warning))}</small>` : ""}`; }
 	}
 	function syncWarning(doc) {
@@ -303,7 +308,8 @@
 		if (controller.allowed && !controller.allowed.has("custom_process_status")) { invalidateReleaseSelection(controller, t("无权查看财务审核状态，请联系管理员。")); return Promise.resolve(); }
 		if (!salesListActive(controller)) { invalidateReleaseSelection(controller, t("未选择订单")); return Promise.resolve(); }
 		const selected = controller.list.get_checked_items?.() || [];
-		const names = [...new Set(selected.map(row => typeof row === "string" ? row : row.name).filter(Boolean))];
+		const held = new Set(controller.list.data.filter(row=>row.status==="On Hold").map(row=>row.name));
+		const names = [...new Set(selected.filter(row=>row.status!=="On Hold").map(row => typeof row === "string" ? row : row.name).filter(name=>name && !held.has(name)))];
 		if (controller.productPending || (controller.quick?.product && (!controller.productScope ||
 			controller.productScope.code !== controller.quick.product || names.some(name => !controller.productScope.names.includes(name))))) {
 			invalidateReleaseSelection(controller);
@@ -336,7 +342,10 @@
 				const single = names.length === 1 ? rows.find(row => row.name === names[0]) : null;
 				const rejectName = single?.can_reject === true ? names[0] : null;
 				const summary = t("已选择：{0} · 可放行：{1} · 不可放行：{2}", [names.length, eligible.length, names.length - eligible.length]);
-				const rejectionReason = single && !rejectName && (single.reject_reason || single.reason);
+				const blocked = single && !single.can_release;
+				if (blocked && single.reason_code === "ORDER_TOTAL_READ_REQUIRED") return paint(summary + " · " + t("无权查看订单金额"), eligible, rejectName);
+				if (blocked && single.reason && !single.reject_reason) return paint(summary + " · " + t(single.reason), eligible, rejectName);
+				const rejectionReason = single && !rejectName && single.reject_reason;
 				paint(rejectionReason ? `${summary} · ${t("不可驳回：{0}", [rejectionReason])}` : summary, eligible, rejectName);
 			} catch (_) {
 				if (current()) paint(t("财务操作资格核验失败，请重新选择或刷新后重试。"));

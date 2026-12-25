@@ -329,11 +329,24 @@ test('late balance failure after route close cannot append a result to a removed
  const pending=h.click('dlp-submit');await new Promise(r=>setImmediate(r));h.routeClose();const closedHTML=h.html();reject(new Error('network'));await pending;
  assert.equal(h.html(),closedHTML);assert.equal(h.surfaces[0].removed,true);
 });
-test('source payment action resumes a visible existing draft without creating another',async()=>{
- const document=projection('Payment Entry');document.document.name='EXISTING';document.allowed_actions=['Submit'];
- const h=harness({document,chain:{payments:[{name:'EXISTING',payment_type:'Pay',docstatus:0}],invoices:[],balances:[]}});await h.api.pay('Purchase Receipt','PR');
- assert.equal(h.requests.filter(r=>r.method.endsWith('.preview_payment')).length,1);assert.ok(!h.requests.some(r=>r.method.endsWith('.record_payment')));
- assert.match(h.html(),/已有待确认付款/);assert.match(h.html(),/采购核销引用/);
+test('a receipt with a draft and no eligible invoice only opens the source record',async()=>{
+ const h=harness({chain:{payments:[{name:'EXISTING',payment_type:'Pay',docstatus:0}],invoices:[],balances:[]}});
+ await h.api.pay('Purchase Receipt','PR');
+ assert.match(h.html(),/payment-entry\/EXISTING/);
+ assert.ok(!h.requests.some(r=>/record_payment|complete_payment|preview_payment/.test(r.method)));
+});
+test('a receipt uses the full native allocation check before it resumes a single existing invoice draft',async()=>{
+ const doc=projection('Payment Entry');doc.document.name='EXISTING';doc.document.references=[{doctype:'Purchase Invoice',name:'PI'}];
+ const h=harness({document:doc,chain:{payments:[{name:'EXISTING',payment_type:'Pay',docstatus:0}],invoices:[{name:'PI',can_pay:true}]}});
+ const original=h.host.frappe.call;
+ h.host.frappe.call=async request=>{
+  if(!request.method.endsWith('.preview_payment_batch'))return original(request);
+  assert.equal(request.args.existing_only,1);assert.equal(request.args.sources[0].name,'PI');
+  return {message:{company:'C',supplier:'S',invoices:[{name:'PI',currency:'USD',outstanding:10}],drafts:[{name:'EXISTING',eligible:true,references:['PI']}]}};
+ };
+ await h.api.pay('Purchase Receipt','PR');
+ assert.equal(h.requests.filter(r=>r.method.endsWith('.preview_payment')).length,1);
+ assert.ok(!h.requests.some(r=>r.method.endsWith('.record_payment')));assert.match(h.html(),/采购核销引用/);
 });
 test('workflow actions stay explicit and no-submit user sees clear next step',async()=>{
  for(const allowed_actions of [[],['Review']]){

@@ -923,11 +923,11 @@ test("keeps the Desk assets separate from website CSS and loads the model before
 
 	assert.match(
 		hooks,
-		/app_include_css\s*=\s*\[\s*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_navigation\.css\?v=\d+\.\d+\.\d+"/
+		/app_include_css\s*=\s*\[[^\]]*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_navigation\.css\?v=\d+\.\d+\.\d+"/
 	);
 	assert.ok(hooks.indexOf(modelAsset) < hooks.indexOf(interfaceModeAsset));
 	assert.ok(hooks.indexOf(interfaceModeAsset) < hooks.indexOf(lifecycleAsset));
-	assert.match(hooks, /deeplinkerp_navigation\.js\?v=0\.0\.25/);
+	assert.match(hooks, /deeplinkerp_navigation\.js\?v=0\.0\.27/);
 	assert.match(hooks, /deeplinkerp_interface_mode\.js\?v=0\.0\.3/);
   assert.match(hooks, /deeplinkerp_branding\.js\?v=\d+\.\d+\.\d+/);
 	assert.match(hooks, /web_include_css\s*=\s*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_branding\.css"/);
@@ -1426,7 +1426,7 @@ test("uses the approved readable palette, pending shell, and thin transparent sc
 	)?.[1];
 
 	assert.match(stylesheet, /html\.dlp-interface-mode-dl-pending\s+body::before/);
-	assert.match(stylesheet, /html\.dlp-interface-mode-dl-pending\s+body::after/);
+	assert.doesNotMatch(stylesheet, /html\.dlp-interface-mode-dl-pending\s+body::after/, "no second splash overlay");
 	assert.match(
 		stylesheet,
 		/html\.dlp-interface-mode-dl-pending[\s\S]*\.desktop-container[\s\S]*visibility:\s*hidden\s*!important/

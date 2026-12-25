@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+require("../deeplinkerp_branding/public/js/purchase_workflow.js");
 const modulePath = path.join(__dirname, "../deeplinkerp_branding/public/js/purchase_source.js");
 const create = fs.existsSync(modulePath) ? require(modulePath) : () => ({});
-
 test("procurement credentials use a password dialog and a separate POST endpoint", async () => {
 	const calls = [], dialogs = [], alerts = [];
 	const root = { frappe: { session: { user: "Administrator" },
@@ -43,7 +43,7 @@ const projection = () => ({
 		apply_date: "2026-10-01", schedule_date: "2026-10-08", issues: [],
 		items: [{ item_code: "ITEM", item_name: "原物料", qty: "2.00001", uom: "Nos", amount: "100.00" }],
 		original_fields: { description: "<img src=x onerror=write()>原文", payments: "计划支付100" },
-		source_url: "https://aflow.dingtalk.com/dingtalk/mobile/homepage.htm?procInstId=instance",
+		source_url: "https://aflow.dingtalk.com/dingtalk/web/query/pchomepage.htm?from=oflow&op=true&corpid=corp#/plainapproval?procInstId=instance",
 	},
 	cashier: {
 		paid_amount: "25.12345", currency: "CNY", payment_evidence_status: "recorded", issues: [],
@@ -89,6 +89,7 @@ function host(detail = projection(), overrides = {}) {
 	const root = {
 		crypto: require("node:crypto"),
 		$: markup => new Surface(markup), document: { addEventListener: (event, fn) => handlers.set(event, fn) },
+		DeepLinkERPPurchaseWorkflow: globalThis.DeepLinkERPPurchaseWorkflow,
 		DeepLinkERPCompactList: require("../deeplinkerp_branding/public/js/compact_list.js"),
 		DeepLinkERPPurchasePayments: { createDrawer: () => drawer, disposeControls: owned => owned.splice(0), openNative: (type, name) => routes.push(["Form", type, name]) },
 		frappe: {
@@ -99,7 +100,10 @@ function host(detail = projection(), overrides = {}) {
 				const input = new Surface(), numeric = ["qty", "rate"].includes(df.fieldname.split("_")[0]);
 				const control = { df, $input: input, get_value: () => numeric ? Number(input.val() || 0) : input.val(), get_precision() { return this.df.precision ?? 3; },
 					format_for_input(value) { return value === null || value === undefined ? "" : Number(value).toFixed(this.get_precision()); },
-					async set_value(value) { input.val(numeric ? this.format_for_input(value) : value); } };
+					async set_value(value) {
+						overrides.setControlValue?.(df, value);
+						input.val(numeric ? this.format_for_input(value) : value);
+					} };
 				controls.set(df.fieldname, control); return control;
 			} } },
 			...overrides,
@@ -127,8 +131,10 @@ test("source drawer shows separate original, requested and actual paid evidence 
 	const h = host(detail); assert.equal(typeof h.api.open, "function"); await h.api.open("OA/1");
 	const html = h.html();
 	assert.match(html, /来源申请金额/); assert.match(html, /来源明细金额/); assert.match(html, /出纳实付（证据）/);
-	assert.match(html, /25\.12345/); assert.match(html, /计划支付100/); assert.match(html, /&lt;img src=x onerror=write\(\)&gt;原文/);
-	assert.doesNotMatch(html, /<img src=x/); assert.match(html, /get_purchase_source_detail|钉钉原单/);
+	assert.match(html, /25\.12 CNY/); assert.doesNotMatch(html, /25\.12345/); assert.match(html, /计划支付100/); assert.match(html, /&lt;img src=x onerror=write\(\)&gt;原文/);
+	assert.doesNotMatch(html, /<img src=x/);
+	assert.match(html, /data-instance="instance"[^>]*>钉钉原单<\/button>/);
+	assert.doesNotMatch(html, /href="https:\/\/aflow/);
 	assert.match(html, /download_source_attachment\?name=OA%2F1&amp;attachment_id=file%2F1&amp;version=file-v1/);
 	assert.match(html, /待归档|尚未归档/);
 	assert.doesNotMatch(html, /attachment_id=pending/);
@@ -136,24 +142,142 @@ test("source drawer shows separate original, requested and actual paid evidence 
 	assert.equal(h.calls.length, 1);
 });
 
+test("sourcing-enabled archive opens the actual demand and never exposes a direct order action", async () => {
+	const routes = [], detail = projection();
+	detail.sourcing_intake_enabled = true;
+	detail.sourcing_request = "REQ-OA-123";
+	const h = host(detail, { set_route: (...route) => routes.push(route) });
+	await h.api.open("OA/1");
+	assert.equal(h.controls.size, 0);
+	assert.equal(h.action("dlp-source-create"), undefined);
+	assert.equal(h.action("dlp-source-associate"), undefined);
+	await h.click("dlp-source-open-request");
+	assert.deepEqual(routes, [["procurement-sourcing", "REQ-OA-123"]]);
+	assert.equal(h.calls.length, 1);
+});
+
+test("approved requests open to editable ERP fields and native Link validation resumes after prefill", async () => {
+	const defaults = [];
+	const h = host(projection(), { setControlValue(df, value) {
+		if (df.fieldtype === "Link" && value) defaults.push([df.fieldname, value, df.__default_value]);
+	} });
+	await h.api.open("OA/1");
+	assert.ok(h.html().indexOf("补采购资料") < h.html().indexOf("查看钉钉原始资料"));
+	assert.ok(h.action("dlp-source-create"));
+	assert.deepEqual(defaults.find(entry => entry[0] === "item_code_0"), ["item_code_0", "ITEM", "ITEM"]);
+	await h.input("item_code_0", "NEW-ITEM");
+	assert.deepEqual(defaults.at(-1), ["item_code_0", "NEW-ITEM", undefined]);
+});
+
+test("after visiting a native PO the entire approval line still renders at its original precision", async () => {
+	const itemField = { ...nativeField("Purchase Order Item", "item_code"), formatter: (_v, _df, row) => row.item_name };
+	const detail = projection();
+	detail.source.items = [{ item_code: "CW000007", item_name: "磨牙棒", qty: "13500", uom: "根", rate: "1.323954", amount: "18052.11" }];
+	const h = host(detail, { meta: { get_docfield: (dt, field) => dt === "Purchase Order Item" && field === "item_code" ? itemField : nativeField(dt, field) },
+		setControlValue(df, val) { if (df.formatter) df.formatter(val, df, undefined); } });
+	await h.api.open("OA/1");
+	assert.equal(h.drawer.errorMessage, undefined);
+	assert.equal(typeof itemField.formatter, "function");
+	assert.equal(h.controls.get("qty_0").dlpOriginalValue, "13500");
+	assert.equal(h.controls.get("uom_0").get_value(), "根");
+	assert.equal(h.controls.get("rate_0").$input.val(), "1.32");
+	assert.equal(h.controls.get("rate_0").dlpOriginalValue, "1.323954");
+	assert.match(h.html(), /18,052\.11 CNY/);
+	assert.ok(h.action("dlp-source-create"));
+});
+
+test("named but unregistered supplier is shown as evidence and an invalid quote is never replaced with zero", async () => {
+	const detail = projection(); detail.source.items[0].rate_invalid = true;
+	detail.source.approval_supplier = { basis: "comment", status: "unique", value: "Aceros del Norte" };
+	const h = host(detail); await h.api.open("OA/1");
+	assert.match(h.html(), /审批评论中的供应商/); assert.match(h.html(), /Aceros del Norte/);
+	assert.equal(h.controls.get("supplier").get_value(), "供应商待确认");
+	assert.equal(h.controls.get("rate_0").$input.val(), "");
+	await h.click("dlp-source-create"); assert.equal(h.confirmations.length, 0);
+	detail.intake_supplier = "SUP-002"; const h2 = host(detail); await h2.api.open("OA/1");
+	assert.equal(h2.controls.get("supplier").get_value(), "SUP-002");
+});
+
+test("save partial ERP input without confirming, then reopen the running approval without a create action", async () => {
+	const detail = projection(); detail.can_save_working = true; detail.source.eligible = false;
+	detail.source.status = "RUNNING"; detail.source.version = "s1";
+	let stored, revision = ""; const writes = [];
+	const api = { call: async request => {
+		if (request.method.endsWith("get_purchase_source_detail")) return { message: { ...detail, working_draft: stored, working_revision: revision } };
+		writes.push(request);
+		stored = JSON.parse(request.args.draft); revision = "rev1";
+		return { message: { revision } };
+	} };
+	const h = host(detail, api); await h.api.open("OA/1");
+	assert.ok(h.action("dlp-source-save")); assert.ok(!h.action("dlp-source-create"));
+	await h.input("supplier", "Supplier A"); await h.input("qty_0", ""); await h.click("dlp-source-save");
+	assert.equal(writes.length, 1); assert.equal(writes[0].type, "POST");
+	assert.equal(writes[0].args.source_version, "s1"); assert.equal(writes[0].args.expected_revision, "");
+	assert.deepEqual(stored.header, { supplier: "Supplier A" });
+	assert.deepEqual(Object.values(stored.item_edits), [{ qty: "" }]);
+	assert.equal(h.confirmations.length, 0);
+	const reopened = host(detail, api); await reopened.api.open("OA/1");
+	assert.equal(reopened.controls.get("supplier").get_value(), "Supplier A");
+	assert.equal(reopened.controls.get("rate_0").$input.val(), "0.00");
+});
+
+test("refresh never pairs another buyer's revision with my stale controls", async () => {
+	const detail = projection(); detail.can_save_working = true; detail.source.version = "v1";
+	let version = "one", vendor = "Vendor A", sent;
+	const h = host(detail, { call: async request => {
+		if (request.method.endsWith("get_purchase_source_detail")) return { message: { ...detail, working_draft: {header: {supplier: vendor}}, working_revision: version, working_source_version: "cache-1" } };
+		sent = request.args; return { message: { revision: "three" } };
+	} });
+	await h.api.open("OA/1"); await h.input("supplier", "Local unsaved");
+	vendor = "Vendor B"; version = "two"; await h.click("dlp-source-reload");
+	assert.equal(h.controls.get("supplier").get_value(), "Vendor B");
+	await h.input("correction_reason", "checking dimensions"); await h.click("dlp-source-save");
+	assert.equal(sent.expected_revision, "two"); assert.equal(sent.source_version, "cache-1");
+	assert.deepEqual(JSON.parse(sent.draft), { header: { supplier: "Vendor B", correction_reason: "checking dimensions" } });
+});
+
+test("an approval comment edit refreshes the supplier even when the original OA fingerprint is unchanged", async () => {
+	const detail = projection(); detail.intake_supplier = "SUP-A"; detail.creation_version = "a";
+	const h = host(detail, { call: async request => ({ message: { ...detail,
+		intake_supplier: request.args.fresh ? "SUP-B" : "SUP-A", creation_version: request.args.fresh ? "b" : "a" } }) });
+	await h.api.open("OA/1"); await h.click("dlp-source-reload");
+	assert.equal(h.controls.get("supplier").get_value(), "SUP-B");
+});
+
+test("unchanged fields use newer approval defaults; a blank save does not stage an empty order", async () => {
+	const detail = projection(); detail.can_save_working = true; detail.approval_company = "Company B";
+	let sent;
+	const h = host(detail, { call: async request => {
+		if (request.method.endsWith("get_purchase_source_detail")) return { message: detail };
+		sent = JSON.parse(request.args.draft); return { message: { revision: "", cleared: true } };
+	} });
+	await h.api.open("OA/1"); await h.click("dlp-source-save");
+	assert.deepEqual(sent, { header: {} });
+	detail.working_draft = { header: { correction_reason: "packaging" } };
+	detail.source.supplier = "New approval supplier"; detail.source.supplier_status = "unique";
+	const h2 = host(detail); await h2.api.open("OA/1");
+	assert.equal(h2.controls.get("supplier").get_value(), "New approval supplier");
+	assert.equal(h2.controls.get("company").get_value(), "Company B");
+});
+
 test("source facts and payment evidence reuse two-decimal display without changing exact original strings", async () => {
 	const detail = projection(); detail.source.requested_amount = 100; detail.source.detail_total_amount = 100;
 	detail.source.original_fields.original_amount = "100.00100";
 	const original = JSON.stringify(detail), h = host(detail); await h.api.open("OA/1");
 	assert.match(h.html(), /100\.00 CNY/); assert.match(h.html(), /25\.12 CNY/);
-	assert.match(h.html(), /100\.00100/); assert.match(h.html(), /25\.12345/);
+	assert.match(h.html(), /100\.00100/); assert.doesNotMatch(h.html(), /25\.12345/);
 	assert.equal(JSON.stringify(detail), original);
 });
 
-test("structured source detail and confirmation summary share formatted display with exact hover evidence", async () => {
+test("structured source detail and confirmation summary show two decimals for money and preserve exact values on save", async () => {
 	const detail = projection(); detail.source.items[0].amount = 100;
 	const original = JSON.stringify(detail), h = host(detail); await h.api.open("OA/1");
 	assert.match(h.html(), /<td[^>]*><span title="原值 · 2\.00001">2<\/span><\/td>/);
-	assert.match(h.html(), /<td[^>]*><span title="原值 · 100">100\.00 CNY<\/span><\/td>/);
+	assert.match(h.html(), /<td[^>]*>100\.00 CNY<\/td>/);
 	await h.input("supplier", "SUPPLIER"); await h.input("rate_0", "49.99975000125");
 	await h.click("dlp-source-create");
 	assert.match(h.confirmations[0].message, /title="原值 · 2\.00001">2<\/span>/);
-	assert.match(h.confirmations[0].message, /title="原值 · 49\.99975000125">50\.00 CNY<\/span>/);
+	assert.match(h.confirmations[0].message, /50\.00 CNY/);
 	assert.equal(JSON.stringify(detail), original);
 	await h.confirmations[0].yes();
 	assert.deepEqual(JSON.parse(h.calls[1].args.items), [{ item_code: "ITEM", qty: "2.00001", uom: "Nos", rate: "49.99975000125" }]);
@@ -168,12 +292,12 @@ test("an old cached drawer shell missing shared formatters prompts a full refres
 	assert.match(String(messages[0]), /版本|整页刷新/);
 });
 
-test("source facts do not invent quantities, prices or supplier master data", async () => {
+test("missing price defaults to zero without inventing a quantity or a supplier master", async () => {
 	const detail = projection(); detail.source.items[0].qty = null; detail.source.schedule_date = "10月8号";
 	const h = host(detail); assert.equal(typeof h.api.open, "function"); await h.api.open("OA/1");
-	assert.equal(h.controls.get("supplier").get_value(), "");
+	assert.equal(h.controls.get("supplier").get_value(), "供应商待确认");
 	assert.equal(h.controls.get("qty_0").$input.val(), "");
-	assert.equal(h.controls.get("rate_0").$input.val(), "");
+	assert.equal(h.controls.get("rate_0").$input.val(), "0.00");
 	assert.equal(h.controls.get("schedule_date").$input.val(), "");
 	assert.equal(h.controls.get("item_code_0").df.options, "Item");
 	assert.equal(h.controls.get("supplier").df.options, "Supplier");
@@ -216,7 +340,7 @@ test("numeric input presentation has at most two decimals while confirmation ret
 	const h = host(); await h.api.open("OA/1");
 	assert.equal(h.controls.get("qty_0").$input.val(), "2.00");
 	assert.equal(h.controls.get("qty_0").get_precision(), 3);
-	assert.equal(h.controls.get("rate_0").$input.val(), "");
+	assert.equal(h.controls.get("rate_0").$input.val(), "0.00");
 	await h.input("supplier", "SUPPLIER"); await h.input("rate_0", "49.99975000125");
 	assert.equal(h.controls.get("rate_0").$input.val(), "50.00");
 	await h.click("dlp-source-create"); await h.confirmations[0].yes();
@@ -331,12 +455,12 @@ test("association uses a real native Link field and removes inherited readonly a
 	assert.equal(df.only_select, 1); assert.equal(df.read_only, 0); assert.equal(df.hidden, 0); assert.equal(df.ignore_user_permissions, 0);
 });
 
-test("source numeric controls retain native currency context and precision without a default price", async () => {
+test("source numeric controls retain native currency context and precision with a zero intake price", async () => {
 	const h = host(projection(), { meta: { get_docfield: (doctype, fieldname) => nativeField(doctype, fieldname) && ({ ...nativeField(doctype, fieldname), ...(fieldname === "rate" ? { precision: 6, default: "0" } : {}) }) } });
 	await h.api.open("OA/1");
 	const rate = h.controls.get("rate_0");
 	assert.equal(rate.df.options, "currency"); assert.equal(rate.df.precision, 6);
-	assert.equal(rate.$input.val(), ""); assert.equal(rate.df.default, null);
+	assert.equal(rate.$input.val(), "0.00"); assert.equal(rate.df.default, null);
 	assert.equal(rate.get_doc().currency, "CNY");
 });
 
@@ -423,7 +547,7 @@ test("six adapted processing rows show exact references and shared numeric forma
 	const detail = adaptedProjection(), original = JSON.stringify(detail), h = host(detail); await h.api.open("OA/1");
 	for (let index = 1; index <= 6; index++) for (const value of [`加工商${index}`, `材料${index}`, `ODT-${index}`, `SO-${index}`]) assert.match(h.html(), new RegExp(value));
 	assert.match(h.html(), /title="原值 · 1234\.56789">1,234\.57<\/span>/);
-	assert.match(h.html(), /title="原值 · 4788\.0000">4,788\.00 CNY<\/span>/);
+	assert.match(h.html(), /4,788\.00 CNY/);
 	assert.equal(h.controls.get("company").get_value(), "Adapted Company"); assert.equal(h.controls.get("supplier").get_value(), "统一结算供应商");
 	assert.equal(h.controls.get("qty_0").$input.val(), "1234.57"); assert.equal(h.controls.get("rate_0").$input.val(), "0.12");
 	assert.equal(h.controls.get("item_code_5").get_value(), "DLP-SVC-PROCESSING");

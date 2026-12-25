@@ -136,7 +136,7 @@ def _receipt_parts(pe,factory,cutoff=None):
 					if not allocation or not gross:
 						continue
 				weights=defaultdict(Decimal)
-				for order,eligible,_ in _receipt_parts(original_pe,factory,pe.posting_date):
+				for order,eligible,_posting in _receipt_parts(original_pe,factory,pe.posting_date):
 					if gross:weights[order]+=eligible/gross
 		for order,weight in weights.items():
 			direction=1 if value(ref.allocated_amount)>0 else -1

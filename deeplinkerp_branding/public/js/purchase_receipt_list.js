@@ -14,6 +14,7 @@
   return `<div class="dlp-purchase-expanded" role="region" aria-label="${translateText('入库物料明细')}">${contents}</div>`;
  }
  function prefetch(c){
+  if(!c.allowed.has('items'))return;
   return lines.prefetch(c.root.frappe,receiptRows(c) || []).then(changed=>{if(changed && controller===c && c.root.frappe.get_route?.()?.[1]==='Purchase Receipt'){c.list.render_list();c.list.set_rows_as_checked?.();}});
  }
  function request(c) {
@@ -63,6 +64,7 @@
   renderValue:(field,doc,format,escape)=>{
    if(field==='grand_total') return doc.grand_total===null || doc.grand_total===undefined?'—':`${escape(Number(doc.grand_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}))} ${escape(doc.currency || '')}`.trim();
    if(field==='status') return `${escape(translateText(doc.docstatus===0?'草稿':doc.docstatus===2?'已取消':doc.is_return?'退货入库':'已入库'))} ${root.DeepLinkERPPurchasePayments?.reversalHTML(doc.reversal) || ''}`;
+   if(field==='materials' && !controller?.allowed.has('items'))return '—';
    if(field==='materials') return materials.summary('receipt',lines.get(doc),{key:doc.name,expanded:controller?.expandedDetails?.has(doc.name),expandable:Boolean(controller?.allowed.has('items'))});
    if(field==='orders') return(doc.orders || []).map(name=>`<a href="/desk/purchase-order/${encodeURIComponent(name)}">${escape(name)}</a>`).join(' · ') || '—';
    if(field==='invoices') return(doc.invoices || []).map(name=>root.DeepLinkERPPurchaseWorkflow.link('Purchase Invoice',name)).join(' · ') || '—';

@@ -10,7 +10,7 @@
  const lang = () => String(root.frappe?.boot?.lang || root.frappe?.lang || "zh").toLowerCase();
  const spanish = () => lang().startsWith("es");
  const number = value => value == null || value === "" || !Number.isFinite(Number(value)) ? "—"
-  : Number(value).toLocaleString(spanish() ? "es-MX" : lang().startsWith("zh") ? "zh-CN" : "en-US", {maximumFractionDigits:2});
+  : Number(value).toLocaleString(spanish() ? "es-MX" : lang().startsWith("zh") ? "zh-CN" : "en-US", {maximumFractionDigits:Math.abs(Number(value)) < 0.01 ? 8 : 2});
  const date = value => value ? root.frappe?.datetime?.str_to_user?.(value) || value : "—";
  const category = value => t(categories[value] || value || "—");
  const call = async (method, args) => (await root.frappe.call({method:prefix + method, args})).message;

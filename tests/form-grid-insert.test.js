@@ -196,7 +196,7 @@ test("failed add hook cannot leave a new row behind when the grid refresh also f
 
 test("keyboard click waits for the focused control's native asynchronous validation", async () => {
 	const h = harness(), anchor = h.frm.doc.accounts[0], gridEvents = {};
-	h.grid.wrapper = { on(name, _selector, fn) { gridEvents[name] = fn; }, find() { return { text() {} }; } };
+	h.grid.wrapper = { length: 1, hasClass: () => false, on(name, _selector, fn) { gridEvents[name] = fn; }, find() { return { text() {} }; } };
 	const row = { doc: anchor, grid: h.grid,
 		row: { children() { return { length: 0, remove() {} }; }, addClass() {} } };
 	h.api.decorate(row);
@@ -222,7 +222,7 @@ test("keyboard click waits for the focused control's native asynchronous validat
 test("selection hides the row button and disables insertion until cleared", async () => {
 	const h = harness(), anchor = h.frm.doc.accounts[0], gridEvents = {};
 	h.grid.get_selected_children = () => h.frm.doc.accounts.filter(row => row.__checked);
-	h.grid.wrapper = { on(name, _selector, fn) { gridEvents[name] = fn; }, find() { return { text() {} }; } };
+	h.grid.wrapper = { length: 1, hasClass: () => false, on(name, _selector, fn) { gridEvents[name] = fn; }, find() { return { text() {} }; } };
 	h.button.length = 0;
 	const row = { doc: anchor, grid: h.grid,
 		row: { children() { return h.button; }, addClass() {} } };
@@ -239,4 +239,20 @@ test("selection hides the row button and disables insertion until cleared", asyn
 	assert.equal(h.button.removed, false);
 	assert.equal(h.api.editable(h.grid), true);
 	assert.ok(await h.api.insert_after(h.grid, anchor));
+});
+
+test("ordinary movement rows hide the hover insert control and retain the native footer append button", () => {
+	const h = harness("Stock Entry"), gridEvents = {};
+	let appendLabel;
+	h.grid.wrapper = {
+		length: 1, hasClass: key => key === "dlp-mv-items",
+		on(name, selector, fn) { gridEvents[name] = fn || selector; },
+		find() { return { text: label => { appendLabel = label; }, removeClass() {} }; },
+	};
+	const row = { doc: h.frm.doc.accounts[0], grid: h.grid, row: { children: () => h.button } };
+	h.grid.grid_rows = [row];
+	h.api.decorate(row);
+	gridEvents["change.dlp_grid_insert"]({ target: h.grid.wrapper[0] });
+	assert.equal(h.button.removed, true);
+	assert.equal(appendLabel, "+ Add one row");
 });

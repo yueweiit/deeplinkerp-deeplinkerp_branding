@@ -16,7 +16,7 @@ test("mine and finance scopes remain inside native filters and never include can
  const args=grid.transformQuery(base,{salesView:"finance",allowed:new Set(["custom_process_status"]),quick:{}});
  assert.equal(args.filters[0][3],"MX");
  assert.deepEqual(args.filters[1][3],["Pending Deposit Confirmation","Deposit Confirmation Processing"]);
- assert.deepEqual(args.filters.slice(2),[['Sales Order','docstatus','=',1],['Sales Order','status','not in',['Closed','Cancelled','Stopped','On Hold']]]);
+ assert.deepEqual(args.filters.slice(2),[['Sales Order','docstatus','=',1],['Sales Order','status','not in',['Closed','Cancelled','Stopped']]]);
 });
 
 test("detail output escapes source text and only renders permission-filtered item fields", () => {
@@ -25,7 +25,7 @@ test("detail output escapes source text and only renders permission-filtered ite
  assert.ok(html.includes('&lt;script&gt;'));
  assert.ok(!html.includes('98765'));
  assert.ok(!html.includes('javascript:bad'));
- assert.ok(html.includes('0 件'));
+ assert.match(html,/data-fieldname="qty"[^>]*>0<\/td><td data-fieldname="uom"[^>]*>件<\/td>/);
 });
 
 test("sales detail offers mapped payment creation only when permitted and labels zero-value orders", () => {
@@ -88,10 +88,13 @@ test("sales presets retain an explicit details action and ERP account identity f
  assert.ok(!grid.COLUMNS.some(c=>/deposit_required|deposit_difference/.test(c.fieldname)));
 });
 
-test('default finance columns show approval while delivery status stays optional',()=>{
+test('all orders show business status; finance retains its approval and prepayment columns',()=>{
  assert.ok(!grid.presets.main.includes('status'));
  assert.deepEqual(grid.presets.finance,['name','customer_name','advance_paid','custom_process_status','grand_total','dlp_receipts','dlp_last_confirmation','dlp_actions']);
- assert.ok(grid.presets.main.includes('custom_process_status'));
+ assert.ok(grid.presets.main.includes('dlp_business_state'));
+ assert.equal(grid.renderValue('dlp_business_state',{status:'Draft',custom_process_status:'Pending Production'},{}).replace(/<[^>]+>/g,''),'草稿');
+ assert.equal(grid.renderValue('dlp_business_state',{status:'Cancelled',custom_process_status:'Rejected'},{}).replace(/<[^>]+>/g,''),'已驳回');
+ assert.equal(grid.renderValue('dlp_business_state',{status:'Cancelled'},{}).replace(/<[^>]+>/g,''),'已取消');
  const query=grid.buildQuery({filters:[['Sales Order','status','=','Closed'],['Sales Order','custom_process_status','=','Pending Production']],or_filters:[]},{},new Set(['status','custom_process_status']));
  assert.deepEqual(query.filters,[['Sales Order','status','=','Closed'],['Sales Order','custom_process_status','=','Pending Production']]);
 });
@@ -106,16 +109,16 @@ test('saved sales columns prune obsolete price while keeping version-3 status, o
  for(const columns of [['name','status','dlp_rate','customer_name','grand_total'],['name','grand_total','dlp_rate','customer_name']]){
   const saved=grid.normalizePreferences({version:3,density:'standard',columns},allowed);
   assert.deepEqual(saved.columns,columns.filter(field=>field!=='dlp_rate').flatMap(field=>field==='customer_name'?[field,'advance_paid']:[field]));
-  assert.equal(saved.version,4);assert.equal(saved.density,'standard');
+  assert.equal(saved.version,7);assert.equal(saved.density,'standard');
  }
 });
 
 test('financial grouping uses process state rather than release permission and unknown states show a dash',()=>{
  for(const raw of ['Pending Deposit Confirmation','Deposit Confirmation Processing']) assert.equal(grid.financialLabel(raw),'待财务审核');
- for(const raw of ['Pending Production','Pending Final Payment','Deliverable','Partially Delivered','Completed']) assert.equal(grid.financialLabel(raw),'已放行生产');
+ for(const raw of ['Pending Production','Pending Final Payment','Deliverable','Partially Delivered','Completed']) assert.equal(grid.financialLabel(raw),'财务已放行');
  assert.equal(grid.financialLabel('Rejected'),'已驳回');
  for(const raw of ['Pending Confirmation','Draft','Closed','Cancelled',undefined]) assert.equal(grid.financialLabel(raw),'—');
- assert.match(grid.renderValue('custom_process_status',{custom_process_status:'Pending Production',dlp_finance:{can_release:false}},{translate:x=>x}),/已放行生产/);
+ assert.match(grid.renderValue('custom_process_status',{custom_process_status:'Pending Production',dlp_finance:{can_release:false}},{translate:x=>x}),/财务已放行/);
 });
 
 test('sync warnings stay supplemental to approval and permission denial is never a sync failure',()=>{
@@ -146,19 +149,19 @@ test('financial filters preserve raw native filters and missing source permissio
  assert.deepEqual(denied.filters,[['Sales Order','name','in',[]]]);
 });
 
-test('mounted configuration defaults to finance without resetting saved columns',()=>{
+test('mounted configuration defaults to active orders without resetting saved columns',()=>{
  const f=mountedReleaseFixture();
  f.config.mountControls(f.controller);
- assert.equal(f.controller.salesView,'finance');
- assert.deepEqual(Array.from(f.config.defaultColumns),grid.presets.finance);
- assert.equal(f.config.preferenceVersion,4);
+ assert.equal(f.controller.salesView,'active');
+ assert.deepEqual(Array.from(f.config.defaultColumns),grid.presets.main);
+ assert.equal(f.config.preferenceVersion,7);
  assert.ok(!f.config.computedFields.includes('dlp_rate'));
  const control=f.config.controls.find(control=>control.fieldname==='financial_status');
  assert.equal(control.permission_field,'custom_process_status');
- assert.deepEqual(JSON.parse(JSON.stringify(f.grid.selectOptions(control,null,x=>x))),[{value:'',label:'全部审核状态'},{value:'pending',label:'待财务审核'},{value:'approved',label:'已放行生产'},{value:'rejected',label:'已驳回'}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(f.grid.selectOptions(control,null,x=>x))),[{value:'',label:'全部审核状态'},{value:'pending',label:'待财务审核'},{value:'approved',label:'财务已放行'},{value:'rejected',label:'已驳回'}]);
  assert.ok(!f.config.controls.some(control=>['status','custom_process_status'].includes(control.fieldname)));
  assert.equal(f.config.purchaseChrome,true,'reuse the native advanced-filter disclosure');
- assert.deepEqual(Array.from(f.config.mainFilterFields),['search','customer','financial_status','from_date','to_date','company']);
+ assert.deepEqual(Array.from(f.config.mainFilterFields),['search']);
  assert.ok(!f.config.mainFilterFields.includes('product'),'product stays reachable under more filters');
 });
 
@@ -179,26 +182,26 @@ test('sales scope and release controls mount inside the existing personal-column
  assert.equal(nodes.find(node=>node.html.includes('dlp-sales-preset')).parent,f.controller.$toolbar);
  assert.match(nodes.find(node=>node.html.includes('dlp-sales-preset')).html,/<option value="finance">收款与预付<\/option>/);
  assert.deepEqual(f.controller.preferences.columns,columns);
- assert.equal(f.controller.salesView,'finance');
+ assert.equal(f.controller.salesView,'active');
 });
 
-test('sales items prioritize seven permitted columns with sequence first, hide version and description, and retain all 52 rows with full hover text',()=>{
+test('sales items prioritize eight permitted columns with sequence first, hide version and description, and retain all 52 rows with full hover text',()=>{
  const fields=['idx','item_code','item_name','custom_specifications','custom_version','qty','uom','rate','custom_item_tax_amount','amount','delivery_date','description','custom_product','warehouse'];
  const detail={header:{currency:'MXN'},item_fields:fields,items:Array.from({length:52},(_,i)=>({idx:i+1,item_code:`CODE-${i}`,item_name:'Long <product> name',custom_specifications:'Long specifications',custom_version:'Source version',description:'Complete <description>',warehouse:'Long warehouse',qty:2,uom:'件',rate:12345.6,amount:24691.2,delivery_date:'2026-12-31'}))};
  const html=grid.itemTable(detail);
  assert.equal((html.match(/<tbody>[\s\S]*?<\/tbody>/)?.[0].match(/<tr>/g)||[]).length,52);
- assert.deepEqual([...html.matchAll(/<th data-fieldname="([^"]+)"/g)].map(match=>match[1]),['idx','item_code','item_name','custom_specifications','qty','rate','amount','custom_item_tax_amount','delivery_date','custom_product','warehouse']);
- assert.deepEqual([...html.matchAll(/<th[^>]+>([^<]+)<\/th>/g)].slice(0,7).map(match=>match[1]),['序号','品目编码','品项名','颜色','数量','单价','金额']);
+ assert.deepEqual([...html.matchAll(/<th data-fieldname="([^"]+)"/g)].map(match=>match[1]),['idx','item_code','item_name','custom_specifications','qty','uom','rate','amount','custom_item_tax_amount','delivery_date','custom_product','warehouse']);
+ assert.deepEqual([...html.matchAll(/<th[^>]+>([^<]+)<\/th>/g)].slice(0,8).map(match=>match[1]),['序号','品目编码','品项名','颜色','数量','单位','单价','金额']);
  for(const field of ['item_name','custom_specifications','warehouse'])assert.match(html,new RegExp(`<td data-fieldname="${field}" title="[^"]+"[^>]*><span class="dlp-sales-item-text">`));
  for(const field of ['qty','rate','custom_item_tax_amount','amount'])assert.match(html,new RegExp(`<td data-fieldname="${field}"[^>]+class="[^"]*dlp-sales-item-number`));
  assert.doesNotMatch(html,/data-fieldname="custom_version"|data-fieldname="description"|Complete &lt;description&gt;|Source version/);
  assert.equal(detail.items[0].description,'Complete <description>');assert.equal(detail.items[0].custom_version,'Source version');
- assert.match(html,/2 件/);assert.match(html,/12,345\.60 MXN/);
+ assert.match(html,/data-fieldname="qty"[^>]*>2<\/td><td data-fieldname="uom"[^>]*>件<\/td>/);assert.match(html,/12,345\.60 MXN/);
  assert.doesNotMatch(html,/dlp-sales-items-overview/);
  const denied=grid.itemTable({...detail,item_fields:['item_code']});assert.doesNotMatch(denied,/data-fieldname="amount"|dlp-sales-item-text/);
  const dialog=grid.detailsHTML(detail);assert.match(dialog,/dlp-sales-items-overview/);
  assert.deepEqual([...dialog.matchAll(/<th data-fieldname="([^"]+)"/g)].map(match=>match[1]),[...html.matchAll(/<th data-fieldname="([^"]+)"/g)].map(match=>match[1]));
- assert.deepEqual([...dialog.matchAll(/<th data-fieldname="([^"]+)" class="([^"]*)"/g)].filter(match=>!match[2].includes('dlp-sales-extra-item')).map(match=>match[1]),['idx','item_code','item_name','custom_specifications','qty','rate','amount']);
+ assert.deepEqual([...dialog.matchAll(/<th data-fieldname="([^"]+)" class="([^"]*)"/g)].filter(match=>!match[2].includes('dlp-sales-extra-item')).map(match=>match[1]),['idx','item_code','item_name','custom_specifications','qty','uom','rate','amount']);
  assert.doesNotMatch(grid.itemTable({...detail,item_fields:fields.filter(field=>!['custom_version','description'].includes(field))}),/data-fieldname="custom_version"|data-fieldname="description"/);
 });
 
@@ -259,7 +262,7 @@ test('Sales export transforms match the selected order and translate only financ
  const options=f.config.exportOptions({fields:['grand_total','custom_process_status','name']});
  assert.deepEqual(Object.keys(options.columnTransforms),['3']);
  assert.equal(options.columnTransforms[3].header,'财务审核状态');
- assert.equal(options.columnTransforms[3].value('Completed'),'已放行生产');
+ assert.equal(options.columnTransforms[3].value('Completed'),'财务已放行');
  assert.equal(options.columnTransforms[3].value('Cancelled'),'—');
  assert.deepEqual(Object.keys(f.config.exportOptions({fields:['name','grand_total']}).columnTransforms),[]);
 });
@@ -301,42 +304,57 @@ test('all released and incomplete or failed review responses never enable produc
  }
 });
 
-test('zero-order review stays accessible and only counts eligible orders as production releases', async () => {
+test('held rows are absent from both individual and mixed release reviews',async()=>{
+ const f=releaseSelectionFixture();
+ f.controller.list.data=[{name:'HELD',status:'On Hold'}];
+ await grid.updateReleaseSelection(f.controller);
+ assert.equal(f.reads.length,0);
+ assert.equal(f.button().disabled,true);
+ f.controller.list.data.push({name:'OPEN',status:'To Deliver'});
+ const check=grid.updateReleaseSelection(f.controller);
+ assert.deepEqual(f.reads[0].request.args.sales_orders,['OPEN']);
+ f.reads[0].resolve({message:{orders:[{name:'OPEN',can_release:true},{name:'HELD',can_release:true}]}});
+ await check;
+ assert.deepEqual(f.controller.salesReleaseNames,['OPEN']);
+});
+
+test('zero orders never enter the production release selection', async () => {
  const f = releaseSelectionFixture();
- const zero = { name: 'SO-ZERO', can_release: false, reason_code: 'ZERO_ORDER_TOTAL' };
+ const zero = { name: 'SO-ZERO', can_release: false, reason_code: 'ZERO_ORDER_TOTAL', reason:'请核实订单金额' };
  const eligible = { name: 'SO-POSITIVE', can_release: true };
 
  f.controller.list.data = [zero];
  const zeroOnly = grid.updateReleaseSelection(f.controller);
  f.reads[0].resolve({ message: { orders: [zero] } });
  await zeroOnly;
- assert.equal(f.button().label, '查看拦截原因');
- assert.equal(f.button().disabled, false);
- assert.deepEqual(f.controller.salesReleaseNames, [zero.name]);
- assert.match(f.summary().label, /其中 1 单金额为零/);
+ assert.equal(f.button().label, '允许生产（0单）');
+ assert.equal(f.button().disabled, true);
+ assert.deepEqual(f.controller.salesReleaseNames, []);
+ assert.match(f.summary().label, /可放行：0 · 不可放行：1/);
+ assert.match(f.summary().label,/请核实订单金额/);
 
  f.controller.list.data = [zero, eligible];
  const mixed = grid.updateReleaseSelection(f.controller);
  f.reads[1].resolve({ message: { orders: [zero, eligible] } });
  await mixed;
  assert.equal(f.button().label, '允许生产（1单）');
- assert.deepEqual(f.controller.salesReleaseNames, [zero.name, eligible.name]);
+ assert.deepEqual(f.controller.salesReleaseNames, [eligible.name]);
 });
 
-test('a user without amount access can open the reason without a zero-order count', async () => {
+test('a user without amount access cannot release orders or see a zero-order count', async () => {
  const f = releaseSelectionFixture();
- const restricted = {name: 'SO-RESTRICTED', can_release: false, reason_code: 'ORDER_TOTAL_READ_REQUIRED'};
+ const restricted = {name: 'SO-RESTRICTED', can_release: false, reason_code: 'ORDER_TOTAL_READ_REQUIRED',reason:'订单金额为零'};
  f.controller.list.data = [restricted];
  const selected = grid.updateReleaseSelection(f.controller);
  f.reads[0].resolve({message: {orders: [restricted]}});
  await selected;
- assert.equal(f.button().label, '查看拦截原因');
- assert.equal(f.button().disabled, false);
- assert.deepEqual(f.controller.salesReleaseNames, [restricted.name]);
+ assert.equal(f.button().label, '允许生产（0单）');
+ assert.equal(f.button().disabled, true);
+ assert.deepEqual(f.controller.salesReleaseNames, []);
  assert.doesNotMatch(f.summary().label, /金额为零/);
 });
 
-test('corrected order shows current release eligibility and labels the last zero-total failure as history', () => {
+test('last sync failure remains visible in the audit trail independent of eligibility', () => {
  const finance = {
   can_release: true,
   sync_error: {code: 'ZERO_ORDER_TOTAL', message: '上次放行因订单金额为零被拦截。'},
@@ -393,7 +411,9 @@ function mountedReleaseFixture() {
  const engine=require('../deeplinkerp_branding/public/js/compact_list.js'),vm=require('node:vm');
  const f=releaseSelectionFixture();let config,route=['List','Sales Order','List'];
  const env={frappe:{...f.controller.root.frappe,get_route:()=>route,model:{std_fields_list:['name','owner','docstatus']},perm:{has_perm:()=>true},session:{user:'qa'},boot:{sitename:'qa'}},DeepLinkERPCompactList:{...engine,create(value){config=value;return engine.create(value);}}};
- vm.runInNewContext(fs.readFileSync(require.resolve('../deeplinkerp_branding/public/js/sales_order_list.js'),'utf8'),env);
+ for(const file of ['sales_order_status','sales_order_list']){
+  vm.runInNewContext(fs.readFileSync(require.resolve('../deeplinkerp_branding/public/js/'+file+'.js'),'utf8'),env);
+ }
  const list={doctype:'Sales Order',view_name:'List',view:'List',page:{},meta:{fields:grid.COLUMNS.map(col=>({fieldname:col.fieldname,permlevel:0}))},fields:[],data:[{name:'SO-A',modified:'old'}],settings:{},get_args:()=>({filters:[],or_filters:[]}),get_call_args(){return {args:this.get_args()};},no_change:()=>false,render_header(){},refresh(){},get_checked_items(){return this.data;},on_row_checked(){}};
  const controller=env.DeepLinkERPSalesWorkspace.mount(list,env);
  controller.$salesViewbar=f.controller.$salesViewbar;controller.salesExpanded=new Map();
@@ -627,14 +647,26 @@ test('sales detail widths and native scrollbar hover contract reserve a fixed sl
  assert.ok(html.includes(code));assert.match(html,/987,654,321,098\.76 MXN/);assert.doesNotMatch(html,/dlp-sales-item-text/);
 });
 
-test('sales sequence button fills only its row cell and retains native button accessibility',()=>{
- const f=mountedReleaseFixture(),css=fs.readFileSync(require.resolve('../deeplinkerp_branding/public/css/sales_order_list.css'),'utf8');
- assert.match(css,/body\.dlp-sales-order-grid-active \.dlp-po-grid-row \.dlp-po-grid-cell\[data-fieldname=_sequence\]\s*\{[^}]*padding:\s*0[;}]/);
- assert.match(css,/body\.dlp-sales-order-grid-active \.dlp-po-grid-row \.dlp-sales-expand\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*width:\s*100%;[^}]*flex:\s*1;[^}]*align-self:\s*stretch/);
- const closed=f.config.renderSequence(f.controller,{name:'SO-A'},1);
+test('arrow and native order link are separate keyboard targets in the order number cell',()=>{
+ const f=mountedReleaseFixture(),doc={name:'SO-A',custom_crm_order_no:'CRM-001'};
+ assert.equal(f.config.hideSequence,true);
+ assert.equal(f.config.selectionEnabled({salesView:'all'}),false);
+ assert.equal(f.config.selectionEnabled({salesView:'finance'}),true);
+ f.controller.list.get_form_link=d=>'/desk/sales-order/'+encodeURIComponent(d.name);
+ const link=()=>f.config.renderLink(f.controller,doc,grid.renderValue('name',doc,{}));
+ const closed=link();
  assert.match(closed,/<button[^>]*type="button"[^>]*aria-expanded="false"[^>]*aria-label="展开产品明细"/);
+ assert.match(closed,/<\/button><a [^>]*href="\/desk\/sales-order\/SO-A"[^>]*>CRM-001<\/a>/);
  f.controller.salesExpanded.set('SO-A',{});
- assert.match(f.config.renderSequence(f.controller,{name:'SO-A'},1),/aria-expanded="true"/);
+ assert.match(link(),/aria-expanded="true" aria-label="收起产品明细"/);
+ assert.match(grid.renderValue('dlp_actions',doc,{}),/dlp-sales-detail[^>]*>收款与预付/);
+});
+
+test('only the legacy finance preset migrates to the new default; a changed column order survives',()=>{
+ const all=new Set([...grid.COLUMNS.map(c=>c.fieldname),'party_account_currency']);
+ assert.deepEqual(grid.normalizePreferences({version:4,columns:grid.presets.finance,density:'compact'},all).columns,grid.presets.main);
+ const personal=['name','grand_total','custom_process_status'];
+ assert.deepEqual(grid.normalizePreferences({version:4,columns:personal,density:'compact'},all).columns,personal);
 });
 
 test('sales inline title and scoped tables keep a four-pixel gap despite late global table margins',()=>{
@@ -658,7 +690,7 @@ test('sales owns no viewport height adapter and its full-height grids scroll hor
  assert.match(css,/\.dlp-sales-items-scroll\s*\{[^}]*overflow-x:\s*auto;[^}]*overflow-y:\s*hidden;/);
  assert.match(css,/\.dlp-sales-expanded\s*\{[^}]*width:\s*100cqw;/);
  assert.match(css,/\.dlp-sales-item-text\s*\{[^}]*-webkit-line-clamp:\s*3;/);
- assert.match(css,/\.dlp-sales-items\s*:is\(td,th\)\s*\{[^}]*border:\s*1px solid/);
+ assert.match(css,/\.dlp-sales-items\s*:is\(td,th\)\s*\{[^}]*border-bottom:\s*1px solid/);
 });
 
 test('shared viewport can reserve two usable purchase rows below sticky header and scrollbar on short screens',()=>{
@@ -690,53 +722,84 @@ test('sales back-to-top follows page scrolling, reduced motion and route lifecyc
  f.config.onRouteChange(f.controller,false);
 });
 
-test('all four cached inventory pages share viewport fitting without stale loads reactivating departed owners',async()=>{
- const engine=require('../deeplinkerp_branding/public/js/compact_list.js'),inventory=require('../deeplinkerp_branding/public/js/inventory_detail.bundle.js');
- assert.equal(typeof engine.fitViewport,'function');
- const previous={$:global.$,frappe:global.frappe}, callbacks=[], pending=[], owners=[];let route,current;
- // Replace only native UI/network boundaries; constructor, bootstrap, refresh and fitting remain real.
+test('four cached inventories use page scrolling, ignore departed reads and recheck warehouse access once on return',async()=>{
+ const inventory=require('../deeplinkerp_branding/public/js/inventory_detail.bundle.js');
+ const css=fs.readFileSync(require.resolve('../deeplinkerp_branding/public/css/inventory_detail.bundle.css'),'utf8');
+ const table=css.match(/\.inventory-detail \.id-table-wrap\s*\{([^}]*)\}/)[1];
+ assert.match(table,/overflow-x:\s*auto/);
+ assert.doesNotMatch(table,/max-height:|overflow-y:\s*(?:scroll|auto)/);
+ const previous={$:global.$,frappe:global.frappe}, callbacks=[], pending=[], owners=[], scopes=[];let route,current;
+ // Replace only native UI/network boundaries; constructor, bootstrap, refresh and page lifecycle remain real.
  class Surface {
   constructor(node){this[0]=node||{};this.length=1;}
   find(selector){return new Surface(selector==='.id-table-wrap'?current.result:undefined);}
   children(){return this;}remove(){return this;}append(){return this;}on(){return this;}html(){return this;}text(){return this;}prop(){return this;}attr(){return this;}addClass(){return this;}removeClass(){return this;}
  }
  global.$=value=>new Surface(typeof value==='string'?current.list:value);
- global.frappe={get_route:()=>[route],router:{on:(event,fn)=>callbacks.push(fn)},defaults:{get_default:()=> 'MX'},call:request=>new Promise(resolve=>pending.push({request,resolve})),
-  ui:{make_app_page:({parent})=>({body:parent,wrapper:new Surface(),add_field:df=>({df,value:df.default??'',get_value(){return this.value;},async set_value(value){this.value=value;},refresh(){}}),set_primary_action(){},add_inner_button(){}})}};
+ const scope={business_unit:'BUMX003',warehouse:'W1',company:'MX',only_frequent:false,
+  units:{BUMX003:{label:'Producción',warehouses:{W1:'MX'}}}};
+ global.frappe={get_route:()=>[route],router:{on:(event,fn)=>callbacks.push(fn)},call:request=>{
+  if(request.method==='deeplinkerp_branding.services.inventory_page_defaults.get_defaults'){
+   scopes.push(request.args);
+   return Promise.resolve({message:scope});
+  }
+  return new Promise(resolve=>pending.push({request,resolve}));
+ },ui:{make_app_page:({parent})=>({body:parent,wrapper:new Surface(),add_field:df=>({
+  df,value:df.default??'',get_value(){return this.value;},async set_value(value){this.value=value;},
+  set_options(){},set_model_value(value){this.value=value;},refresh(){}
+ }),set_primary_action(){},add_inner_button(){}})}};
  try {
-  for(const [category,pageRoute] of [['material','inventory-location-detail'],['semi_finished','semi-finished-inventory-detail'],['finished','finished-goods-inventory-detail'],['mold','mold-inventory-detail']]) {
+  for(const [category,pageRoute] of [['material','inventory-location-detail'],['semi_finished','semi-finished-inventory-detail'],['finished_goods','finished-goods-inventory-detail'],['mold','mold-inventory-detail']]) {
    route=pageRoute;callbacks.forEach(fn=>fn());current=viewportFixture();
    const fixture=current;fixture.state.top=272;fixture.state.tail=64;fixture.result.querySelector=selector=>selector==='thead'?fixture.header:fixture.row;
    const page=inventory.bootstrap({ownerDocument:{defaultView:fixture.root}},{category,title:category});
    // DOM lookup belongs to this cached owner after other inventories mount.
    page.$root.find=selector=>new Surface(selector==='.id-table-wrap'?fixture.result:undefined);
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(page.loading,true);
+   assert.deepEqual(scopes.at(-1),{category,include_page:1});
+   assert.equal(pending.at(-1).request.method,'deeplinkerp_branding.services.inventory_detail_service.get_inventory_detail_page');
+   assert.equal(pending.at(-1).request.args.filters.warehouse,'W1');
    await page.fields.keyword.set_value('saved');page.selected.set('A',{item_code:'A'});page.start=200;
-   fixture.flush();assert.equal(fixture.values.get('--dlp-inventory-result-max-height'),'384px');assert.equal(fixture.observers.length,1);
+   fixture.flush();assert.equal(fixture.values.size,0);assert.equal(fixture.observers.length,0);
    owners.push({page,fixture,pageRoute});
   }
   route='Item';callbacks.forEach(fn=>fn());
-  for(const {fixture} of owners) {assert.equal(fixture.values.size,0);assert.equal(fixture.frames.size,0);assert.equal(fixture.listeners.size,0);assert.equal(fixture.observers[0].disconnected,true);}
-  for(const {resolve} of pending)resolve({message:{company:'MX',groups:[],total_count:0,page_count:0,snapshot_options:[],item_group_options:[],can_create_stock_entry:false}});
+  for(const {page,fixture} of owners) {assert.equal(page.reversalActive,false);assert.equal(fixture.frames.size,0);assert.equal(fixture.listeners.size,0);}
+  const reply=({resolve})=>resolve({message:{company:'MX',bom_usage_scope:'all_companies',groups:[],total_count:0,page_count:0,snapshot_options:[],item_group_options:[],can_create_stock_entry:false}});
+  pending.forEach(reply);
   await new Promise(resolve=>setImmediate(resolve));
-  for(const {fixture} of owners) {assert.equal(fixture.observers.length,1);assert.equal(fixture.frames.size,0,'late read/render must not reattach a departed owner');}
+  for(const {page,fixture} of owners) {assert.ok(!page.lastPayload);assert.equal(page.reversalActive,false);assert.equal(fixture.frames.size,0,'late read/render must not reattach a departed owner');}
+  assert.equal(pending.length,4);
   for(const {page,fixture,pageRoute} of owners) {
    route=pageRoute;callbacks.forEach(fn=>fn());callbacks.forEach(fn=>fn());fixture.flush();
-   assert.equal(fixture.observers.length,2);assert.equal(fixture.listeners.size,1);assert.equal(fixture.values.get('--dlp-inventory-result-max-height'),'384px');
-   fixture.state.top=320;fixture.state.tail=80;fixture.observers[1].callback();fixture.flush();assert.equal(fixture.values.get('--dlp-inventory-result-max-height'),'320px');
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(scopes.at(-1),{category:page.config.category,include_page:0});
+   const {args}=pending.at(-1).request;
+   assert.equal(args.category,page.config.category);assert.equal(args.start,200);
+   assert.equal(args.filters.keyword,'saved');assert.equal(args.filters.business_unit,'BUMX003');
+   assert.equal(args.filters.warehouse,'W1');
+   assert.equal(page.reversalActive,true);assert.equal(owners.filter(o=>o.page.reversalActive).length,1);
+   assert.equal(fixture.values.size,0);assert.equal(fixture.observers.length,0);
    assert.equal(page.selected.size,1);assert.equal(page.fields.keyword.get_value(),'saved');assert.equal(page.start,200);
   }
-  assert.equal(callbacks.length,4);assert.equal(pending.length,4,'returning to a cached page does not issue another read');
+  assert.equal(callbacks.length,4);assert.equal(scopes.length,8);
+  assert.equal(pending.length,8,'repeated route events must not duplicate the scoped read');
+  route='Item';callbacks.forEach(fn=>fn());
+  pending.slice(4).forEach(reply);
+  await new Promise(resolve=>setImmediate(resolve));
+  for(const {page} of owners)assert.ok(!page.lastPayload,'a late recheck must not populate a hidden page');
  } finally {route='Item';callbacks.forEach(fn=>fn());Object.assign(global,previous);}
 });
 
 
-test('prepayment is visible in both default groups and upgrades personal columns once without changing their order',()=>{
- for(const preset of [grid.presets.main,grid.presets.finance])assert.equal(preset[preset.indexOf('customer_name')+1],'advance_paid');
+test('prepayment is visible in the finance queue and upgrades personal columns once without changing their order',()=>{
+ assert.ok(!grid.presets.main.includes('advance_paid'));assert.equal(grid.presets.finance[grid.presets.finance.indexOf('customer_name')+1],'advance_paid');
  const allowed=new Set([...grid.COLUMNS.map(c=>c.fieldname),'party_account_currency']);
  const before={version:3,density:'standard',columns:['name','status','grand_total','customer_name','dlp_actions']};
  const upgraded=grid.normalizePreferences(before,allowed);
  assert.deepEqual(upgraded.columns,['name','status','grand_total','customer_name','advance_paid','dlp_actions']);
- assert.equal(upgraded.density,'standard');assert.equal(upgraded.version,4);
+ assert.equal(upgraded.density,'standard');assert.equal(upgraded.version,7);
  assert.deepEqual(before.columns,['name','status','grand_total','customer_name','dlp_actions']);
  const hidden={...upgraded,columns:upgraded.columns.filter(c=>c!=='advance_paid')};
  assert.deepEqual(grid.normalizePreferences(hidden,allowed),hidden);

@@ -38,6 +38,7 @@ class OperatingCacheReconciliationTest(unittest.TestCase):
         # These imports are unrelated to reconciliation and remain unused in these tests.
         frappe = ModuleType("frappe")
         frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
         frappe.get_single = lambda doctype: {}
         frappe.whitelist = lambda **kwargs: lambda method: method
         modules = {"frappe": frappe, "requests": ModuleType("requests"),
@@ -47,8 +48,8 @@ class OperatingCacheReconciliationTest(unittest.TestCase):
         path = Path(__file__).parents[1] / "deeplinkerp_branding/services/operating_expenses.py"
         spec = importlib.util.spec_from_file_location("operating_reconciliation_test_target", path)
         self.service = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, modules):
-            spec.loader.exec_module(self.service)
+        self.enterContext(patch.dict(sys.modules, modules))
+        spec.loader.exec_module(self.service)
 
     def cached(self, rows):
         result = []

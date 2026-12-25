@@ -11,9 +11,10 @@ function receiptConfiguration() {
     configuration = value;
     return { install() {} };
   } } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,
-    "../deeplinkerp_branding/public/js/purchase_receipt_list.js"), "utf8"),
-  { globalThis: host });
+  for (const file of ["purchase_material_list", "purchase_receipt_list"]) {
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,
+      "../deeplinkerp_branding/public/js/" + file + ".js"), "utf8"), {globalThis: host});
+  }
   return configuration;
 }
 
@@ -23,10 +24,16 @@ test('receipt batch selection only includes submitted nonreturns and clears at p
  const config=receiptConfiguration();let clears=0,disabled,toggled;
  assert.equal(config.providerSelectable({docstatus:1,is_return:0}),true);
  assert.equal(config.providerSelectable({docstatus:0}),false);assert.equal(config.providerSelectable({docstatus:1,is_return:1}),false);
- const surface={toggle:value=>toggled=value,find:()=>({prop:(_,value)=>disabled=value,text(){}})};
+ const surface={toggle:value=>toggled=value,find:()=>({toggle:value=>toggled=value,prop:(_,value)=>disabled=value,text(){}})};
  const c={providerScope:'all',providerRows:[{name:'PR'}],list:{get_checked_items:()=>[],clear_checked_items:()=>clears++},$receiptBatch:surface};
  config.onPageChange(c);assert.equal(clears,1);assert.equal(disabled,true);
  c.providerScope='orders';config.onScopeChange(c);assert.equal(clears,2);assert.equal(toggled,false);
+ c.quick={company:"Company A",purchase_type:"Service"};
+ let reset;
+ c.controls={purchase_type:{set_value:value=>reset=value}};
+ config.onScopeChange(c);
+ assert.deepEqual(c.quick,{company:"Company A"});
+ assert.equal(reset,"");
 });
 
 test("receipt financial view retains native filters, OR filters, sorting and page scope", () => {
@@ -37,7 +44,7 @@ test("receipt financial view retains native filters, OR filters, sorting and pag
     order_by: "posting_date desc", fields: ["name"],
   };
   const controller = {
-    quick: { company: "Company A" }, page: 2, pageSize: 2500,
+    quick: { company: "Company A", purchase_type:"Service" }, page: 2, pageSize: 2500,
     providerOrderBy: "posting_date asc", list: { get_args: () => native },
     originals: { get_args: () => native },
     allowed: new Set(["name", "posting_date", "status", "owner", "company"]),
@@ -117,21 +124,23 @@ test('complete native receipt rows and child-filter fallback retain two money de
 test('receipt lines read only on expansion, retain one version and omit field-level denied native values',async()=>{
  const config=receiptConfiguration(),calls=[];
  assert.equal(typeof config.onMount,'function');assert.equal(typeof config.rowExtra,'function');
- const doc={name:'PR',modified:'v1'},c={providerScope:'all',providerRows:[doc],allowed:new Set(['name','items']),requestId:1,list:{render_list(){},set_rows_as_checked(){}},root:{frappe:{get_route:()=>['List','Purchase Receipt'],model:{with_doctype:async()=>{}},get_meta:()=>({fields:[{fieldname:'item_code'},{fieldname:'qty'},{fieldname:'rate',permlevel:1}]}),perm:{has_perm:(_dt,level)=>level===0},call:async request=>{calls.push(request);return {message:{name:'PR',modified:'v1',currency:'CNY',items:[{name:'PRI',item_code:'MAT',qty:2,rate:300}]}};}}}};
+ const doc={name:'PR',modified:'v1'},c={providerScope:'all',providerRows:[doc],allowed:new Set(['name','items']),requestId:1,list:{render_list(){},set_rows_as_checked(){}},root:{frappe:{get_route:()=>['List','Purchase Receipt'],model:{with_doctype:async()=>{}},get_meta:()=>({fields:[{fieldname:'item_code'},{fieldname:'qty'},{fieldname:'rate',permlevel:1}]}),perm:{has_perm:(_dt,level)=>level===0},call:async request=>{calls.push(request);return {message:{documents:{PR:[{name:'PRI',item_code:'MAT',qty:2}]}}};}}}};
  config.onMount(c);assert.equal(calls.length,0);assert.equal(config.rowExtra(c,doc),'');
- await c.toggleRowDetails('PR');assert.equal(calls.length,1);assert.equal(calls[0].method,'frappe.client.get');assert.equal(calls[0].args.doctype,'Purchase Receipt');
+ await c.toggleRowDetails('PR');assert.equal(calls.length,1);assert.equal(calls[0].method,'deeplinkerp_branding.services.purchase_material_lines.get_material_lines');assert.deepEqual(JSON.parse(calls[0].args.names),['PR']);assert.equal(calls[0].args.doctype,'Purchase Receipt');
  assert.match(config.rowExtra(c,doc),/MAT|2\.00/);assert.doesNotMatch(config.rowExtra(c,doc),/300|单价/);
  await c.toggleRowDetails('PR');await c.toggleRowDetails('PR');assert.equal(calls.length,1);
 });
 test('receipt page expansion reads visible native or financial rows and exposes no entry without item permission',async()=>{
  const config=receiptConfiguration(),calls=[];
- const c={providerScope:'orders',providerRows:[{name:'HIDDEN'}],allowed:new Set(['items']),requestId:1,list:{data:[{name:'PR1'},{name:'PR2'}],render_list(){}},root:{frappe:{get_route:()=>['List','Purchase Receipt'],model:{with_doctype:async()=>{}},get_meta:()=>({fields:[{fieldname:'item_code'}]}),perm:{has_perm:()=>true},call:async request=>{calls.push(request);return {message:{items:[{item_code:request.args.name}]}};}}}};
- config.onMount(c);await c.expandAllRowDetails();assert.deepEqual(calls.map(call=>call.args.name),['PR1','PR2']);assert.ok(calls.every(call=>call.method==='frappe.client.get'));
- c.collapseAllRowDetails();c.allowed.delete('items');await c.expandAllRowDetails();assert.equal(c.expandedDetails.size,0);assert.equal(calls.length,2);assert.equal(config.renderSequence(c,c.list.data[0]),'');
+ const c={providerScope:'orders',providerRows:[{name:'HIDDEN'}],allowed:new Set(['items']),requestId:1,list:{data:[{name:'PR1'},{name:'PR2'}],render_list(){}},root:{frappe:{get_route:()=>['List','Purchase Receipt'],model:{with_doctype:async()=>{}},get_meta:()=>({fields:[{fieldname:'item_code'}]}),perm:{has_perm:()=>true},call:async request=>{calls.push(request);return {message:{documents:Object.fromEntries(JSON.parse(request.args.names).map(name=>[name,[{item_code:name}]]))}};}}}};
+ config.onMount(c);await c.expandAllRowDetails();assert.deepEqual(calls.flatMap(call=>JSON.parse(call.args.names)),['PR1','PR2']);assert.ok(calls.every(call=>call.method==='deeplinkerp_branding.services.purchase_material_lines.get_material_lines'));
+ assert.match(config.provider.renderValue('materials',c.list.data[0]),/dlp-purchase-expand/);
+ c.collapseAllRowDetails();c.allowed.delete('items');await config.afterRender(c);await c.expandAllRowDetails();assert.equal(c.expandedDetails.size,0);assert.equal(calls.length,2);assert.equal(config.provider.renderValue('materials',c.list.data[0]),'—');
 });
-test('receipt preferences migrate once with backup and preserve density and v4 choices',()=>{
+test('receipt preferences upgrade defaults to v6 and preserve density and custom v4 choices',()=>{
  const config=receiptConfiguration(),grid=require('../deeplinkerp_branding/public/js/compact_list.js').create(config),allowed=new Set(config.provider.columns.map(col=>col.fieldname));
  const next=grid.normalizePreferences({columns:['name','currency'],density:'standard',version:3},allowed,config.provider.columns);
- assert.equal(config.backupMigratedPreferences,true);assert.equal(next.version,4);assert.equal(next.density,'standard');assert.deepEqual(next.columns,Array.from(config.provider.defaultColumns));
+ assert.equal(config.backupMigratedPreferences,true);assert.equal(next.version,6);assert.equal(next.density,'standard');assert.deepEqual(next.columns,Array.from(config.provider.defaultColumns));
+ assert.deepEqual(grid.normalizePreferences({density:'standard',columns:['name','currency'],version:4},allowed,config.provider.columns).columns,['name','materials','currency']);
  assert.deepEqual(grid.normalizePreferences({...next,columns:['name','currency']},allowed,config.provider.columns).columns,['name','currency']);
 });

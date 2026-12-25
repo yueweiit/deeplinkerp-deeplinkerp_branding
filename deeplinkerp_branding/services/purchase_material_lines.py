@@ -78,7 +78,10 @@ def get_material_lines(doctype, names):
     if not frappe.has_permission(doctype, "read"):
         frappe.throw(_("没有单据读取权限"), frappe.PermissionError)
     child, wanted = LINES[doctype]
-    fields = [field for field in wanted if field in _permitted(child, doctype)]
+    if "items" not in _permitted(doctype):
+        return {"restricted": True, "fields": [], "documents": {}}
+    permitted = _permitted(child, doctype)
+    fields = [field for field in wanted if field in permitted]
     if not {"item_code", "qty"} <= set(fields):
         return {"restricted": True, "fields": [], "documents": {}}
     readable = _readable(doctype, {str(name) for name in names if name})

@@ -233,15 +233,63 @@ test('records advanced controls reuse two native FilterGroups with parent permis
  groups[0].on_change();assert.equal(page,0);assert.equal(refresh,1);
  groups[0].filters=[['Payment Entry','company','=','A']];groups[1].filters=[['Payment Entry','name','like','PE%']];c.resetAdvancedFilters();assert.deepEqual(groups.map(g=>g.filters),[[],[]]);
 });
+function purchaseForm(doctype,call){
+  let html='',host;const nodes=new Map();
+  class Node {
+   insertBefore(){return this;} removeClass(){return this;} toggleClass(){return this;} remove(){} on(){return this;}
+   find(key){if(!nodes.has(key))nodes.set(key,new Node());return nodes.get(key);} children(key){return this.find(key);}
+   html(value){if(value)html+=value;return this;} append(){return this;}
+   prop(){return this;} attr(){return this;} text(){return this;}
+  }
+  const api=payments(call,
+   {$:value=>{if(typeof value==='string')html+=value;return new Node();},location:{hash:''},frappe:{model:{can_read:()=>true}}},value=>{host=value;});
+  vm.runInNewContext(fs.readFileSync(require.resolve('../deeplinkerp_branding/public/js/purchase_workflow.js'),'utf8'),{globalThis:host});
+  const box=new Node();
+  host.cur_frm={doctype,doc:{name:'SOURCE',docstatus:1,grand_total:123.45,currency:'MXN',items:[{item_code:'TEST'}]},is_new:()=>false,is_dirty:()=>false,$wrapper:box,layout:{wrapper:box,page:box},page:{set_title(){}}};
+  return {open:()=>api.formRefresh(host.cur_frm),get html(){return html;},host};
+}
 test('form procurement actions keep PO receipt-only while retaining receipt payable and historical records',async()=>{
- let html='';const box={find(){return {on(){}};},prependTo(){return this;}};
  for(const doctype of ['Purchase Order','Purchase Receipt']){
-  const api=payments(async request=>({message:request.method.endsWith('get_progress')?null:{source_doctype:doctype,orders:[],invoices:[{name:'DRAFT-PI',docstatus:0}],payments:[],balances:[],draft_invoices:[{name:'DRAFT-PI'}],can_create_invoice:true,can_create:true,can_prepay:true,receipt_eligibility:{allowed:true,reason:''}}}),{$:value=>{html=value;return box;}});
-  await api.formRefresh({doctype,doc:{name:'SOURCE',docstatus:1},is_new:()=>false,$wrapper:{find:()=>({remove(){}})},layout:{wrapper:{}}});
-  assert.match(html,/dlp-records/);assert.match(html,/DRAFT-PI/);
-  if(doctype==='Purchase Order'){assert.match(html,/dlp-order-receipt/);assert.doesNotMatch(html,/dlp-receipt-invoice|dlp-order-invoice|dlp-order-pay|class="btn btn-primary btn-sm dlp-pay"/);}
-  else {assert.match(html,/dlp-receipt-invoice[^>]+data-source-doctype="Purchase Receipt"[^>]+data-target="DRAFT-PI"/);assert.match(html,/data-source-doctype="Purchase Receipt"[^>]*>确认应付/);assert.match(html,/dlp-pay/);}
+  const form=purchaseForm(doctype,async request=>({message:request.method.endsWith('get_progress')?null:{source_doctype:doctype,orders:[],invoices:[{name:'DRAFT-PI',docstatus:0}],balances:[],draft_invoices:[{name:'DRAFT-PI'}],can_create_invoice:true,can_create:true,receipt_eligibility:{allowed:true}}}));
+  const sizing = {};
+  form.host.cur_frm.fields_dict = {items:{wrapper:{setAttribute(key, value){sizing[key] = value;}}}};
+  await form.open();
+  await new Promise(done=>setImmediate(done));
+  assert.deepEqual(sizing, doctype==='Purchase Order' ? {'data-grid-sizing':'responsive'} : {});
+  const {html}=form;
+  assert.match(html,/dlp-flow-records/);
+  assert.match(html,/DRAFT-PI/);
+  if(doctype==='Purchase Order'){assert.match(html,/dlp-order-receipt/);assert.doesNotMatch(html,/dlp-receipt-invoice|dlp-receipt-pay/);}
+  else {assert.match(html,/dlp-receipt-invoice[^>]+data-target="DRAFT-PI"/);assert.match(html,/>创建采购应付/);assert.match(html,/dlp-receipt-pay/);}
  }
+});
+
+test('document amount and related records render independently of reversal; writes wait for clearance',async()=>{
+ for(const type of ['Purchase Order','Purchase Receipt','Purchase Invoice']){
+  let check,load;
+  const form=purchaseForm(type,req=>new Promise(resolve=>{
+   if(req.method.endsWith('get_progress'))check=resolve;
+   else load=resolve;
+  }));
+  await form.open();
+  assert.match(form.html,/123\.45 MXN/);
+  assert.match(form.html,/dlp-flow-progress" aria-busy="true"/);
+  assert.match(form.html,/TEST/);
+  load({message:{orders:['LINKED'],receipts:['RECEIPT'],can_create:true,receipt_eligibility:{allowed:true}}});
+  await new Promise(done=>setImmediate(done));
+  assert.match(form.html,type==='Purchase Order'?/RECEIPT/:/LINKED/);
+  assert.doesNotMatch(form.html,/dlp-order-receipt|dlp-receipt-pay/);
+  check({message:{stage:'waiting_inventory'}});
+  await new Promise(done=>setImmediate(done));
+  assert.doesNotMatch(form.html,/dlp-order-receipt|dlp-receipt-pay/);
+ }
+});
+
+test('cleared receipt quantity is not an explicit zero in the write payload',()=>{
+ const session=payments().editSession({document:{name:'PR'}});
+ session.touchItem('line-a','qty',null);
+ session.touchItem('line-b','qty',0);
+ assert.deepEqual(JSON.parse(JSON.stringify(session.changes())),{items:[{key:'line-a',qty:null},{key:'line-b',qty:0}]});
 });
 test('submitted PO never exposes procurement payable action regardless of native invoice permissions',()=>{
   const api=payments(undefined,{frappe:{model:{can_read:type=>type==='Purchase Invoice',can_create:type=>type==='Purchase Invoice'}}});

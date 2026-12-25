@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+require("../deeplinkerp_branding/public/js/purchase_workflow.js");
 const modulePath = path.join(__dirname, "../deeplinkerp_branding/public/js/purchase_order_list.js");
 const grid = fs.existsSync(modulePath) ? require(modulePath) : {};
 function production(name) {
@@ -36,12 +37,16 @@ test("existing OR filters remain consistent and conflicting quick search is refu
 
 test("purchase header defaults to compact order columns with collapsed material details", () => {
 	const { list, env } = bareList();
-	production("mount")(list, env);
+	const c = production("mount")(list, env);
 	const header = list.get_header_html();
-	for (const label of ["采购订单号", "订单状态", "供应商名称", "订单日期", "公司", "订单金额", "付款进度", "收货进度"]) assert.ok(header.includes(label), label);
-	assert.doesNotMatch(header, /物料编码|物料名称|已入库数量/);
+	for (const label of ["采购内容 / 订单号", "公司 / 采购类型", "订单日期", "订单金额", "当前状态", "操作"]) assert.ok(header.includes(label), label);
+	assert.doesNotMatch(header, /采购订单号|物料编码|物料名称|已入库数量/);
 	assert.match(header, /<thead>/);
-	assert.equal((header.match(/list-check-all/g) || []).length, 1);
+	assert.doesNotMatch(header, /list-check-all|_sequence|>#[<]/);
+	assert.match(header, /<tr[^>]*><th data-fieldname="order_items"[^>]*--dlp-purchase-left:0px/);
+	assert.match(header, /<th data-fieldname="receipt_action"[^>]*>操作<\/th><\/tr>/);
+	c.setPurchaseBatchMode(true);
+	assert.equal((list.get_header_html().match(/list-check-all/g) || []).length, 1);
 });
 test("purchase main column chooser omits material fields that belong only to expanded details", () => {
  const {list,env}=bareList(),c=production('mount')(list,env);
@@ -144,10 +149,11 @@ test("preferences are isolated by site and user and sanitize unknown or duplicat
 	assert.notEqual(key("site-a", "buyer-a"), key("site-b", "buyer-a"));
 	assert.notEqual(key("site-a", "buyer-a"), key("site-a", "buyer-b"));
 	assert.match(key("site-a", "buyer-a"), /Purchase%20Order/);
-	const prefs = production("normalizePreferences")({ density: "untrusted", columns: ["supplier_name", "name", "name", "secret", "advance_paid"] }, permitted);
+	const allowed = new Set([...permitted, "receipt_action"]);
+	const prefs = production("normalizePreferences")({ density: "untrusted", columns: ["supplier_name", "name", "name", "secret", "advance_paid"] }, allowed);
 	assert.equal(prefs.density, "tight");
-	assert.deepEqual(prefs.columns, ["supplier_name", "name", "advance_paid"]);
-	assert.deepEqual(production("normalizePreferences")({ columns: [] }, permitted).columns, ["name"]);
+	assert.deepEqual(prefs.columns, ["supplier_name", "name", "advance_paid", "receipt_action"]);
+	assert.deepEqual(production("normalizePreferences")({ columns: [] }, allowed).columns, ["receipt_action"]);
 });
 
 test("cells distinguish zero and missing values, escape labels, and render percentages numerically", () => {
@@ -293,6 +299,51 @@ test("a repeated native no-change check does not invalidate the pending response
 	pending.callback(response);
 	list.prepare_data(response);
 	assert.deepEqual(list.data, response.message.rows);
+});
+
+test("first-load settlement follows the rendered request and can attach to a throttled retry", async () => {
+	const { list, env, nativeRefreshes } = bareList();
+	const tickets = [];
+	env.DLPDeskFirstLoad = { track(name, retry) {
+		assert.equal(name, "Purchase Order");
+		const entry = { retry, readyCount: 0, error: null };
+		tickets.push(entry);
+		return { ready: () => entry.readyCount++, fail: error => { entry.error = error; } };
+	} };
+	const controller = production("mount")(list, env);
+	const first = dispatch(list);
+	controller.quick.search = "new";
+	const second = dispatch(list);
+	const old = unifiedPayload([{ name: "OLD" }]);
+	first.callback(old);
+	list.prepare_data(old);
+	list.reset_defaults();
+	assert.equal(tickets[0].readyCount, 0);
+	assert.equal(list.no_change(list.get_call_args()), true, "the second visit shares the existing request");
+	const empty = unifiedPayload([]);
+	second.callback(empty);
+	list.prepare_data(empty);
+	list.reset_defaults();
+	assert.equal(tickets[1].readyCount, 0);
+	assert.equal(tickets[2].readyCount, 1, "an accepted empty response is ready");
+	await tickets[2].retry();
+	assert.equal(list.last_args, null);
+	assert.equal(nativeRefreshes(), 1);
+});
+
+test("the native duplicate gate does not reuse a response that was discarded while filters changed", () => {
+	const { list, env } = bareList();
+	const controller = production("mount")(list, env);
+	const initial = controller.quick.search;
+	const first = dispatch(list);
+	controller.quick.search = "other filter";
+	const response = unifiedPayload([{ name: "stale" }]);
+	first.callback(response);
+	list.prepare_data(response);
+	list.reset_defaults();
+	assert.deepEqual(list.data, []);
+	controller.quick.search = initial;
+	dispatch(list);
 });
 
 test("changing page before its throttled request rejects an earlier page response", () => {
@@ -536,6 +587,7 @@ test("rendered rows retain native selection hooks, native indicator, and escaped
 		return value.toFixed(precision);
 	};
 	const controller=production("mount")(list, env);
+	controller.setPurchaseBatchMode(true);
 	controller.setColumns(["name","supplier_name","grand_total","advance_paid","advance_payment_status","status"]);
 	const doc = { name: 'PO/"1', row_type: "purchase_order", supplier: "SUP/1", supplier_name: "Supplier <A>", grand_total: 123.456789, currency: "MXN", advance_paid: 5.6789, party_account_currency: "CNY", advance_payment_status: "Partially Paid", docstatus: 2, _idx: 0 };
 	const html = list.get_list_row_html(doc);
@@ -566,12 +618,112 @@ test("purchase order union enables native order selection while source rows only
 	const response = { message: { rows: [oa, po], total_count: 2 } };
 	call.callback(response); list.prepare_data(response);
 	assert.deepEqual(list.data, [po]);
+	controller.setPurchaseBatchMode(true);
 	assert.match(list.get_header_html(), /list-check-all/);
 	const sourceHTML = list.get_list_row_html(oa);
-	assert.match(sourceHTML, /待完善 · 2026-申请/);
-	assert.match(sourceHTML, /data-purchase-source="OA-1"/);
+	assert.match(sourceHTML, /2026-申请/);
+	assert.match(sourceHTML, /<button[^>]*data-purchase-source="OA-1"[^>]*>查看<\/button>/);
+	assert.doesNotMatch(sourceHTML, /dlp-po-row-more-menu/);
 	assert.doesNotMatch(sourceHTML, /list-row-checkbox|purchase-order\/OA-1|data-doctype="Purchase Order"/);
 	assert.match(list.get_list_row_html(po), /list-row-checkbox/);
+});
+
+test("the default purchase list opens both approved and running intake in place without procurement source tabs", () => {
+	const { list, env } = bareList();
+	const c = production("mount")(list, env);
+	const request = dispatch(list);
+	assert.equal(JSON.parse(request.args.filters).scope, "desk");
+	assert.equal(c.$purchaseTabs, undefined);
+	const source = { name: "OA-2", row_type: "oa_request", intake_stage: "pending", source_eligible: true, can_edit_source: true,
+		company: "YW MOLDES", oa_company_from_approval: true, oa_items: ["MAT-A <ABS> 2000 KG"] };
+	const approved = list.get_list_row_html(source);
+	assert.match(approved, /MAT-A &lt;ABS&gt; 2000 KG/);
+	assert.match(approved, /YW MOLDES/);
+	assert.match(approved, /data-purchase-source="OA-2"[^>]*>编辑/);
+	const running = list.get_list_row_html({ ...source, intake_stage: "running", source_eligible: false, can_edit_source: false });
+	assert.match(running, /审批中/);
+	assert.doesNotMatch(running, />编辑<|list-row-checkbox/);
+});
+
+test("source content opens the ERP editor while its adjacent arrow reads all lines only on demand", async () => {
+	const { controller: c, list, env, payload, click } = mountedPurchase();
+	const reads = []; let resolve;
+	env.frappe.call = ({method,args,type}) => {
+		assert.match(method,/get_purchase_source_detail$/);assert.equal(type,"GET");assert.equal(args.items_only,1);
+		reads.push(args.name); return new Promise(ok => { resolve = detail=>ok({message:detail}); });
+	};
+	const source = { name: "OA<&", row_key: "OA Purchase Request::OA<&", row_type: "oa_request", intake_stage: "running", can_view_source_items:true, can_edit_source: true, source_version:"v1",
+		oa_items: ["ABS · …"], oa_references: [{number:"APPROVAL-42", approval_url:"https://aflow.dingtalk.com/approval"}] };
+	payload(source);
+	const collapsed = list.get_list_row_html(source);
+	assert.match(collapsed, /data-fieldname="order_items"[^>]*><span[^>]*><button[^>]*dlp-purchase-expand/);
+	assert.match(collapsed, /<button[^>]*dlp-po-open-content[^>]*data-purchase-source="OA&lt;&amp;"[^>]*>.*ABS/);
+	assert.doesNotMatch(collapsed, /_select|_sequence|list-row-checkbox/);
+	await c.expandAllRowDetails(); assert.deepEqual(reads, [], "bulk expansion must not fetch every approval");
+	const wait = click(source.row_key);
+	assert.match(list.get_list_row_html(source), /正在读取采购明细/);
+	resolve({ header:{source_version:"v1"},items: Array.from({length: 4}, (_, i) => ({ item_code: "ABS", specification: "A<&" + i, qty: i, uom: "kg" })) });
+	await wait;
+	const opened = list.get_list_row_html(source);
+	assert.match(opened, /A&lt;&amp;3/); assert.match(opened, /title="0"[^>]*>0</);
+	assert.match(opened, /aria-expanded="true"/); assert.deepEqual(reads, [source.name]);
+	await click(source.row_key); assert.doesNotMatch(list.get_list_row_html(source), /dlp-purchase-expanded/);
+	source.source_version="v2"; c.reconcileRowDetails();
+	const fresh=click(source.row_key);resolve({header:{source_version:"v2"},items:[{item_name:"New line",qty:4}]});await fresh;
+	assert.match(list.get_list_row_html(source), /New line/);assert.doesNotMatch(list.get_list_row_html(source), /A&lt;&amp;3/);
+	assert.doesNotMatch(list.get_list_row_html({...source,can_view_source_items:false}), /class="dlp-purchase-expand"/);
+	c.providerRows.push({name:source.name,row_key:"Purchase Order::OA<&",row_type:"purchase_order"});
+	c.reconcileRowDetails();assert.equal(c.detailRows.size,2);
+	list.$result.value=""; // Capture only the next DOM render of this append-only test surface.
+	list.last_args=null;dispatch(list); // Do not deliver a successful response.
+	assert.match(list.$result.value,/aria-expanded="false"/);
+	assert.doesNotMatch(list.$result.value, /New line|aria-expanded="true"/);
+	assert.doesNotMatch(list.get_list_row_html({ ...source, company_visibility:"hidden" }), /dlp-purchase-expand/);
+});
+
+test("draft shortcut hands normal clicks to the editor and keeps modified clicks native", () => {
+	const {env,handlers} = mountedPurchase();
+	const opened = [], event = {currentTarget:{dataset:{dlpEditOrder:"PO/A"}},preventDefault(){},stopPropagation(){}};
+	env.DeepLinkERPPurchaseWorkflow={openOrderEditor: name=>opened.push(name)};
+	const click=handlers.get("a[data-dlp-edit-order]");
+	click({...event,ctrlKey:true});assert.deepEqual(opened,[]);
+	click(event);assert.deepEqual(opened,["PO/A"]);
+});
+
+test("order review labels and safe evidence are bilingual, permission-aware and remain drafts", () => {
+	const {list,env}=bareList(), c=production("mount")(list,env);
+	const before=globalThis.frappe;
+	try {
+		for(const lang of ["es-MX","zh"]) {
+			globalThis.frappe={...before,boot:{lang},model:{}};
+			const es=lang==="es-MX", doc={name:"PO-1",row_type:"purchase_order",docstatus:0,order_review:"receipt",
+				approval_stage:"approved",receipt_drafts:["PR/1"],order_progress:{item_fields:[],items:[]}};
+			c.expandedDetails=new Set([doc.name]);
+			const render=()=>list.get_list_row_html(doc);
+			assert.match(render(),es?/Borrador · Aprobado en DingTalk/:/草稿 · 钉钉已通过/);
+			assert.match(render(),/purchase-receipt\/PR%2F1/);
+			assert.match(render(),es?/no duplicar la recepción/:/请勿重复入库/);
+			Object.assign(doc,{order_review:"recorded",receipt_drafts:[],cashier_evidence_status:"recorded",cashier_paid_amount:15,cashier_currency:"MXN"});
+			assert.match(render(),es?/pagos duplicados/:/请勿重复付款/);
+			doc.order_progress.state="restricted";
+			assert.doesNotMatch(render(),/dlp-order-stage|dlp-order-facts|dlp-order-check|15.00 MXN/);
+		}
+	} finally { if(before===undefined)delete globalThis.frappe;else globalThis.frappe=before; }
+});
+
+test("draft content links directly to native items, even when the buyer hides the content column", () => {
+	const { list, env } = bareList(), c = production("mount")(list, env);
+	const doc = { name: "PO/A", row_type: "purchase_order", docstatus: 0,
+		order_progress: {item_fields:["name","item_name"], items:[{name:"I",item_name:"Window Box"}]} };
+	const rendered = () => list.get_list_row_html(doc);
+	assert.match(rendered(), /href="\/desk\/purchase-order\/PO%2FA#items"[^>]*>.*Window Box/);
+	c.setColumns(["oa_number","supplier_name"]);
+	assert.match(rendered(), /dlp-purchase-expand[^>]*>/);
+	assert.match(rendered(), /href="\/desk\/purchase-order\/PO%2FA#items"/);
+	doc.docstatus = 1;
+	assert.doesNotMatch(rendered(), /#items/);
+	c.setPurchaseBatchMode(true); assert.match(rendered(), /list-row-checkbox/);
+	c.setPurchaseBatchMode(false); assert.doesNotMatch(rendered(), /_select|_sequence/);
 });
 
 test("purchase selection leaves its column headers visible and preserves native bulk actions", () => {
@@ -612,6 +764,7 @@ append(html) { for (const match of html.matchAll(/list-row-checkbox"[^>]*data-na
 		this.on_row_checked();
 	};
 	const controller = production("mount")(list, env); controller.providerRows = list.data;
+	controller.setPurchaseBatchMode(true);
 	return { list, env, rows };
 }
 
@@ -634,7 +787,7 @@ test("saving visible columns restores selected rows and resets empty selection a
 	const controller = list.dlpPurchaseOrderGrid;
 	assert.equal(typeof controller.setColumns, "function");
 	controller.setColumns(["name", "supplier_name"]);
-	assert.deepEqual(controller.preferences.columns, ["name", "supplier_name"]);
+	assert.deepEqual(controller.preferences.columns, ["name", "supplier_name", "receipt_action"]);
 	assert.equal(rows.get("PO-2").checked, true);
 	assert.deepEqual(list.$checks.map((check) => check.name), ["PO-2"]);
 	assert.equal(list.actionsVisible, true);
@@ -799,7 +952,7 @@ test('native throttled refresh keeps the removal lock until its own dispatched r
   await c.removeAppliedFilter(c.getAppliedFilters().find(tag=>tag.field==='status'));
   assert.equal(list.page.fields_dict.status.value,'Closed');assert.equal(calls.length,1);
   t.mock.timers.tick(1000);assert.equal(calls.length,2);assert.equal(c.filterMutationBusy,true);
-  assert.deepEqual(JSON.parse(calls[1].call.args.filters),{scope:'orders',status:'Closed'});
+  assert.deepEqual(JSON.parse(calls[1].call.args.filters),{scope:'desk',status:'Closed'});
   if(failure==='render')c.reconcileRowDetails=()=>{throw new Error('render pipeline failed');};
   if(failure==='network')calls[1].reject(new Error('network failed'));else calls[1].resolve(unifiedPayload([]));
   await new Promise(done=>setImmediate(done));
@@ -908,7 +1061,8 @@ test("Excel adapter is loaded only on export and receives the full unified filte
 	const controller = production("mount")(list, env);
 	assert.equal(loaded.length, 0);
 	controller.quick.company = "A";
-	controller.setColumns(["name","advance_paid"]);
+	controller.setColumns(["advance_paid"]);
+	assert.ok(!controller.preferences.columns.includes("name"));
 	controller.setPage(3);
 	assert.equal(typeof controller.exportCurrent, "function");
 	await controller.exportCurrent();
@@ -919,7 +1073,8 @@ test("Excel adapter is loaded only on export and receives the full unified filte
 	assert.equal(exports[0].start, undefined);
 	assert.equal("page_length" in exports[0], false);
 	assert.ok(JSON.parse(exports[0].columns).includes("party_account_currency"));
-	assert.deepEqual(JSON.parse(exports[0].filters), { scope: "orders", company: "A" });
+	assert.ok(JSON.parse(exports[0].columns).includes("order_context"));
+	assert.deepEqual(JSON.parse(exports[0].filters), { scope: "desk", company: "A" });
 	env.frappe.model.can_export = () => false;
 	await assert.rejects(() => controller.exportCurrent(), /权限/);
 	assert.equal(exports.length, 2);
@@ -931,24 +1086,46 @@ test("all real Purchase Order scopes use one unified provider while virtual grou
 		controller.setProviderScope(scope, false);
 		const call = list.get_call_args();
 		assert.match(call.method, /unified_purchase_service\.get_unified_purchase_list$/);
-		assert.equal(JSON.parse(call.args.filters).scope, scope);
+		assert.equal(JSON.parse(call.args.filters).scope, scope === "orders" ? "desk" : scope);
 		const header = list.get_header_html();
-		for (const label of ["采购订单号", "供应商名称", "订单状态", "操作"]) assert.ok(header.includes(label), label);
+		for (const label of ["采购内容", scope==="oa"?"订单状态":"当前状态", "操作"]) assert.ok(header.includes(label), label);
+		assert.doesNotMatch(header, /采购订单号/);
 		for (const group of ["project_context", "external_payment", "internal_settlement", "receipt_logistics", "receipt_action"]) assert.equal(list.fields.some(field => field[0] === group), false, group);
 		assert.doesNotMatch(header, /data-provider-sort="(?:project_context|external_payment|internal_settlement|receipt_logistics|receipt_action)"/);
 	}
 });
 
-test("purchase provider upgrades old layout once, backs it up and preserves density and later choices", () => {
+test("purchase provider hides the number once without replacing other saved columns or writing a backup", () => {
 	const { list, env } = bareList();
-	const saved = { density: "standard", columns: ["supplier_name", "name", "advance_paid", "status"] }, writes = new Map();
-	env.localStorage = { getItem: key => writes.get(key) ?? (key===grid.preferenceKey('site-a','buyer-a')?JSON.stringify(saved):null), setItem: (key, value) => writes.set(key, value) };
+	const saved = { density: "standard", version: 5, columns: ["supplier_name", "name", "advance_paid", "status"] }, writes = new Map();
+	const unifiedKey = `${grid.preferenceKey('site-a','buyer-a')}:unified`;
+	env.localStorage = { getItem: key => writes.get(key) ?? (key===unifiedKey?JSON.stringify(saved):null), setItem: (key, value) => writes.set(key, value) };
 	const controller = production("mount")(list, env);
 	controller.setProviderScope("orders", false);
-	assert.ok(controller.preferences.columns.includes('payment_progress')); assert.equal(controller.preferences.density, "standard");
-	assert.deepEqual(JSON.parse(writes.get(`${grid.preferenceKey('site-a','buyer-a')}:unified:backup:legacy`)), saved);
+	assert.equal(controller.preferences.density, "standard");
+	assert.deepEqual(controller.preferences.columns, ["supplier_name", "advance_paid", "status", "receipt_action"]);
+	assert.ok([...writes.keys()].every(key => !key.includes(":backup:")));
 	controller.setColumns(['name','status']);
-	assert.deepEqual(controller.preferences.columns, ['name','status']);
+	assert.deepEqual(controller.preferences.columns, ['name','status','receipt_action']);
+	assert.deepEqual(JSON.parse(writes.get(unifiedKey)).columns, ['name','status','receipt_action']);
+});
+
+test("changing the default DingTalk column only moves the old preset, never a buyer's chosen order", () => {
+	const provider = require("../deeplinkerp_branding/public/js/unified_purchase_list.js").configure(grid.COLUMNS);
+	const saved = {version:6, density:"tight", columns:["oa_number", "supplier_name", "order_items", "transaction_date",
+		"status", "company", "grand_total", "receipt_progress", "per_billed", "receipt_action"]};
+	const migrated = provider.migratePreferences(saved);
+	const v7 = [...saved.columns.slice(1), "oa_number"];
+	assert.deepEqual(migrated.columns, ["order_items","company","transaction_date","grand_total","status","receipt_action"]);
+	const v8 = ["supplier_name", "order_items", "purchase_type_label", "order_buyer", ...v7.slice(2)];
+	assert.deepEqual(provider.migratePreferences({version:8, columns:v8}).columns,migrated.columns);
+	assert.deepEqual(provider.migratePreferences({version:8, columns:v8.slice(1)}).columns,v8.slice(1));
+	assert.deepEqual(provider.migratePreferences({version:7, columns:v7}).columns, migrated.columns);
+	for (const columns of [["name", "oa_number", "order_items"], ["oa_number", "supplier_name"], ["company","receipt_action"]]) {
+		const custom = {...saved, columns};
+		assert.deepEqual(provider.migratePreferences(custom), custom);
+	}
+	assert.deepEqual(provider.migratePreferences({...saved, version:7}).columns, saved.columns);
 });
 
 test("a unified page payload supplies material progress directly without an expansion read", async () => {
@@ -972,11 +1149,29 @@ test("restricted related progress retains independently authorized native order 
 		for (const docstatus of [0, 1]) {
 			const doc = { name: "PO-1", row_type: "purchase_order", docstatus, status: docstatus ? "To Receive and Bill" : "Draft", per_received: 0, receipt_eligibility: {allowed:docstatus===1,reason:''}, order_progress: { state: "restricted" } };
 			const native = context.DeepLinkERPPurchasePayments.orderReceiptAction(doc), html = list.get_list_row_html(doc);
-			assert.ok(native); assert.ok(html.includes(native), "related-read denial cannot replace existing native action authority"); assert.doesNotMatch(html, /dlp-crossborder-open/);
+			const disclosure = html.match(/<details class="dlp-po-row-more"[\s\S]*?<\/details>/)?.[0];
+			assert.ok(disclosure); assert.equal((html.match(/<summary\b/g) || []).length, 1);
+			assert.match(disclosure, /class="list-subject"><a [^>]*href="\/desk\/purchase-order\/PO-1" data-name="PO-1">查看<\/a>/);
+			assert.ok(native); assert.ok(disclosure.includes(native), "related-read denial cannot replace existing native action authority"); assert.doesNotMatch(html, /dlp-crossborder-open/);
 		}
 		context.frappe.model.can_create = () => false;
 		assert.doesNotMatch(list.get_list_row_html({ name: "PO-1", row_type: "purchase_order", docstatus: 1, per_received: 0, order_progress: { state: "restricted" } }), /dlp-order-pay|dlp-order-receipt|dlp-crossborder-open/);
 	} finally { if (previous === undefined) delete globalThis.DeepLinkERPPurchasePayments; else globalThis.DeepLinkERPPurchasePayments = previous; }
+});
+
+test("orders grow with the page and paging returns to the first row", () => {
+ const css=fs.readFileSync(path.join(__dirname,"../deeplinkerp_branding/public/css/purchase_order_list.css"),"utf8");
+ assert.match(css,/body\.dlp-purchase-order-grid-active \.frappe-list\.dlp-po-grid > \.result-container\s*\{[^}]*max-height:\s*none;[^}]*overflow-x:\s*auto;[^}]*overflow-y:\s*hidden;/);
+ const {list,env}=bareList();
+ const controller=production("mount")(list,env);
+ let top=0;
+ env.frappe.utils={scroll_page_to_top(){top++;}};
+ list.$result=[{getBoundingClientRect:()=>({top:-700})}];
+ controller.setPage(1);
+ assert.equal(top,1);
+ env.frappe.get_route=()=>["procurement-nonproduction"];
+ controller.setPage(0);
+ assert.equal(top,1,"a late response must not scroll a different page");
 });
 
 test("purchase table CSS preserves table layout and sticky scrolling with accessible expansion", () => {
@@ -1049,13 +1244,13 @@ test('purchase table uses the shared density widths with complete permitted comp
  c.setColumns(['status','name','company','receipt_action','grand_total','transaction_date']);
  const doc={name:'PO',row_type:'purchase_order',company,grand_total:123,currency:'CNY',order_progress:{item_fields:['name','item_code'],items:[{name:'I',item_code:'ITEM'}]}},tight=list.get_list_row_html(doc);
  assert.match(tight,/data-fieldname="company"[^>]*width:180px/);assert.match(tight,/有限公司&lt;&amp;/);
- assert.match(tight,/data-fieldname="receipt_action"[^>]*width:128px/);assert.match(tight,/data-fieldname="grand_total"[^>]*width:140px/);
+ assert.match(tight,/data-fieldname="receipt_action"[^>]*width:84px/);assert.match(tight,/data-fieldname="grand_total"[^>]*width:140px/);
  assert.deepEqual(c.preferences.columns,['status','name','company','receipt_action','grand_total','transaction_date']);
  c.setPage(2);c.providerRows=list.data=[doc];await c.toggleRowDetails(doc.name);c.quick.company='C';c.providerOrderBy='name asc';
  list.$checks=[{name:'PO'}];let restored=0;c.originals.set_rows_as_checked=()=>restored++;
  const change=handlers.get('.dlp-po-density');change({target:{value:'standard'}});const standard=list.$result.value;
- assert.match(standard,/data-fieldname="company"[^>]*width:180px/);assert.match(standard,/data-fieldname="receipt_action"[^>]*width:176px/);assert.match(standard,/data-fieldname="status"[^>]*width:104px/);
- change({target:{value:'tight'}});assert.match(list.$result.value,/data-fieldname="receipt_action"[^>]*width:128px/);assert.match(list.$result.value,/data-fieldname="status"[^>]*width:88px/);
+ assert.match(standard,/data-fieldname="company"[^>]*width:180px/);assert.match(standard,/data-fieldname="receipt_action"[^>]*width:84px/);assert.match(standard,/data-fieldname="status"[^>]*width:104px/);
+ change({target:{value:'tight'}});assert.match(list.$result.value,/data-fieldname="receipt_action"[^>]*width:84px/);assert.match(list.$result.value,/data-fieldname="status"[^>]*width:88px/);
  assert.equal(restored,2);assert.deepEqual(list.$checks,[{name:'PO'}]);assert.ok(c.expandedDetails.has('PO'));assert.ok(c.detailCache.has('PO'));assert.equal(c.page,2);assert.deepEqual(c.quick,{company:'C'});assert.equal(c.providerOrderBy,'name asc');assert.equal(calls.length,0);assert.equal(nativeRefreshes(),0);
  const denied=mountedPurchase(({list,env})=>{list.meta.fields.find(df=>df.fieldname==='company').permlevel=1;env.frappe.perm.has_perm=(_dt,level)=>level===0;});
  denied.controller.setColumns(['name','company']);assert.doesNotMatch(denied.list.get_list_row_html({...doc,company:'PRIVATE-COMPANY'}),/PRIVATE-COMPANY|data-fieldname="company"/);
@@ -1128,6 +1323,7 @@ test("one header checkbox selects current-page orders before the native forwardi
 		});
 	});
 	c.providerRows = list.data = rows.map(row => ({ name: row.name, row_type: "purchase_order" }));
+	c.setPurchaseBatchMode(true);
 	for (const [before, clicked, expected] of [[[false, false], true, ["PO-1", "PO-2"]], [[true, true], false, []], [[true, false], true, ["PO-1", "PO-2"]], [[true, false], false, []]]) {
 		rows.forEach((row, index) => row.checked = before[index]); list.on_row_checked();
 		assert.equal(header.indeterminate, before[0] !== before[1]);
@@ -1149,16 +1345,17 @@ test("order rows collapse by default and expand permission-filtered materials wi
 	const doc = { name: "PO-1", row_type: "purchase_order", docstatus: 1, supplier_name: "S", grand_total: 100, currency: "CNY", oa_references: [{ name: "OA-1", number: "审批-1" }], order_progress: { settled: null, item_fields: ["name", "item_code", "item_name", "warehouse", "qty", "uom", "rate", "amount", "received_qty"], items: [{ name: "POI-A", item_code: "SAME", item_name: "材料", warehouse: "W1", qty: 2, uom: "kg", rate: 3, amount: 6, received_qty: 0 }, { name: "POI-B", item_code: "SAME", warehouse: "W2", qty: 4, received_qty: null }] } };
 	c.providerRows=[doc];
 	const collapsed = list.get_list_row_html(doc);
-	assert.doesNotMatch(collapsed, /SAME|POI-A|rowspan/);
+	assert.doesNotMatch(collapsed, /POI-A|rowspan|dlp-purchase-expanded/);
+	assert.match(collapsed, /data-fieldname="order_items"[^>]*>.*材料/);
 	assert.match(collapsed,/aria-expanded="false"/);
 	await c.toggleRowDetails(doc.name);
 	const html = list.get_list_row_html(doc);
-	assert.equal((html.match(/list-row-checkbox/g) || []).length, 1);
+	assert.doesNotMatch(html, /list-row-checkbox|_sequence/);
 	assert.doesNotMatch(html, /rowspan/);
 	assert.match(html, /W1/); assert.match(html, /W2/); assert.match(html, /审批-1/);
 	assert.match(html, /0\.00/);
 	assert.match(html, /dlp-purchase-expanded/);
-	await c.toggleRowDetails(doc.name); assert.doesNotMatch(list.get_list_row_html(doc), /SAME/);
+	await c.toggleRowDetails(doc.name); assert.doesNotMatch(list.get_list_row_html(doc), /dlp-purchase-expanded/);
 	doc.order_progress.item_fields=['name','item_code']; await c.toggleRowDetails(doc.name);
 	assert.doesNotMatch(list.get_list_row_html(doc), /W1|材料/);
 	assert.equal(doc.order_progress.items[0].rate, 3);
@@ -1174,13 +1371,14 @@ test("purchase detail invalidation cancels earlier page data after a source writ
 	assert.doesNotMatch(list.get_list_row_html(c.providerRows[0]),/STALE WRITE/);
 });
 
-test("whole-order selection clears with page and tabs and opens the native batch drawer", async () => {
+test("whole-order selection clears with page and filters and opens the native batch drawer", async () => {
 	const { controller: c, list, env, handlers, payload } = mountedPurchase();
 	const checked = new Set(), calls = [];
 	c.originals.get_checked_items = names => [...checked].map(name => names ? name : { name });
 	list.clear_checked_items = () => { checked.clear(); list.$checks = []; };
 	env.DeepLinkERPPurchasePayments = { reversalBlocked: value => Boolean(value && value.stage !== 'completed'), orderReceiptAction: () => 'dlp-order-pay dlp-order-receipt', pay: (...args) => calls.push(["pay", ...args]), documentDrawer: (...args) => calls.push(["receipt", ...args]), batchDocumentDrawer: (...args) => calls.push(["batch-receipt", ...args]), batchPay: (...args) => calls.push(["batch-pay", ...args]) };
 	assert.equal(c.providerScope, "orders");
+	c.setPurchaseBatchMode(true);
 	payload({ name: "PO-1", row_type: "purchase_order", modified: "v1", receipt_eligibility: {allowed:true,reason:""}, order_progress: { items: [{ name: "I1" }, { name: "I2" }] } });
 	checked.add("PO-1"); checked.add("OA-UNRELATED"); list.on_row_checked();
 	assert.deepEqual(c.getSelectedPurchaseOrders(), [{ name: "PO-1", modified: "v1" }]);
@@ -1192,9 +1390,8 @@ test("whole-order selection clears with page and tabs and opens the native batch
 	c.setPage(1); assert.equal(checked.size, 0);
 	checked.add("PO-1"); c.quick.company = "OTHER"; list.get_args(); assert.equal(checked.size, 0);
 	checked.add("PO-1"); const old = dispatch(list);
-	assert.equal(typeof handlers.get("[data-purchase-scope]"), "function");
-	handlers.get("[data-purchase-scope]")({ currentTarget: { dataset: { purchaseScope: "oa" } } });
-	assert.equal(c.providerScope, "oa"); assert.equal(checked.size, 0);
+	assert.equal(handlers.has("[data-purchase-scope]"), false);
+	c.setProviderScope("oa", false); assert.equal(checked.size, 0);
 	const response = { message: { rows: [{ name: "PO-OLD", row_type: "purchase_order" }], total_count: 1 } }; old.callback(response); list.prepare_data(response);
 	assert.deepEqual(c.providerRows, []);
 	payload({ name: "OA-1", row_type: "oa_request" });
@@ -1214,7 +1411,7 @@ test("whole-order selection clears with page and tabs and opens the native batch
 
 test("main filters use native authorized company links, translated progress values and one reset", async () => {
 	const { controller: c, controls, list } = mountedPurchase();
-	assert.equal(controls.find(df => df.fieldname === "search").label, "订单/审批/项目/供应商");
+	assert.equal(controls.find(df => df.fieldname === "search").label, "订单 / 审批 / 供应商 / 物料");
 	assert.equal(controls.find(df => df.fieldname === "company").label, "采购付款公司");
 	const beneficiary = controls.find(df => df.fieldname === "beneficiary_company");
 	assert.equal(beneficiary.fieldtype, "Link"); assert.equal(beneficiary.options, "Company");

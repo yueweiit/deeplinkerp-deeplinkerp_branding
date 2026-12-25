@@ -6,6 +6,28 @@ const engine = require("../deeplinkerp_branding/public/js/compact_list.js");
 const adapterPath = path.join(__dirname, "../deeplinkerp_branding/public/js/unified_purchase_list.js");
 const adapter = fs.existsSync(adapterPath) ? require(adapterPath) : {};
 
+test("order views and type preferences use the current user, never another buyer or OA", () => {
+	const root = { frappe: { session: { user: "buyer" } }, localStorage: {
+		getItem: key => key.endsWith(":buyer") ? '{"include":["Trade","bad","Daily"],"exclude":["Daily","Service"]}' : null
+	} };
+	const state = adapter.orderScope(root);
+	const c = { orderScope: state, providerScope: "orders", page: 0, pageSize: 20, quick: { search: "FL" } };
+	const args = () => JSON.parse(adapter.getArgs(c, { filters: [] }).filters);
+	assert.deepEqual(args(), {scope:"desk", search:"FL", order_view:"mine", purchase_types:["Trade"], excluded_purchase_types:["Daily","Service"]});
+	c.orderScope.view = "all";
+	assert.equal(args().order_view, "all");
+	c.providerScope = "oa";
+	assert.deepEqual(args(), {scope:"oa", search:"FL"});
+	root.frappe.session.user = "Administrator";
+	assert.equal(adapter.orderScope(root).view, "all");
+	assert.deepEqual(adapter.orderScope(root).include, []);
+	root.frappe.session.user = "another";
+	root.localStorage.getItem = () => { throw Error("disabled"); };
+	assert.deepEqual(adapter.orderScope(root).exclude, []);
+	assert.equal(adapter.renderValue("order_buyer", {order_buyer:"<b>"}, {}, x=>x.replace("<","&lt;")), "&lt;b>");
+	assert.deepEqual(adapter.exportColumns(["purchase_type_label","order_buyer"]).slice(0,2), ["purchase_type_label","order_buyer"]);
+});
+
 test('unified purchase view preserves freezing through supplier like native purchase list',()=>{
  assert.equal(adapter.configure([{fieldname:'name'},{fieldname:'supplier_name'}]).freezeUntil,'supplier_name');
 });
@@ -218,7 +240,7 @@ test("only administrators and system managers see the inline procurement source 
 test("source row labels and actions use OA identity without pretending it is an order", () => {
 	const escape = value => String(value).replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 	const doc = { name: "OA/1", row_type: "oa_request", oa_number: "2026-原单<1>" };
-	assert.equal(adapter.renderValue("name", doc, {}, escape), "待完善 · 2026-原单&lt;1>");
+	assert.equal(adapter.renderValue("name", doc, {}, escape), "2026-原单&lt;1>");
 	assert.match(adapter.renderValue("receipt_action", doc, {}, escape), /完善\/关联/);
 	assert.match(adapter.renderValue("receipt_action", doc, {}, escape), /data-purchase-source="OA\/1"/);
 	assert.doesNotMatch(adapter.renderValue("receipt_action", doc, {}, escape), /确认订单|入库|付款/);
@@ -391,28 +413,30 @@ test("export captures clicked native filters and columns before lazy library loa
 });
 
 const groupedDefaults = ["name", "supplier_name", "project_context", "external_payment", "internal_settlement", "receipt_logistics", "receipt_action"];
-const nativePOColumns = require("../deeplinkerp_branding/public/js/purchase_order_list.js").COLUMNS;
+const purchaseGrid = require("../deeplinkerp_branding/public/js/purchase_order_list.js");
+const nativePOColumns = purchaseGrid.COLUMNS;
 
-test("every previous purchase layout upgrades once to the approved order defaults and retains density", () => {
+test("purchase layout migration drops the legacy number and preserves other column choices", () => {
 	const provider = adapter.configure(nativePOColumns);
-	assert.ok(provider.defaultColumns.includes("payment_progress")); assert.ok(!provider.defaultColumns.includes('item_code'));
+	assert.ok(!provider.defaultColumns.includes("oa_number") && provider.columns.some(c=>c.fieldname==="oa_number")); assert.ok(!provider.defaultColumns.includes('item_code'));
 	const old8 = ["name", "supplier_name", "grand_total", "order_settled", "order_unpaid", "per_received", "status", "receipt_action"];
 	const old10 = [...old8.slice(0, 3), "requested_amount", "cashier_paid_amount", ...old8.slice(3)];
 	const old16 = nativePOColumns.map(c => c.fieldname).filter(field => field !== "receipt_action");
 	const allowed = new Set([...provider.columns.map(c => c.fieldname), ...provider.virtualFields]);
-	const grid = engine.create({ doctype: "Purchase Order", columns: nativePOColumns, provider });
 	for (const density of ["standard", "tight"]) {
 		const input = { density, version: 2, columns: groupedDefaults }, before = JSON.stringify(input);
-		const prefs = grid.normalizePreferences(input, allowed, provider.columns);
-		assert.deepEqual(prefs.columns, provider.defaultColumns); assert.equal(prefs.density, density); assert.equal(prefs.version, 4);
+		const prefs = purchaseGrid.normalizePreferences(input, allowed, provider.columns);
+		assert.deepEqual(prefs.columns, provider.defaultColumns); assert.equal(prefs.density, density); assert.equal(prefs.version, 9);
 		assert.equal(JSON.stringify(input), before);
 	}
 	for (const columns of [old8, old10, old16, nativePOColumns.map(c => c.fieldname), ["supplier_name", "name", "grand_total"], [...groupedDefaults].reverse(), ["name", "status"]]) {
-		assert.deepEqual(grid.normalizePreferences({ density: "standard", version:4, columns }, allowed, provider.columns).columns, columns);
+		const expected = [...new Set([...columns.filter(field => field !== "name"), "receipt_action"])];
+		assert.deepEqual(purchaseGrid.normalizePreferences({ density: "standard", version:4, columns }, allowed, provider.columns).columns, expected);
 	}
 	assert.ok(provider.columns.some(c => c.fieldname === "advance_paid"));
 	assert.ok(provider.columns.some(c => c.fieldname === "requested_amount"));
-	assert.deepEqual(grid.normalizePreferences({ density: "standard", version: 3, columns: old8 }, allowed, provider.columns).columns, provider.defaultColumns);
+	assert.deepEqual(purchaseGrid.normalizePreferences({ density: "standard", version: 3, columns: old8 }, allowed, provider.columns).columns, provider.defaultColumns);
+	assert.deepEqual(purchaseGrid.normalizePreferences({ version: 6, columns: ["name", "receipt_action"] }, allowed, provider.columns).columns, ["name", "receipt_action"]);
 });
 
 test("provider migration never infers old defaults from a custom column definition or an empty selection", () => {
@@ -424,7 +448,7 @@ test("provider migration never infers old defaults from a custom column definiti
 test("crossborder quick predicates join the same native AND OR request before pagination", () => {
 	const native = { filters: [["Purchase Order", "status", "=", "To Receive"]], or_filters: [["Purchase Order", "owner", "=", "buyer"]] };
 	const request = adapter.request({ providerScope: "orders", page: 2, pageSize: 20, quick: { search: "项目或审批", company: "买方", beneficiary_company: "工厂", progress_phase: "internal_unsettled", review_only: true } }, native);
-	assert.deepEqual(JSON.parse(request.args.filters), { scope: "orders", search: "项目或审批", company: "买方", beneficiary_company: "工厂", progress_phase: "internal_unsettled", review_only: true });
+	assert.deepEqual(JSON.parse(request.args.filters), { scope: "desk", search: "项目或审批", company: "买方", beneficiary_company: "工厂", progress_phase: "internal_unsettled", review_only: true });
 	assert.deepEqual(JSON.parse(request.args.native_filters), native.filters); assert.deepEqual(JSON.parse(request.args.native_or_filters), native.or_filters);
 	assert.equal(request.args.start, 40); assert.equal(request.args.page_length, 20);
 });

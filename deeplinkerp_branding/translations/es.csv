@@ -209,6 +209,7 @@ ERP 客户编码,Código del cliente en ERP
 订单产品明细,Partidas del pedido
 打开原生订单,Abrir pedido en ERP
 ERP 订单金额,Importe del pedido en ERP
+无权查看订单金额,Sin permiso para ver el importe del pedido
 待人工确认允许生产,Pendiente de autorización para producir
 Excel 导出组件加载失败，请刷新页面后重试。,No se cargó la herramienta de Excel. Actualiza la página e intenta de nuevo.
 ERP 预付款汇总,Anticipos registrados en ERP

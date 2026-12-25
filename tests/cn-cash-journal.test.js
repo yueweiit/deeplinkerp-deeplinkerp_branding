@@ -72,10 +72,11 @@ test("compact rows show the original classification and three amounts; editing p
     assert.match(row.element.markup,/CNY 25\.00/);
     assert.match(row.element.markup,/CNY 163,000,000,000,000\.09/);
     assert.match(row.element.markup,/href="\/desk\/cn-cash-journal-entry\/entry"/);
-    assert.doesNotMatch(row.element.markup,/APPROVAL-999|legacy|<input|Discard Changes|>Save</);
+    assert.match(row.element.markup, /<td>APPROVAL-999\s*<\/td>/);
+    assert.doesNotMatch(row.element.markup,/legacy|<input|Discard Changes|>Save</);
     await row.element.find(".journal-edit").click();
     assert.deepEqual(Object.keys(row.controls),["posting_date","dingtalk_approval_number","journal_category",
-        "journal_subcategory","journal_detail","summary","income","expense"]);
+        "journal_subcategory","journal_detail","summary","reference_number","counterparty","income","expense"]);
     row.controls.summary.set_value("updated");
     await workbench.saveRow(row);
     assert.equal(saves.length,1);

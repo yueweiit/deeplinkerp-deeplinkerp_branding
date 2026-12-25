@@ -25,7 +25,7 @@ def source(**values):
 			"schedule_date": "2026-10-31",
 			"requested_amount": "100",
 			"detail_total_amount": "100",
-			"items": [{"item_code": "STEEL", "item_name": "钢料", "qty": "2", "uom": "Kg", "amount": "100"}],
+			"items": [{"item_code": "STEEL", "item_name": "钢料", "qty": "2", "uom": "Kg", "rate": "50", "amount": "100"}],
 			"processors": [],
 			"issues": [],
 			"version": "immutable-source-version",
@@ -81,6 +81,60 @@ class PurchaseSourceAdaptationTest(unittest.TestCase):
 
 	def assert_blocked(self, plan, text):
 		self.assertIn(text, "；".join(plan["blocking_reasons"]))
+
+	def test_historical_drafts_are_allowed_on_july_first_only_inside_the_new_window(self):
+		july = source(apply_date="2026-07-01")
+		self.assertEqual(self.module.build_plan(july)["blocking_reasons"], [])
+		june = source(apply_date="2026-06-30")
+		self.assert_blocked(self.module.build_plan(june), "2026-07-01")
+
+	def test_draft_uses_sum_of_verified_details_without_overwriting_the_source_amount(self):
+		value = source(requested_amount="110", items=[
+			{"item_code": "STEEL", "item_name": "Steel", "qty": "2", "uom": "Kg", "rate": "50", "amount": "100"},
+			{"item_code": "NUT", "item_name": "Nut", "qty": "1", "uom": "Nos", "rate": "17.25", "amount": "17.25"},
+		])
+		self.assert_blocked(self.module.build_plan(value), "申请金额不一致")
+		plan = self.module.build_plan(value, draft_policy=True)
+		self.assertEqual(plan["blocking_reasons"], [])
+		self.assertEqual(plan["amount_adjustment"], {"requested": "110", "detail_total": "117.25"})
+		self.assertEqual([row["item_code"] for row in plan["items"]], ["STEEL", "NUT"])
+		self.assertEqual(value["requested_amount"], "110")
+		value["items"][0]["rate"] = "49"
+		self.assert_blocked(self.module.build_plan(value, draft_policy=True), "数量、单价与金额不一致")
+
+	def test_outsourcing_uses_one_nonstock_code_and_preserves_original_units_and_rows(self):
+		value = source(items=[], processors=[
+			{"processing_materials": "Cut", "qty": "3", "uom": "pieza", "rate": "10", "amount": "30"},
+			{"processing_materials": "Repair", "qty": "2", "uom": "Horas", "rate": "5", "amount": "10"},
+			{"processing_materials": "Setup", "qty": "1", "rate": "15.25", "amount": "15.25"},
+		], requested_amount="60")
+		plan = self.module.build_plan(value, draft_policy=True)
+		self.assertEqual(plan["blocking_reasons"], [])
+		self.assertEqual(plan["total_amount"], "55.25")
+		self.assertEqual({row["item_code"] for row in plan["items"]}, {self.module.OUTSOURCE_SERVICE_CODE})
+		self.assertEqual([(row["is_stock_item"], row["uom"], row["qty"]) for row in plan["items"]],
+			[(0, "Nos", "3"), (0, "Horas", "2"), (0, "Nos", "1")])
+		self.assertEqual(plan["items"][1]["original_billing"]["uom"], "Horas")
+		self.assertEqual(plan["items"][1]["original_billing"]["qty"], "2")
+		self.assertEqual(len({row["source_row_key"] for row in plan["items"]}), 3)
+		value["processors"][2].update(uom="PZA", qty=None)
+		self.assert_blocked(self.module.build_plan(value, draft_policy=True), "数量必须明确")
+
+	def test_zero_is_a_draft_price_not_original_amount_or_a_flat_service_charge(self):
+		goods = [{"qty":"3", "amount":"120", "item_code":"ABS", "uom":"Kg"}]
+		value = source(items=goods, requested_amount="120", detail_total_amount="120")
+		plan = self.module.build_plan(value, draft_policy=True)
+		self.assertEqual((plan["amount_basis"], plan["total_amount"]), ("zero_price_draft", "0"))
+		self.assertEqual((plan["items"][0]["rate"], plan["items"][0]["approval_line_amount"]), ("0", "120"))
+		self.assertNotIn("amount_adjustment", plan)
+		self.assertEqual(value["items"][0]["amount"], "120")
+		value = source(items=[], processors=[{"processing_materials":"Repair","qty":"3","uom":"Horas","amount":"120"}])
+		line = self.module.build_plan(value, draft_policy=True)["items"][0]
+		self.assertEqual((line["qty"], line["rate"], line["uom"], line["amount"]), ("3","0","Horas","0"))
+		value["processors"][0].pop("qty")
+		no_qty = self.module.build_plan(value, draft_policy=True)
+		self.assert_blocked(no_qty, "数量必须明确")
+		self.assertEqual(no_qty["items"][0]["rate"], "0")
 
 	def test_six_processing_lines_keep_four_processors_under_one_supplier_and_6517_mxn(self):
 		value = source(
@@ -315,7 +369,7 @@ class PurchaseSourceAdaptationTest(unittest.TestCase):
 			{"result": "refuse"},
 			{"eligible": False},
 			{"deleted_at": "2026-10-01"},
-			{"apply_date": "2026-09-24"},
+			{"apply_date": "2026-06-30"},
 			{"apply_date": "2027-01-01"},
 			{"apply_date": "invalid"},
 			{"process_code": "other"},
@@ -327,9 +381,10 @@ class PurchaseSourceAdaptationTest(unittest.TestCase):
 				self.assertTrue(self.module.build_plan(source(**patch))["blocking_reasons"])
 		self.assertEqual(self.module.build_plan(source())["blocking_reasons"], [])
 
-	def test_goods_preserve_source_values_and_derive_only_exact_missing_prices_or_amounts(self):
+	def test_goods_preserve_quotes_and_only_compute_missing_line_amounts(self):
 		for raw, amount, rate in (
-			({"qty": "2.5", "amount": "100.00"}, "100.00", "40"),
+			({"qty": "2.5", "amount": "0.00"}, "0.00", "0"),
+			({"qty": "2.5"}, "0.0", "0"),
 			({"qty": "2.5", "rate": "40"}, "100.0", "40"),
 			({"qty": "2.5", "rate": "0", "amount": "0"}, "0", "0"),
 		):
@@ -365,7 +420,7 @@ class PurchaseSourceAdaptationTest(unittest.TestCase):
 			{"qty": "0"},
 			{"qty": "-1"},
 			{"qty": "invalid"},
-			{"amount": None},
+			{"qty": None, "amount": None},
 			{"amount": "invalid"},
 			{"amount": "-1"},
 			{"rate": "invalid"},
