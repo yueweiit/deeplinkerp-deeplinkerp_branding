@@ -1,0 +1,9 @@
+{
+ "doctype": "Page",
+ "name": "procurement-subcontract",
+ "page_name": "procurement-subcontract",
+ "module": "Deeplinkerp Branding",
+ "title": "委外加工",
+ "standard": "Yes",
+ "roles": [{"role": "Purchase User"}, {"role": "Purchase Manager"}, {"role": "Stock User"}, {"role": "Stock Manager"}, {"role": "Manufacturing User"}, {"role": "Manufacturing Manager"}, {"role": "Accounts User"}, {"role": "Accounts Manager"}]
+}

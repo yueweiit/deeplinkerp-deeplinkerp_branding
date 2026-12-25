@@ -1,0 +1,96 @@
+{
+ "doctype": "DocType",
+ "name": "DLP Purchase Acceptance",
+ "module": "Deeplinkerp Branding",
+ "engine": "InnoDB",
+ "autoname": "field:record_key",
+ "allow_rename": 0,
+ "fields": [
+  {
+   "fieldname": "record_key",
+   "label": "Record Key",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipt",
+   "label": "Receipt",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "purchase_order",
+   "label": "Purchase Order",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "unit",
+   "label": "Business Unit",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "purchase_type",
+   "label": "Purchase Type",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Approval Status",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "invoice",
+   "label": "Purchase Invoice",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "snapshot",
+   "label": "Receipt Lines",
+   "fieldtype": "Long Text",
+   "read_only": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "revision",
+   "label": "Revision",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "history",
+   "label": "Review History",
+   "fieldtype": "Long Text",
+   "read_only": 1,
+   "search_index": 0
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "record_key",
+  "receipt",
+  "purchase_order",
+  "unit",
+  "purchase_type",
+  "status",
+  "invoice",
+  "snapshot",
+  "revision",
+  "history"
+ ]
+}

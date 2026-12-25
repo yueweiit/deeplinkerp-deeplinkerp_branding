@@ -1,21 +1,52 @@
 """Native boundary tests: source evidence must not bypass purchase permissions."""
+
 import json
 import unittest
-from contextlib import contextmanager, ExitStack, nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import DEFAULT, MagicMock, Mock, patch
 
 import frappe
-from deeplinkerp_branding.services import purchase_cashier_http
+
+from deeplinkerp_branding.services import purchase_payment_service
 from deeplinkerp_branding.services import purchase_source_service as service
+
+try:
+	from deeplinkerp_branding.services import purchase_cashier_http as cashier_transport
+except ImportError:
+	from deeplinkerp_branding.services import operating_expenses as cashier_transport
+
+
+@contextmanager
+def purchase_field_access(header=("supplier",), rows=(), *, write=False):
+	"""Native field grants for the site-free detail projection."""
+	grants = {"Purchase Order": header, "Purchase Order Item": rows}
+	native_meta = frappe.get_meta
+	meta = SimpleNamespace(fields=[], get_permlevel_access=lambda **kwargs: [0])
+
+	def permitted(dt, *, permission_type, parenttype=None):
+		return grants[dt] if permission_type == "read" or write else ()
+
+	with (
+		patch.object(frappe, "flags", frappe._dict(mute_messages=False)),
+		patch.object(frappe, "get_meta", side_effect=lambda dt: meta if dt in grants else native_meta(dt)),
+		patch.object(purchase_payment_service, "get_permitted_fields", side_effect=permitted),
+		patch.object(service, "get_permitted_fields", side_effect=permitted),
+	):
+		yield
 
 
 class PurchaseSourceServiceTests(unittest.TestCase):
 	def setUp(self):
 		# These boundary tests run both with an initialized native site and in
 		# CI's site-free pytest process. Do not depend on thread-local DB/flags.
+		self.enterContext(patch("frappe.translate.get_all_translations", return_value={}))
 		self.db = Mock()
+		self.db.get_value.return_value = None
+		self.reverse_orders = {}
+		self.db.exists.side_effect = self.db_exists
+
 		# These existing source contract tests own an in-memory DB/order. Real
 		# physical leases and native _bind writes are covered by NativeAtomic.
 		for method in ("execution", "initialize", "document_boundary"):
@@ -59,265 +90,405 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			custom_cashier_payment_evidence="{}",
 		)
 
-	def test_unapproved_or_changed_source_never_creates_order(self):
-		for raw, expected in (({**self.source, "eligible": False}, "source-v1"), (self.source, "old")):
-			with (
-				patch.object(service, "_source", return_value=self.doc),
-				patch.object(service, "_fresh_source", return_value=(raw, {})),
-				patch.object(service, "_native") as native,
-			):
-				with self.assertRaises(frappe.ValidationError):
-					service.create_purchase_order_from_source(
-						"OA",
-						expected,
-						"China",
-						"Supplier",
-						"CNY",
-						"2026-10-08",
-						[{"item_code": "I", "qty": 2, "uom": "个", "rate": 50}],
-					)
-				native.assert_not_called()
-
-	def test_creation_uses_native_insert_draft_and_no_internal_commit(self):
-		order = Mock(name="order")
-		order.name = "PO-1"
-		order.docstatus = 0
-		with (
-			patch.object(service, "_source", return_value=self.doc),
-			patch.object(service, "_fresh_source", return_value=(self.source, {})),
-			patch.object(service, "_version", return_value="v1"),
-			patch.object(service, "_native", return_value=frappe._dict(disabled=0)),
-			patch.object(service, "_validate_items"),
-			patch.object(service, "_write_fields"),
-			patch.object(service, "_bind") as bind,
-			patch.object(frappe, "new_doc", return_value=order),
-			patch.object(frappe, "has_permission", return_value=True),
-			patch.object(frappe.db, "commit") as commit,
-		):
-			result = service.create_purchase_order_from_source(
-				"OA",
-				"v1",
-				"China",
-				"Supplier",
-				"CNY",
-				"2026-10-08",
-				[{"item_code": "I", "qty": 2, "uom": "个", "rate": 50}],
-			)
-			self.assertEqual(result, {"name": "PO-1", "doctype": "Purchase Order"})
-			order.insert.assert_called_once_with()
-			order.submit.assert_not_called()
-			commit.assert_not_called()
-			bind.assert_called_once()
-
-	def test_company_mismatch_cannot_be_overridden_by_reason(self):
-		with (
-			patch.object(service, "_source", return_value=self.doc),
-			patch.object(service, "_fresh_source", return_value=(self.source, {})),
-			patch.object(service, "_version", return_value="source-v1"),
-		):
-			with self.assertRaises(frappe.ValidationError):
-				service.create_purchase_order_from_source(
-					"OA",
-					"source-v1",
-					"Mexico",
-					"Supplier",
-					"CNY",
-					"2026-10-08",
-					[{"item_code": "I", "qty": 2, "uom": "个", "rate": 50}],
-					"manual",
-				)
-
-	@contextmanager
-	def creation_boundary(self, *, source=None, native=None, candidates=None):
-		"""Only native storage/permissions are replaced; selection and role checks run."""
-		order = Mock()
-		order.name = "PO-roles"
-		order.docstatus = 0
-		with ExitStack() as stack:
-			stack.enter_context(patch.object(service, "_source", return_value=self.doc))
-			stack.enter_context(
-				patch.object(service, "_fresh_source", return_value=(source or self.source, {}))
-			)
-			stack.enter_context(patch.object(service, "_version", return_value="v1"))
-			native_read = stack.enter_context(
-				patch.object(
-					service,
-					"_native",
-					side_effect=native
-					or (
-						lambda dt, name, *args: frappe._dict(
-							name=name,
-							disabled=0,
-							company="China" if dt == "Project" else None,
-							is_active="Yes",
-						)
-					),
-				)
-			)
-			stack.enter_context(patch.object(service, "_validate_items"))
-			writes = stack.enter_context(patch.object(service, "_write_fields"))
-			bind = stack.enter_context(patch.object(service, "_bind"))
-			stack.enter_context(patch.object(frappe, "new_doc", return_value=order))
-			stack.enter_context(patch.object(frappe, "has_permission", return_value=True))
-			stack.enter_context(patch.object(frappe, "get_meta", return_value=Mock(has_field=lambda _: True)))
-			stack.enter_context(
-				patch.object(frappe, "get_list", side_effect=candidates or (lambda *args, **kwargs: []))
-			)
-			yield order, bind, native_read, writes
-
-	def create_roles(self, company="China", **kwargs):
-		return service.create_purchase_order_from_source(
-			"OA",
-			"v1",
-			company,
-			"Supplier",
-			"CNY",
-			"2026-10-08",
-			[{"item_code": "I", "qty": 2, "uom": "个", "rate": 50}],
-			**kwargs,
-		)
-
-	def test_imported_unconfirmed_buyer_proposal_can_be_corrected_only_with_reason(self):
-		self.doc.backfill_imported = 1
-		with self.creation_boundary() as (order, bind, _, _):
-			with self.assertRaisesRegex(frappe.ValidationError, "说明"):
-				self.create_roles("Mexico")
-			order.insert.assert_not_called()
-			result = self.create_roles(
-				"Mexico", correction_reason="原组织建议不适用，采购主体经核对为 Mexico"
-			)
-		self.assertEqual(result["name"], "PO-roles")
-		self.assertEqual(order.company, "Mexico")
-		bind.assert_called_once()
-
-	def test_confirmed_manual_buyer_company_is_never_overridden_by_proposal_correction(self):
-		self.doc.backfill_imported = 1
-		self.doc.custom_purchase_company_confirmed = 1
-		with self.creation_boundary() as (order, _, _, _):
-			with self.assertRaisesRegex(frappe.ValidationError, "公司"):
-				self.create_roles("Mexico", correction_reason="申请组织变化")
-		order.insert.assert_not_called()
-
-	def test_unique_beneficiary_and_project_native_selection_do_not_replace_purchasing_company(self):
+	def test_inline_items_are_archived_rows_without_draft_or_payment_data(self):
+		self.doc.modified = "v1"
 		source = {
 			**self.source,
-			"beneficiary_company": "Mexico Factory",
-			"beneficiary_company_status": "unique",
-			"project": "Factory tooling",
-			"project_status": "unique",
+			"apply_date": "2026-10-07",
+			"status": "RUNNING",
+			"result": "",
+			"eligible": False,
+			"items": [
+				{"item_code": "I", "qty": 0, "specification": "A", "amount": 70},
+				{"item_code": "I", "qty": 2, "specification": "B"},
+			],
+			"processors": "historical free text",
+			"description": "private",
 		}
-
-		def candidates(dt, **kwargs):
-			return [frappe._dict(name="Factory" if dt == "Company" else "PROJECT-1")]
-
-		def native(dt, name, *args):
-			return frappe._dict(
-				name=name, company="China" if dt == "Project" else None, is_active="Yes", disabled=0
-			)
-
-		with self.creation_boundary(source=source, native=native, candidates=candidates) as (
-			order,
-			bind,
-			reads,
-			writes,
+		self.doc.custom_purchase_source_json = json.dumps(source)
+		with (
+			patch.object(service, "_source", return_value=self.doc) as checked,
+			patch.object(service, "list_item_access", return_value=(True, True)),
+			patch(
+				"deeplinkerp_branding.services.purchase_payment_service.can_read_fields", return_value=False
+			),
+			patch.object(service, "_working_state", side_effect=AssertionError("not an editor")),
+			patch.object(service, "_fresh_source", side_effect=AssertionError("no network")),
 		):
-			self.create_roles()
-		self.assertEqual(order.company, "China")
-		self.assertEqual(order.project, "PROJECT-1")
-		self.assertIn(unittest.mock.call("Company", "Factory"), reads.call_args_list)
-		self.assertIn(unittest.mock.call("Project", "PROJECT-1"), reads.call_args_list)
-		self.assertEqual(bind.call_args.kwargs["beneficiary_company"], "Factory")
-		self.assertEqual(bind.call_args.kwargs["project"], "PROJECT-1")
-		self.assertTrue(
-			any(
-				"project" in call.args[1]
-				for call in writes.call_args_list
-				if call.args[0] == "Purchase Order"
+			value = service.get_purchase_source_detail("OA", items_only=1)
+			checked.assert_called_once_with("OA", item_access=(True, True))
+			self.assertEqual(
+				[(row["specification"], row["qty"]) for row in value["items"]], [("A", 0), ("B", 2)]
 			)
+			self.assertNotIn("amount", value["items"][0])
+			self.assertIsNone(value["description"])
+			self.assertTrue(value["notice"])
+			self.assertEqual(value["header"]["source_version"], "source-v1")
+			source["processors"] = [{"qty": "2", "uom": "Horas", "processing_materials": "Molde"}]
+			self.doc.custom_purchase_source_json = json.dumps(source)
+			with patch.object(frappe, "get_meta") as meta:
+				meta.return_value.has_field.return_value = False
+				items = service.get_purchase_source_detail("OA", items_only=1)["items"]
+			self.assertEqual(items[-1]["uom"], "Horas")
+			self.reverse_orders["linked"] = self.doc.name
+			with self.assertRaises(frappe.ValidationError):
+				service.get_purchase_source_detail("OA", items_only=1)
+
+	def db_exists(self, doctype, filters=None, **kwargs):
+		if (
+			doctype == "Purchase Order"
+			and isinstance(filters, dict)
+			and "custom_oa_purchase_expense" in filters
+		):
+			matching = [
+				name
+				for name, source in self.reverse_orders.items()
+				if source == filters["custom_oa_purchase_expense"]
+			]
+			name = filters.get("name")
+			if isinstance(name, str):
+				return name if name in matching else None
+			if name is not None:
+				op, other = name
+				self.assertEqual(op, "!=")
+				matching = [order for order in matching if order != other]
+			return next(iter(matching), None)
+		if doctype == "DLP Sourcing Request":
+			return None
+		return DEFAULT
+
+	def test_unbound_cache_rejects_old_write_routes_without_touching_orders_or_working_data(self):
+		self.source.update(
+			status="COMPLETED",
+			result="agree",
+			apply_date="2026-10-07",
+			schedule_date="2026-10-08",
+			purchasing_company="China",
+			supplier="Supplier",
+			requested_amount="100",
+		)
+		self.doc[service.SOURCE_FIELD] = json.dumps(self.source)
+		working = {"revision": "r1", "data": {"header": {"supplier": "Archived supplier"}}}
+		self.doc[service.source_rules.ADOPTION_FIELD] = json.dumps({"working": working})
+		self.doc.check_permission = Mock()
+		version = service._version(self.source, {})
+		rows = [{"item_code": "I", "qty": 2, "uom": "个", "rate": 50}]
+		with (
+			patch.object(frappe, "get_doc", return_value=self.doc) as read,
+			patch.object(service, "_source_read_fields"),
+			patch.object(service, "initialize"),
+			patch.object(service, "_fresh_source") as fresh,
+			patch.object(frappe, "new_doc") as new,
+		):
+
+			def create():
+				return service.create_purchase_order_from_source(
+					"OA", version, "China", "Supplier", "CNY", "2026-10-08", rows, working_revision="r1"
+				)
+
+			for label, action in (
+				("create", create),
+				("legacy URL", lambda: service.legacy_create_purchase_order("OA", "Supplier")),
+				(
+					"save",
+					lambda: service.save_purchase_working_draft(
+						"OA", json.dumps({"header": {"supplier": "Supplier"}}), "r1", self.source["version"]
+					),
+				),
+				(
+					"unrelated PO",
+					lambda: service.associate_purchase_order(
+						"OA", "PO-unrelated", version, working_revision="r1"
+					),
+				),
+			):
+				with (
+					self.subTest(label=label),
+					self.assertRaisesRegex(frappe.ValidationError, "采购需求.*选定供应商.*采购经理审批"),
+				):
+					action()
+			self.reverse_orders["PO-history"] = self.doc.name
+			with self.assertRaisesRegex(frappe.ValidationError, "采购需求.*采购经理审批"):
+				create()
+		self.assertTrue(all(call.args == (service.DOCTYPE, "OA") for call in read.call_args_list))
+		self.assertEqual(service._working_state(self.doc), working)
+		fresh.assert_not_called()
+		new.assert_not_called()
+		self.db.set_value.assert_not_called()
+		self.db.commit.assert_not_called()
+
+	def test_retired_source_commands_still_require_current_source_access(self):
+		self.doc.check_permission = Mock(side_effect=frappe.PermissionError("OA denied"))
+		with (
+			patch.object(frappe, "get_doc", return_value=self.doc),
+			patch.object(service, "initialize"),
+			patch.object(frappe, "new_doc") as new,
+		):
+			for permission, action, args in (
+				("read", service.save_purchase_working_draft, ("OA", "{}", "rev", "v")),
+				(
+					"write",
+					service.create_purchase_order_from_source,
+					("OA", "v", "China", "Supplier", "CNY", "2026-10-08", []),
+				),
+				("write", service.associate_purchase_order, ("OA", "PO-unrelated", "v")),
+			):
+				with self.subTest(action=action.__name__), self.assertRaises(frappe.PermissionError):
+					action(*args)
+				self.doc.check_permission.assert_called_once_with(permission)
+				self.doc.check_permission.reset_mock()
+		new.assert_not_called()
+		self.db.set_value.assert_not_called()
+
+	def test_legacy_draft_cannot_submit_under_wrong_approval_company(self):
+		self.db.get_value.return_value = self.doc.custom_purchase_source_json
+		order = frappe._dict(company="Default", supplier="Vendor", custom_oa_purchase_expense="OA")
+		doc = frappe._dict(target_company="Default", custom_purchase_bound_version="source-v1")
+		source = {
+			**self.source,
+			service.contract.PURCHASING_SUBJECT_FIELD: {"value": "Amigo", "status": "unique"},
+		}
+		with (
+			patch.object(frappe, "get_meta", return_value=Mock()),
+			patch.object(service, "_source", return_value=doc),
+			patch.object(service, "_fresh_source", return_value=(source, {})),
+			patch.object(service, "_role_candidate", return_value={"value": "Amigo", "status": "unique"}),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "采购公司不一致"):
+				service.validate_source_before_submit(order)
+			order.company = doc.target_company = "Amigo"
+			service.validate_source_before_submit(order)
+
+	def test_reverse_only_link_checks_audited_company_without_raw_subject(self):
+		self.db.get_value.return_value = self.doc.custom_purchase_source_json
+		order = frappe._dict(name="PO-1", company="Default", supplier="Vendor")
+		doc = frappe._dict(target_company="Default", custom_purchase_bound_version="source-v1")
+		with (
+			patch.object(frappe, "get_meta", return_value=Mock()),
+			patch.object(frappe, "get_all", return_value=["OA"]),
+			patch.object(service, "_source", return_value=doc) as read_source,
+			patch.object(service, "_fresh_source", return_value=(self.source, {})),
+			patch.object(service.source_rules, "reviewed_subsidiary", return_value="Amigo"),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "采购公司不一致"):
+				service.validate_source_before_submit(order)
+			read_source.assert_called_once_with("OA")
+
+	@contextmanager
+	def historical_order(
+		self,
+		*,
+		company="China",
+		project="",
+		reverse=True,
+		candidates=None,
+		project_company="China",
+		active="Yes",
+		project_fields=("company", "is_active"),
+		allowed_companies=(),
+	):
+		order = SimpleNamespace(
+			name="PO-history",
+			company=company,
+			currency="CNY",
+			project=project,
+			docstatus=0,
+			status="Draft",
+			custom_oa_purchase_expense=self.doc.name if reverse else None,
+			items=[frappe._dict(item_code="I", qty=2, uom="个", rate=50)],
+			check_permission=Mock(),
+			save=Mock(),
+			meta=Mock(has_field=lambda field: field == "custom_oa_purchase_expense"),
+		)
+		order.get = lambda key, default=None: getattr(order, key, default)
+		if reverse:
+			self.reverse_orders[order.name] = self.doc.name
+		self.doc.check_permission = Mock()
+		self.doc.add_comment = Mock()
+
+		def read(dt, name, **kwargs):
+			if dt == service.DOCTYPE and name == self.doc.name:
+				return self.doc
+			if dt == "Purchase Order" and name == order.name:
+				return order
+			if dt == "Company":
+				return frappe._dict(name=name, check_permission=Mock())
+			if dt == "Project":
+				return frappe._dict(
+					name=name, company=project_company, is_active=active, check_permission=Mock()
+				)
+			self.fail(f"Unexpected native read: {dt} {name}")
+
+		def meta(dt):
+			return SimpleNamespace(
+				has_field=lambda f: dt != "Project" or f in project_fields,
+				fields=[],
+				get_permlevel_access=lambda **kw: [0],
+			)
+
+		grants = {
+			"Purchase Order": {"custom_oa_purchase_expense"},
+			service.DOCTYPE: {
+				"purchase_order",
+				"target_company",
+				service.BENEFICIARY_FIELD,
+				service.PROJECT_FIELD,
+			},
+		}
+		with (
+			patch.object(frappe, "get_doc", side_effect=read),
+			patch.object(frappe, "get_meta", side_effect=meta),
+			patch.object(frappe, "get_list", side_effect=lambda dt, **kw: (candidates or {}).get(dt, [])),
+			patch(
+				"frappe.permissions.get_user_permissions",
+				return_value={"Company": [frappe._dict(doc=c) for c in allowed_companies]},
+			),
+			patch.object(service, "get_permitted_fields", side_effect=lambda dt, **kw: grants[dt]),
+			patch.object(service, "initialize"),
+			patch.object(service, "_source_read_fields"),
+			patch.object(service, "_fresh_source", return_value=(self.source, {})),
+		):
+			yield order
+
+	def recheck(self, order, **kwargs):
+		return service.associate_purchase_order(
+			self.doc.name, order.name, service._version(self.source, {}), **kwargs
 		)
 
-	def test_ambiguous_role_sources_require_server_verified_explicit_selection(self):
-		for role in ("beneficiary_company", "project"):
-			source = {**self.source, role: None, role + "_status": "ambiguous"}
-			with self.creation_boundary(source=source) as (order, _, _, _):
-				with self.subTest(role=role), self.assertRaisesRegex(frappe.ValidationError, "明确"):
-					self.create_roles()
-				order.insert.assert_not_called()
-			with self.creation_boundary(source=source) as (order, bind, reads, _):
-				self.create_roles(**{role: "EXPLICIT"})
-				self.assertIn(
-					unittest.mock.call("Company" if role == "beneficiary_company" else "Project", "EXPLICIT"),
-					reads.call_args_list,
-				)
-				self.assertEqual(bind.call_args.kwargs[role], "EXPLICIT")
-				order.insert.assert_called_once_with()
+	def test_recheck_rejects_parallel_order_for_adopted_demand(self):
+		with self.historical_order() as order:
+			self.db.get_value.return_value = '{"oa_handoff":{"shipment":"WL-test"}}'
+			with self.assertRaisesRegex(frappe.ValidationError, "Continue this DingTalk"):
+				self.recheck(order)
+			order.save.assert_not_called()
+			self.db.set_value.assert_not_called()
 
-	def test_company_display_name_multiple_matches_never_select_arbitrary_beneficiary(self):
-		source = {**self.source, "beneficiary_company": "Mexico", "beneficiary_company_status": "unique"}
-		with self.creation_boundary(
-			source=source, candidates=lambda *args, **kwargs: [frappe._dict(name="A"), frappe._dict(name="B")]
-		) as (order, _, _, _):
-			with self.assertRaisesRegex(frappe.ValidationError, "明确"):
-				self.create_roles()
-		order.insert.assert_not_called()
+	def test_another_forward_or_reverse_link_stops_recheck_before_source_refresh(self):
+		for direction, reason in (("forward", "来源已关联"), ("reverse", "已有采购订单反向关联")):
+			with self.subTest(direction=direction), self.historical_order(reverse=False) as order:
+				self.doc.purchase_order = "PO-other" if direction == "forward" else None
+				if direction == "reverse":
+					self.reverse_orders["PO-other"] = self.doc.name
+				with (
+					patch.object(service, "_fresh_source") as reread,
+					self.assertRaisesRegex(frappe.ValidationError, reason),
+				):
+					self.recheck(order)
+				reread.assert_not_called()
+				order.save.assert_not_called()
+				self.db.set_value.assert_not_called()
 
-	def test_incompatible_source_project_stays_native_blank_and_explicit_mismatch_is_rejected(self):
-		source = {**self.source, "project": "Factory tooling", "project_status": "unique"}
+	def test_historical_recheck_checks_current_evidence_and_approval_before_binding(self):
+		with self.historical_order() as order:
+			for eligible, token, reason in (
+				(True, service._version(self.source, {"version": "previous-payment"}), "付款证据已变化"),
+				(False, service._version(self.source, {}), "未审批通过"),
+			):
+				self.source["eligible"] = eligible
+				with self.subTest(eligible=eligible), self.assertRaisesRegex(frappe.ValidationError, reason):
+					service.associate_purchase_order(self.doc.name, order.name, token)
+			order.save.assert_not_called()
+			self.db.set_value.assert_not_called()
 
-		def native(dt, name, *args):
-			return frappe._dict(
-				name=name, company="Mexico" if dt == "Project" else None, is_active="Yes", disabled=0
+	def test_reverse_only_imported_buyer_proposal_requires_audited_reason_for_correction(self):
+		self.doc.backfill_imported = 1
+		with self.historical_order(company="Mexico") as order:
+			with self.assertRaisesRegex(frappe.ValidationError, "说明"):
+				self.recheck(order)
+			self.db.set_value.assert_not_called()
+			result = self.recheck(order, correction_reason="核对订单公司为 Mexico")
+			self.assertEqual(result, {"doctype": "Purchase Order", "name": order.name})
+			written = self.db.set_value.call_args.args[2]
+			self.assertEqual((written["target_company"], written["purchase_order"]), ("Mexico", order.name))
+			self.assertEqual(written[service.CONFIRMED_FIELD], 1)
+			self.doc.add_comment.assert_called_once_with("Comment", "采购来源人工核对：核对订单公司为 Mexico")
+			order.check_permission.assert_any_call("write")
+			order.save.assert_not_called()
+
+	def test_nonimported_or_manually_confirmed_buyer_cannot_be_overridden_on_recheck(self):
+		with self.historical_order(company="Mexico") as order:
+			for imported, confirmed in ((0, 0), (1, 1)):
+				self.doc.backfill_imported, self.doc[service.CONFIRMED_FIELD] = imported, confirmed
+				with (
+					self.subTest(imported=imported),
+					self.assertRaisesRegex(frappe.ValidationError, "公司.*不一致"),
+				):
+					self.recheck(order, correction_reason="申请组织变化")
+			self.doc.add_comment.assert_not_called()
+			self.db.set_value.assert_not_called()
+
+	def test_unique_beneficiary_does_not_replace_purchaser_or_existing_native_project(self):
+		self.doc.purchase_order = "PO-history"
+		self.source.update(beneficiary_company="Mexico Factory", project="Raw project")
+		matches = {"Company": [{"name": "Factory"}], "Project": [{"name": "SOURCE-PROJECT"}]}
+		with self.historical_order(project="NATIVE-PROJECT", candidates=matches) as order:
+			projection = service._role_projection(self.doc, self.source)
+			self.assertEqual(projection["beneficiary_company_candidate"], "Factory")
+			self.assertEqual(projection["project_candidate"], "SOURCE-PROJECT")
+			self.recheck(order)
+			written = self.db.set_value.call_args.args[2]
+			self.assertEqual(
+				(
+					written["target_company"],
+					written[service.BENEFICIARY_FIELD],
+					written[service.PROJECT_FIELD],
+				),
+				("China", "Factory", "NATIVE-PROJECT"),
+			)
+			order.save.assert_not_called()
+
+	def test_ambiguous_source_roles_require_verified_beneficiary_and_preserve_native_blank_project(self):
+		self.source.update(beneficiary_company_status="ambiguous", project_status="ambiguous")
+		with self.historical_order() as order:
+			projection = service._role_projection(self.doc, self.source)
+			self.assertEqual(projection["project_status"], "ambiguous")
+			self.assertIsNone(projection["project_candidate"])
+			self.assertIn("不唯一", "；".join(projection["role_warnings"]))
+			with self.assertRaisesRegex(frappe.ValidationError, "明确选择已有受益公司"):
+				self.recheck(order)
+			self.db.set_value.assert_not_called()
+			self.recheck(order, beneficiary_company="Factory")
+			written = self.db.set_value.call_args.args[2]
+			self.assertEqual(
+				(written[service.BENEFICIARY_FIELD], written[service.PROJECT_FIELD]), ("Factory", "")
 			)
 
-		with self.creation_boundary(
-			source=source, native=native, candidates=lambda *args, **kwargs: [frappe._dict(name="MX-PROJECT")]
-		) as (order, bind, _, _):
-			self.create_roles()
-			self.assertNotIn("project", vars(order))
-			self.assertIsNone(bind.call_args.kwargs["project"])
-		with self.creation_boundary(source=source, native=native) as (order, _, _, _):
-			with self.assertRaisesRegex(frappe.ValidationError, "项目.*公司"):
-				self.create_roles(project="MX-PROJECT")
-			order.insert.assert_not_called()
+	def test_company_display_name_multiple_matches_never_select_arbitrary_beneficiary(self):
+		self.source.update(beneficiary_company="Mexico", beneficiary_company_status="unique")
+		with self.historical_order(candidates={"Company": [{"name": "A"}, {"name": "B"}]}) as order:
+			with self.assertRaisesRegex(frappe.ValidationError, "明确选择已有受益公司"):
+				self.recheck(order)
+		self.db.set_value.assert_not_called()
 
-	def test_inactive_or_unassigned_project_candidates_stay_blank_and_explicit_choices_are_rejected(self):
-		source = {**self.source, "project": "Source molds", "project_status": "unique"}
+	def test_project_candidates_and_existing_order_projects_require_active_matching_company(self):
+		self.doc.purchase_order = "PO-history"
+		self.source.update(project="Source molds", project_status="unique")
 		for fields, company, active in (
 			({"is_active"}, "China", "Yes"),
 			({"company"}, "China", "Yes"),
 			({"company", "is_active"}, None, "Yes"),
 			({"company", "is_active"}, "", "Yes"),
+			({"company", "is_active"}, "Mexico", "Yes"),
 			({"company", "is_active"}, "China", "No"),
 			({"company", "is_active"}, "China", None),
 		):
-
-			def native(dt, name, *args):
-				return frappe._dict(
-					name=name, company=company if dt == "Project" else None, is_active=active, disabled=0
-				)
-
-			meta = Mock(has_field=lambda field: field in fields)
-			native_meta = lambda dt: meta if dt == "Project" else Mock(has_field=lambda _: True)
 			with (
 				self.subTest(fields=fields, company=company, active=active),
-				self.creation_boundary(
-					source=source,
-					native=native,
-					candidates=lambda *args, **kwargs: [frappe._dict(name="PROJECT")],
-				) as (order, bind, _, _),
-				patch.object(frappe, "get_meta", side_effect=native_meta),
+				self.historical_order(
+					project="PROJECT",
+					project_company=company,
+					active=active,
+					project_fields=fields,
+					candidates={"Project": [{"name": "PROJECT"}]},
+				) as order,
 			):
-				self.create_roles()
-				self.assertNotIn("project", vars(order))
-				self.assertIsNone(bind.call_args.kwargs["project"])
-			with (
-				self.subTest(explicit=True, fields=fields, company=company, active=active),
-				self.creation_boundary(source=source, native=native) as (order, _, _, _),
-				patch.object(frappe, "get_meta", side_effect=native_meta),
-			):
+				projection = service._role_projection(self.doc, self.source)
+				self.assertIsNone(projection["project_candidate"])
+				self.assertEqual(projection["project_status"], "incompatible")
 				with self.assertRaisesRegex(frappe.ValidationError, "项目.*公司"):
-					self.create_roles(project="PROJECT")
-				order.insert.assert_not_called()
+					self.recheck(order, project="PROJECT")
+				self.db.set_value.assert_not_called()
+				order.save.assert_not_called()
 
 	def test_inactive_source_project_projection_warns_without_filling_native_project(self):
 		self.doc.has_permission = lambda permission: True
@@ -341,6 +512,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(frappe, "get_list", return_value=[frappe._dict(name="INACTIVE-PROJECT")]),
 			patch.object(frappe, "get_meta", return_value=Mock(has_field=lambda _: True)),
 			patch.object(service, "_native", side_effect=native),
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA")
 		self.assertIsNone(payload.get("project_candidate"))
@@ -349,96 +521,70 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 		self.assertEqual(payload["source"]["project"], "Inactive molds")
 
 	def test_explicit_role_selection_obeys_native_company_permission(self):
-		def native(dt, name, *args):
-			if name == "DENIED":
-				raise frappe.PermissionError("Company denied")
-			return frappe._dict(name=name, disabled=0)
-
-		with self.creation_boundary(native=native) as (order, _, _, _):
+		with self.historical_order(allowed_companies=["China"]) as order:
 			with self.assertRaises(frappe.PermissionError):
-				self.create_roles(beneficiary_company="DENIED")
-			order.insert.assert_not_called()
+				self.recheck(order, beneficiary_company="DENIED")
+			order.save.assert_not_called()
+			self.db.set_value.assert_not_called()
 
-	def test_explicit_empty_project_clears_verified_source_project_without_native_guessing(self):
-		self.doc.custom_purchase_project = "OLD-PROJECT"
-		with self.creation_boundary() as (order, bind, reads, _):
-			self.create_roles(project="")
-		self.assertNotIn("project", vars(order))
-		self.assertEqual(bind.call_args.kwargs["project"], "")
-		self.assertFalse(any(call.args[0] == "Project" for call in reads.call_args_list))
+	def test_empty_native_project_clears_old_verified_project_without_adopting_source_hint(self):
+		self.doc[service.PROJECT_FIELD] = "OLD-PROJECT"
+		self.source.update(project="Source hint", project_status="unique")
+		with self.historical_order(candidates={"Project": [{"name": "SOURCE-PROJECT"}]}) as order:
+			self.recheck(order, project="")
+			self.assertEqual(self.db.set_value.call_args.args[2][service.PROJECT_FIELD], "")
+			self.assertEqual(order.project, "")
 
-	def test_explicit_role_controls_reject_non_string_values_before_order_insert(self):
-		for role in ("beneficiary_company", "project"):
-			for value in (0, [], {}):
-				with self.creation_boundary() as (order, _, _, _):
+	def test_explicit_role_controls_reject_non_string_values_before_any_binding(self):
+		with self.historical_order() as order:
+			for role in ("beneficiary_company", "project"):
+				for value in (0, [], {}):
 					with (
 						self.subTest(role=role, value=value),
 						self.assertRaisesRegex(frappe.ValidationError, "公司|项目"),
 					):
-						self.create_roles(**{role: value})
-					order.insert.assert_not_called()
+						self.recheck(order, **{role: value})
+			order.save.assert_not_called()
+			self.db.set_value.assert_not_called()
 
-	def test_association_verifies_beneficiary_and_retains_existing_native_project(self):
-		order = SimpleNamespace(
-			name="EXISTING-PO",
-			company="China",
-			currency="CNY",
-			docstatus=0,
-			status="Draft",
-			project="NATIVE-PROJECT",
-		)
-		order.items = [frappe._dict(item_code="I", qty=2, uom="个", rate=50)]
-		order.get = lambda key, default=None: getattr(order, key, default)
-		order.check_permission = Mock()
-		order.save = Mock()
-		with (
-			self.creation_boundary() as (_, bind, reads, _),
-			patch.object(frappe, "get_doc", return_value=order),
-		):
-			result = service.associate_purchase_order(
-				"OA", "EXISTING-PO", "v1", beneficiary_company="Factory", project="NATIVE-PROJECT"
+	def test_forward_only_historical_order_can_restore_its_reverse_link_without_changing_project(self):
+		self.doc.purchase_order = "PO-history"
+		with self.historical_order(project="NATIVE-PROJECT", reverse=False) as order:
+			result = self.recheck(order, beneficiary_company="Factory", project="NATIVE-PROJECT")
+			self.assertEqual(result["name"], order.name)
+			self.assertEqual(
+				(order.custom_oa_purchase_expense, order.project), (self.doc.name, "NATIVE-PROJECT")
 			)
-		self.assertEqual(result["name"], "EXISTING-PO")
-		self.assertEqual(order.project, "NATIVE-PROJECT")
-		order.save.assert_not_called()
-		self.assertIn(unittest.mock.call("Company", "Factory"), reads.call_args_list)
-		self.assertIn(unittest.mock.call("Project", "NATIVE-PROJECT"), reads.call_args_list)
-		self.assertEqual(bind.call_args.kwargs["beneficiary_company"], "Factory")
-		self.assertEqual(bind.call_args.kwargs["project"], "NATIVE-PROJECT")
+			order.save.assert_called_once_with()
+			written = self.db.set_value.call_args.args[2]
+			self.assertEqual(
+				(written[service.BENEFICIARY_FIELD], written[service.PROJECT_FIELD]),
+				("Factory", "NATIVE-PROJECT"),
+			)
+			self.db.commit.assert_not_called()
 
 	def test_association_rejects_explicit_project_change_before_any_binding(self):
-		order = SimpleNamespace(
-			name="EXISTING-PO",
-			company="China",
-			currency="CNY",
-			docstatus=0,
-			status="Draft",
-			project="NATIVE-PROJECT",
-		)
-		order.get = lambda key, default=None: getattr(order, key, default)
-		order.check_permission = Mock()
-		order.save = Mock()
-		with self.creation_boundary() as (_, bind, _, _), patch.object(frappe, "get_doc", return_value=order):
+		with self.historical_order(project="NATIVE-PROJECT") as order:
 			with self.assertRaisesRegex(frappe.ValidationError, "已有采购订单.*项目"):
-				service.associate_purchase_order("OA", "EXISTING-PO", "v1", project="DIFFERENT-PROJECT")
-		bind.assert_not_called()
-		order.save.assert_not_called()
+				self.recheck(order, project="DIFFERENT-PROJECT")
+			self.db.set_value.assert_not_called()
+			order.save.assert_not_called()
 
 	def test_existing_link_is_idempotent_not_second_order(self):
-		self.doc.purchase_order = "PO-existing"
-		with (
-			patch.object(service, "_source", return_value=self.doc),
-			patch.object(service, "_native") as native,
-			patch.object(frappe, "new_doc") as new,
-		):
+		self.doc.purchase_order = "PO-history"
+		args = ("OA", "old-token", "China", "Supplier", "CNY", "2026-10-08", [])
+		with self.historical_order() as order, patch.object(frappe, "new_doc") as new:
 			self.assertEqual(
-				service.create_purchase_order_from_source(
-					"OA", "v1", "China", "Supplier", "CNY", "2026-10-08", []
-				)["name"],
-				"PO-existing",
+				service.create_purchase_order_from_source(*args),
+				{"name": order.name, "doctype": "Purchase Order"},
 			)
-			native.assert_called_once_with("Purchase Order", "PO-existing", "read")
+			order.check_permission.assert_called_once_with("read")
+			order.check_permission.side_effect = frappe.PermissionError("Order read revoked")
+			with self.assertRaises(frappe.PermissionError):
+				service.create_purchase_order_from_source(*args)
+			order.save.assert_not_called()
 			new.assert_not_called()
+			self.db.set_value.assert_not_called()
 
 	def test_historical_paid_evidence_requires_explicit_reconciliation(self):
 		self.assertTrue(
@@ -469,6 +615,53 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "已变化"):
 				service._sync_replay(receipt)
 
+	def test_historical_creation_receipt_reads_existing_order_and_rejects_changed_evidence_or_acl(self):
+		from deeplinkerp_branding.services.purchase_consistency import artifact_evidence
+
+		self.doc.purchase_order = "PO-history"
+		self.db.get_values.return_value = []
+		with self.historical_order() as order, patch.object(frappe, "has_permission", return_value=True):
+			order.doctype, order.modified = "Purchase Order", "2026-10-07 10:00:00"
+			order.as_dict = lambda: {"name": order.name, "company": order.company, "items": order.items}
+			ref = {"doctype": order.doctype, "name": order.name}
+			# This is a receipt saved before the policy change, not a request to create an order now.
+			receipt = {
+				"result": {"created": 1, "new_items": 0},
+				"documents": [ref],
+				"artifacts": [
+					{
+						**ref,
+						"permission": "write",
+						"docstatus": 0,
+						"modified": order.modified,
+						"evidence": artifact_evidence(order),
+					}
+				],
+				"acknowledgements": [
+					{
+						"name": self.doc.name,
+						"version": service._version(self.source, {}),
+						"purchase_order": order.name,
+					}
+				],
+			}
+			self.assertEqual(
+				service._sync_replay(receipt),
+				{"created": 1, "new_items": 0, "documents": [ref], "reused": True},
+			)
+			order.check_permission.assert_called_with("read")
+			with (
+				patch.object(frappe, "has_permission", return_value=False),
+				self.assertRaises(frappe.PermissionError),
+			):
+				service._sync_replay(receipt)
+			order.items[0].qty = 3
+			with self.assertRaises(frappe.ValidationError) as changed:
+				service._sync_replay(receipt)
+			self.assertEqual(changed.exception.purchase_error_id, "replay_evidence_changed")
+			order.save.assert_not_called()
+			self.db.set_value.assert_not_called()
+
 	def test_cashier_snapshot_accepts_equivalent_timezone_serializations(self):
 		from deeplinkerp_branding.services import operating_expenses
 
@@ -477,7 +670,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			with (
 				self.subTest(returned=returned),
 				patch.object(
-					purchase_cashier_http,
+					cashier_transport,
 					"_request",
 					return_value={
 						"until": returned,
@@ -498,7 +691,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			with (
 				self.subTest(returned=returned),
 				patch.object(
-					purchase_cashier_http,
+					cashier_transport,
 					"_request",
 					return_value={
 						"until": returned,
@@ -540,6 +733,39 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			):
 				self.assertNotIn(field, values)
 
+	def test_service_subject_refresh_keeps_order_binding_but_refreshes_review_token(self):
+		row = {
+			"corp_id": "corp",
+			"process_instance_id": "instance",
+			"process_code": service.contract.PROCESS_CODES[0],
+			"create_time": "2026-11-25T02:00:00+00:00",
+			"status": "COMPLETED",
+			"result": "agree",
+			"form_component_values": [{"name": "执行地区", "value": "墨西哥"}],
+		}
+		before = service.contract.normalize(row)
+		row["form_component_values"].append({"name": "服务主体Cliente", "value": "YW MOLDES MX/生产计划"})
+		first = service.contract.normalize(row)
+		row["form_component_values"][-1]["value"] = "UV IMPRESION MX/印刷"
+		second = service.contract.normalize(row)
+		self.assertEqual(before["version"], first["version"])
+		self.assertEqual(first["version"], second["version"])
+		old_review = service._version(before, {})
+		self.assertNotEqual(old_review, service._version(first, {}))
+		self.assertNotEqual(service._version(first, {}), service._version(second, {}))
+		with self.assertRaises(frappe.ValidationError):
+			service._assert_current(first, {}, old_review)
+
+		self.doc.custom_purchase_bound_version = before["version"]
+		self.doc.purchase_order = "PO-1"
+		self.doc.custom_purchase_beneficiary_company = "Manual Factory"
+		with patch.object(service, "_cached_doc", return_value=self.doc):
+			service._cache_source(first, {})
+		values = self.db.set_value.call_args.args[2]
+		self.assertEqual(values["source_stale"], 0)
+		self.assertNotIn("custom_purchase_beneficiary_company", values)
+		self.assertEqual(json.loads(values[service.SOURCE_FIELD])["beneficiary_company"], "YW MOLDES")
+
 	def test_new_cache_keeps_applicant_company_as_hint_without_order_or_buyer_confirmation(self):
 		incoming = {
 			**self.source,
@@ -570,6 +796,151 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 		new.assert_called_once_with(service.DOCTYPE)
 		self.db.commit.assert_not_called()
 
+	@contextmanager
+	def cached_sync(self, source, evidence):
+		from deeplinkerp_branding.services import procurement_sourcing_record as records
+		from deeplinkerp_branding.services import purchase_operation
+
+		self.doc[service.SOURCE_FIELD] = json.dumps(source)
+		self.doc[service.EVIDENCE_FIELD] = json.dumps(evidence)
+		self.doc.check_permission = Mock()
+		# The native storage boundary assigns the request name; routing, line selection,
+		# source acknowledgements and the serialized request are produced by the services.
+		docs = {(service.DOCTYPE, self.doc.name): self.doc}
+		key = records.key_for("OA", self.doc.name)
+		request = frappe._dict(name=key, is_new=lambda: (records.REQUEST, key) not in docs)
+		request.save = Mock(
+			side_effect=lambda **kw: docs.update({(records.REQUEST, request.request_key): request})
+		)
+
+		def exists(dt, filters, **kw):
+			if dt == "DocType":
+				return filters == service.DOCTYPE
+			if dt == records.REQUEST:
+				return filters if (dt, filters) in docs else None
+			return self.db_exists(dt, filters, **kw)
+
+		with (
+			patch.object(frappe, "local", frappe._dict(site="qa-source")),
+			patch.object(frappe, "cache", Mock(lock=Mock(return_value=nullcontext()))),
+			patch.object(frappe, "get_meta", return_value=Mock(has_field=lambda field: True)),
+			patch.object(frappe, "get_doc", side_effect=lambda dt, name, **kw: docs[(dt, name)]),
+			patch.object(frappe, "new_doc", side_effect={records.REQUEST: request}.__getitem__) as new,
+			patch.object(self.db, "exists", side_effect=exists, return_value=None),
+			patch.object(
+				self.db,
+				"get_value",
+				side_effect=lambda dt, name, field, **kw: docs.get((dt, name), {}).get(field),
+			),
+			patch.object(service, "_cached_doc", return_value=self.doc),
+			patch.object(service, "initialize"),
+			patch.object(service, "_source_read_fields"),
+			patch.object(service, "_read_sync_snapshot", return_value=([(source, evidence, None)], 1)),
+			patch.object(service, "_cashier_snapshot", return_value=[]),
+			patch.object(service, "_fresh_source", return_value=(source, evidence)),
+			patch.object(purchase_operation, "current", return_value={}),
+			patch.object(records, "now", return_value="2026-10-07 10:00:00"),
+		):
+			yield request, new
+
+	def test_sync_and_selected_backfill_route_approved_cache_to_sourcing_without_items_or_orders(self):
+		source = {
+			**self.source,
+			"source_id": "source-1",
+			"status": "COMPLETED",
+			"result": "agree",
+			"apply_date": "2026-07-01",
+			"requested_amount": "950",
+			"business_id": "APP-123",
+		}
+		evidence = {"version": "proof", "paid_amount": "75"}
+		with self.cached_sync(source, evidence) as (request, new):
+			first = service.sync_purchase_sources("qa-source-routing-1")
+			second = service.backfill_purchase_source_drafts(["OA"], "qa-source-routing-2")
+			for result in (first, second):
+				self.assertEqual((result["created"], result["new_items"], result["documents"]), (0, 0, []))
+				self.assertEqual((result["count"], result["sourcing_requests"], result["pending"]), (1, 1, 0))
+				(outcome,) = result["outcomes"]
+				self.assertEqual(
+					(outcome["status"], outcome["sourcing_request"], outcome["purchase_order"]),
+					("sourcing", request.request_key, None),
+				)
+				self.assertIn("采购经理审批", outcome["reason"])
+				self.assertEqual(result["acknowledgements"][0]["version"], service._version(source, evidence))
+			self.assertEqual(request.status, "Sourcing")
+			state = json.loads(request.payload)
+			self.assertEqual(
+				(state["source_ref"]["business_id"], state["requested_amount"]), ("APP-123", 950)
+			)
+			(line,) = state["lines"]
+			self.assertEqual(
+				(line["source"]["item_code"], line["qty"], line["rate"], line["selected_offer"]),
+				("I", 2, None, None),
+			)
+			self.assertEqual(state["offers"], [])
+			self.assertNotIn("decision", state)
+			self.assertEqual([a["action"] for a in state["audit"]], ["Source admitted"])
+			request.save.assert_called_once()
+			new.assert_called_once_with("DLP Sourcing Request")
+			self.assertTrue(
+				all(
+					call.args[:2] == (service.DOCTYPE, self.doc.name)
+					for call in self.db.set_value.call_args_list
+				)
+			)
+			self.db.commit.assert_not_called()
+
+	def test_sync_keeps_pre_window_sources_and_historical_orders_out_of_sourcing(self):
+		source = {**self.source, "source_id": "source-1", "status": "COMPLETED", "result": "agree"}
+		with self.cached_sync({**source, "apply_date": "2026-06-30"}, {}) as (_, new):
+			result = service.sync_purchase_sources("qa-before-intake-window")
+			self.assertEqual((result["count"], result["sourcing_requests"], result["outcomes"]), (1, 0, []))
+			self.assertEqual(result["acknowledgements"][0]["name"], self.doc.name)
+			new.assert_not_called()
+
+		self.doc.purchase_order = "PO-history"
+		self.doc[service.BOUND_FIELD] = "old-version"
+		with (
+			self.cached_sync({**source, "apply_date": "2026-07-01"}, {}) as (_, new),
+			patch.object(service, "_native") as native,
+		):
+			result = service.sync_purchase_sources("qa-keep-historical-order")
+			self.assertEqual(
+				(result["already_linked"], result["sourcing_requests"], result["created"]), (1, 0, 0)
+			)
+			(outcome,) = result["outcomes"]
+			self.assertEqual(
+				(outcome["status"], outcome["purchase_order"], outcome["sourcing_request"]),
+				("linked", "PO-history", None),
+			)
+			native.assert_any_call("Purchase Order", "PO-history")
+			updated = self.db.set_value.call_args.args[2]
+			self.assertEqual(updated["source_stale"], 1)
+			self.assertNotIn(service.BOUND_FIELD, updated)
+			self.assertNotIn("purchase_order", updated)
+			new.assert_not_called()
+
+	def test_reverse_only_sync_receipt_rechecks_source_access_before_replaying_outcome(self):
+		self.reverse_orders["PO-existing"] = self.doc.name
+		source = {
+			**self.source,
+			"source_id": "source-1",
+			"apply_date": "2026-10-07",
+			"business_id": "APP-123",
+			"status": "COMPLETED",
+			"result": "agree",
+		}
+		with self.cached_sync(source, {}) as (_, new):
+			receipt = service.sync_purchase_sources("qa-reverse-only-sync")
+			self.assertEqual(
+				(receipt["pending"], receipt["sourcing_requests"], receipt["created"]), (1, 0, 0)
+			)
+			self.assertEqual(receipt["outcomes"][0]["name"], self.doc.name)
+			new.assert_not_called()
+			self.doc.check_permission.side_effect = frappe.PermissionError("current source ACL")
+			with self.assertRaises(frappe.PermissionError):
+				service._sync_replay(receipt)
+
 	def test_source_sync_uses_small_pages_without_dropping_or_duplicating_sources(self):
 		from deeplinkerp_branding.services import operating_expenses
 
@@ -594,7 +965,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(
 				operating_expenses, "_oa_connection", return_value=SimpleNamespace(_connection=object())
 			),
-			patch.object(purchase_cashier_http, "_request", side_effect=resolve),
+			patch.object(cashier_transport, "_request", side_effect=resolve),
 			patch.object(service, "_cashier_snapshot", return_value=[]),
 			patch.object(service.oa, "read_page", side_effect=read_page) as read,
 			patch.object(service.oa, "resolution_applicant", return_value=applicant),
@@ -638,7 +1009,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 				operating_expenses, "_oa_connection", return_value=SimpleNamespace(_connection=object())
 			),
 			patch.object(
-				purchase_cashier_http, "_request", return_value={"items": [{**applicant, "status": "unknown"}]}
+				cashier_transport, "_request", return_value={"items": [{**applicant, "status": "unknown"}]}
 			),
 			patch.object(service, "_cashier_snapshot", return_value=[]),
 			patch.object(
@@ -688,7 +1059,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(
 				operating_expenses, "_oa_connection", return_value=SimpleNamespace(_connection=object())
 			),
-			patch.object(purchase_cashier_http, "_request", side_effect=resolution),
+			patch.object(cashier_transport, "_request", side_effect=resolution),
 			patch.object(service, "_cashier_snapshot", return_value=[]),
 			patch.object(service.oa, "read_page", return_value=(rows, None)),
 			patch.object(service.oa, "resolution_applicant", return_value=applicant),
@@ -1014,7 +1385,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(service, "_source", return_value=self.doc),
 			patch.object(frappe, "has_permission", return_value=False),
 			patch.object(service, "_fresh_source") as fresh,
-			patch.object(purchase_cashier_http, "_request") as transport,
+			patch.object(cashier_transport, "_request") as transport,
 		):
 			with self.assertRaises(frappe.PermissionError):
 				service.download_source_attachment("OA", "file-1", "v1")
@@ -1041,6 +1412,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(frappe, "session", frappe._dict(user="purchase@example.test")),
 			patch.object(frappe, "get_roles", return_value=["Purchase User"]),
 			patch.object(frappe, "has_permission", return_value=True),
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA")
 		self.assertFalse(payload["cashier"]["attachments"][0]["downloadable"])
@@ -1086,6 +1458,59 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 				service._cached_doc(source)
 			read.assert_not_called()
 
+	def test_archived_working_data_is_read_only_and_still_requires_field_and_link_access(self):
+		from deeplinkerp_branding.services.procurement_sourcing_record import key_for
+
+		source = {**self.source, "status": "COMPLETED", "result": "agree", "apply_date": "2026-10-07"}
+		data = {"header": {"company": "China", "supplier": "Archived supplier"}}
+		self.doc[service.SOURCE_FIELD] = json.dumps(source)
+		self.doc[service.source_rules.ADOPTION_FIELD] = json.dumps(
+			{"working": {"owner": "buyer", "data": data, "revision": "r1"}}
+		)
+		self.doc[service.CONFIRMED_FIELD] = 1
+		self.doc.has_permission = lambda action: True
+		self.doc.check_permission = Mock()
+		vendor = frappe._dict(name="Archived supplier", check_permission=Mock())
+		docs = {
+			(service.DOCTYPE, self.doc.name): self.doc,
+			("Supplier", vendor.name): vendor,
+			("Company", "China"): frappe._dict(name="China", check_permission=Mock()),
+		}
+		header = {"company", "supplier", "currency", "schedule_date", "items"}
+		rows = {"item_code", "qty", "uom", "rate", "description"}
+		key = key_for("OA", self.doc.name)
+		with (
+			patch.object(frappe, "get_doc", side_effect=lambda dt, name, **kw: docs[(dt, name)]),
+			patch.object(frappe, "session", frappe._dict(user="buyer")),
+			patch.object(frappe, "get_roles", return_value=["Purchase User"]),
+			patch.object(frappe, "has_permission", return_value=True),
+			patch("frappe.permissions.get_user_permissions", return_value={}),
+			patch.object(service, "_source_read_fields"),
+			patch.object(
+				self.db, "exists", side_effect=lambda dt, name: (dt, name) == ("DLP Sourcing Request", key)
+			),
+			patch(
+				"deeplinkerp_branding.services.unified_purchase_service.cashier_evidence_readable",
+				return_value=False,
+			),
+		):
+			with purchase_field_access(header, rows, write=True):
+				detail = service.get_purchase_source_detail("OA")
+				self.assertEqual((detail["working_draft"], detail["working_revision"]), (data, "r1"))
+				self.assertEqual(detail["sourcing_request"], key)
+				self.assertFalse(detail["can_save_working"])
+				self.assertFalse(detail["can_write"])
+				self.assertFalse(detail["can_create"])
+			with purchase_field_access(header, rows - {"rate"}, write=True):
+				self.assertIsNone(service.get_purchase_source_detail("OA")["working_draft"])
+			vendor.check_permission.side_effect = frappe.PermissionError("revoked supplier")
+			with purchase_field_access(header, rows, write=True):
+				denied = service.get_purchase_source_detail("OA")
+				self.assertIsNone(denied["working_draft"])
+				self.assertEqual(denied["working_revision"], "")
+				self.assertNotIn(vendor.name, json.dumps(denied))
+		self.db.set_value.assert_not_called()
+
 	def test_explicit_detail_refresh_returns_current_version_without_cache_write(self):
 		self.doc.has_permission = lambda permission: True
 		current = {**self.source, "oa_identity": {"process_instance_id": "instance"}, "version": "new"}
@@ -1097,6 +1522,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(unified_purchase_service, "cashier_evidence_readable", return_value=False),
 			patch.object(frappe, "session", frappe._dict(user="Administrator")),
 			patch.object(frappe, "has_permission", return_value=True),
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA", fresh=1)
 		fresh.assert_called_once_with(self.doc)
@@ -1135,6 +1561,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(frappe, "get_list", side_effect=candidates),
 			patch.object(frappe, "get_meta", return_value=Mock(has_field=lambda _: True)),
 			patch.object(service, "_native", side_effect=native),
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA")
 		self.assertIsNone(payload.get("purchasing_company"))
@@ -1172,6 +1599,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(frappe, "get_list", return_value=[frappe._dict(name="MX-PROJECT")]),
 			patch.object(frappe, "get_meta", return_value=Mock(has_field=lambda _: True)),
 			patch.object(service, "_native", side_effect=native),
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA")
 		self.assertEqual(payload.get("purchasing_company"), "China")
@@ -1198,6 +1626,7 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 			patch.object(frappe, "has_permission", return_value=True),
 			patch.object(service, "_native", side_effect=frappe.PermissionError("Company denied")) as native,
 			patch.object(service, "_role_projection", wraps=service._role_projection) as projection,
+			purchase_field_access(),
 		):
 			payload = service.get_purchase_source_detail("OA")
 		self.assertIsNone(payload.get("target_company"))
@@ -1207,4 +1636,5 @@ class PurchaseSourceServiceTests(unittest.TestCase):
 		projection.assert_called_once()
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+	unittest.main()

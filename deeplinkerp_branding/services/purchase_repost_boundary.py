@@ -7,9 +7,6 @@ Instance wrappers leave native database/controller implementations unchanged.
 
 from __future__ import annotations
 
-from frappe import _ as _i18n
-
-
 import hashlib
 import inspect
 import json
@@ -19,6 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import frappe
+from frappe import _ as _i18n
 
 MAX_EPOCH_RECEIPT_BYTES = 4 * 1024 * 1024
 

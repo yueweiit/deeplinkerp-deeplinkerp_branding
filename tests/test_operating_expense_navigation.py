@@ -18,18 +18,25 @@ MODULE = ROOT / "deeplinkerp_branding/operating_navigation.py"
 class OperatingNavigationTest(unittest.TestCase):
 	def test_cash_journal_link_is_optional_idempotent_and_keeps_custom_links(self):
 		target = "china-cash-journal"
-		custom = Row(name="custom", type="Link", link_to="CN Cash Journal Entry", filters="mine", label="My cash book")
-		doc = Doc(name="China Operating Expenses", flags=Row(), items=[
-			Row(name="details", type="Link", link_to="china-expense-details"),
-			Row(name="old-journal", type="Link", link_to="CN Cash Journal Entry"),
-			Row(name="reports", type="Section Break", label="Expense Reports"), custom,
-		])
+		custom = Row(
+			name="custom", type="Link", link_to="CN Cash Journal Entry", filters="mine", label="My cash book"
+		)
+		doc = Doc(
+			name="China Operating Expenses",
+			flags=Row(),
+			items=[
+				Row(name="details", type="Link", link_to="china-expense-details"),
+				Row(name="old-journal", type="Link", link_to="CN Cash Journal Entry"),
+				Row(name="reports", type="Section Break", label="Expense Reports"),
+				custom,
+			],
+		)
 		fake = types.ModuleType("frappe")
 		fake.flags, fake.conf = Row(in_import=False), Row(developer_mode=True)
 		fake.db = types.SimpleNamespace(exists=lambda dt, name: True)
-		fake.get_doc = lambda *_:doc
+		fake.get_doc = lambda *_: doc
 		saved = []
-		doc.save = lambda **kwargs:saved.append(kwargs)
+		doc.save = lambda **kwargs: saved.append(kwargs)
 		module = self.load_module(fake)
 		self.assertTrue(module.ensure_cn_cash_journal_navigation())
 		self.assertEqual(doc["items"][1].link_to, target)
@@ -45,10 +52,13 @@ class OperatingNavigationTest(unittest.TestCase):
 		self.assertFalse(module.ensure_cn_cash_journal_navigation())
 
 	def test_read_only_approval_workspace_does_not_gain_a_bookkeeping_action(self):
-		doc = Doc(name="China Operating Expenses", items=[
-			Row(link_to="china-expenses", label="Approval Overview"),
-			Row(link_to="china-expense-details", label="Approval Register"),
-		])
+		doc = Doc(
+			name="China Operating Expenses",
+			items=[
+				Row(link_to="china-expenses", label="Approval Overview"),
+				Row(link_to="china-expense-details", label="Approval Register"),
+			],
+		)
 		fake = types.ModuleType("frappe")
 		fake.db = types.SimpleNamespace(exists=lambda *args: True)
 		fake.get_doc = lambda *args: doc
@@ -57,18 +67,31 @@ class OperatingNavigationTest(unittest.TestCase):
 		self.assertEqual(len(doc["items"]), 2)
 
 	def test_cn_consolidation_removes_owned_finance_links_and_empty_group_idempotently(self):
-		sidebar = Doc(name="China Finance", flags=Row(), items=[
-			Row(name="expenses", type="Section Break", label="支出管理"),
-			Row(name="operating", type="Link", link_to="operating-expenses"),
-			Row(name="next", type="Section Break", label="历史"),
-		])
-		workspace = Doc(name="China Finance", public=1, flags=Row(), links=[
-			Row(name="expenses", type="Card Break", label="支出管理"),
-			Row(name="operating", type="Link", link_to="operating-expenses"),
-		], shortcuts=[], content=json.dumps([{"type": "card", "data": {"card_name": "支出管理"}}]))
+		sidebar = Doc(
+			name="China Finance",
+			flags=Row(),
+			items=[
+				Row(name="expenses", type="Section Break", label="支出管理"),
+				Row(name="operating", type="Link", link_to="operating-expenses"),
+				Row(name="next", type="Section Break", label="历史"),
+			],
+		)
+		workspace = Doc(
+			name="China Finance",
+			public=1,
+			flags=Row(),
+			links=[
+				Row(name="expenses", type="Card Break", label="支出管理"),
+				Row(name="operating", type="Link", link_to="operating-expenses"),
+			],
+			shortcuts=[],
+			content=json.dumps([{"type": "card", "data": {"card_name": "支出管理"}}]),
+		)
 		fake = types.ModuleType("frappe")
 		fake.flags, fake.conf = Row(in_import=False), Row(developer_mode=True)
-		fake.db = types.SimpleNamespace(exists=lambda dt, name: dt == "Page" or name in {"China Finance", "China Operating Expenses"})
+		fake.db = types.SimpleNamespace(
+			exists=lambda dt, name: dt == "Page" or name in {"China Finance", "China Operating Expenses"}
+		)
 		fake.get_doc = lambda dt, name: sidebar if dt == "Workspace Sidebar" else workspace
 		saved = []
 		sidebar.save = workspace.save = lambda **kw: saved.append(kw)
@@ -82,69 +105,100 @@ class OperatingNavigationTest(unittest.TestCase):
 
 	def test_cn_removal_keeps_filtered_custom_links_and_their_group(self):
 		module = self.load_module(types.ModuleType("frappe"))
-		doc = Doc(items=[Row(type="Section Break", label="支出管理"),
-			Row(type="Link", link_to="operating-expenses"),
-			Row(type="Link", link_to="operating-expenses", filters="mine")])
+		doc = Doc(
+			items=[
+				Row(type="Section Break", label="支出管理"),
+				Row(type="Link", link_to="operating-expenses"),
+				Row(type="Link", link_to="operating-expenses", filters="mine"),
+			]
+		)
 		navigation.reconcile_links(doc, "items", entries=(), targets=module.TARGETS)
 		self.assertFalse(module._remove_empty_expense_group(doc, "items"))
 		self.assertEqual(len(doc["items"]), 2)
 		self.assertEqual(doc["items"][1].filters, "mine")
 
 	def test_finance_expense_group_keeps_operating_entry_as_child_and_sync_is_idle(self):
-		sidebar = Doc(name="China Finance", flags=Row(), items=[
-			Row(name="account", link_to="Account", label="科目表"),
-			Row(name="bank", type="Section Break", label="银行与对账"),
-			Row(name="statement", type="Link", link_to="China Reconciliation Statement", child=1),
-			Row(name="expenses", type="Section Break", label="支出管理"),
-			Row(name="operating", type="Link", link_to="operating-expenses", child=0),
-			Row(name="history", type="Section Break", label="凭证明细与历史"),
-		])
+		sidebar = Doc(
+			name="China Finance",
+			flags=Row(),
+			items=[
+				Row(name="account", link_to="Account", label="科目表"),
+				Row(name="bank", type="Section Break", label="银行与对账"),
+				Row(name="statement", type="Link", link_to="China Reconciliation Statement", child=1),
+				Row(name="expenses", type="Section Break", label="支出管理"),
+				Row(name="operating", type="Link", link_to="operating-expenses", child=0),
+				Row(name="history", type="Section Break", label="凭证明细与历史"),
+			],
+		)
 		saved = []
 		sidebar.save = lambda **kw: saved.append("sidebar")
 		fake = types.ModuleType("frappe")
 		fake.flags, fake.conf = Row(in_import=False), Row(developer_mode=True)
-		fake.db = types.SimpleNamespace(exists=lambda dt, name:
-			name == "operating-expenses" if dt == "Page"
-			else dt == "Workspace Sidebar" and name == "China Finance")
+		fake.db = types.SimpleNamespace(
+			exists=lambda dt, name: name == "operating-expenses"
+			if dt == "Page"
+			else dt == "Workspace Sidebar" and name == "China Finance"
+		)
 		fake.get_doc = lambda *_: sidebar
 		module = self.load_module(fake)
 		self.assertEqual(len(module.ensure_operating_navigation()["changed"]), 1)
-		self.assertEqual([row.name for row in sidebar["items"]],
-			["account", "bank", "statement", "expenses", "operating", "history"])
+		self.assertEqual(
+			[row.name for row in sidebar["items"]],
+			["account", "bank", "statement", "expenses", "operating", "history"],
+		)
 		self.assertEqual(sidebar["items"][4].child, 1)
 		self.assertEqual(module.ensure_operating_navigation()["changed"], [])
 		self.assertEqual(saved, ["sidebar"])
 
 	def test_finance_workspace_places_operating_link_under_expense_card(self):
-		doc = Doc(name="China Finance", links=[
-			Row(name="bank", type="Card Break", label="银行与对账"),
-			Row(name="statement", type="Link", link_to="China Reconciliation Statement"),
-			Row(name="expenses", type="Card Break", label="支出管理"),
-			Row(name="history", type="Card Break", label="凭证明细与历史"),
-			Row(name="operating", type="Link", link_to="operating-expenses"),
-		])
+		doc = Doc(
+			name="China Finance",
+			links=[
+				Row(name="bank", type="Card Break", label="银行与对账"),
+				Row(name="statement", type="Link", link_to="China Reconciliation Statement"),
+				Row(name="expenses", type="Card Break", label="支出管理"),
+				Row(name="history", type="Card Break", label="凭证明细与历史"),
+				Row(name="operating", type="Link", link_to="operating-expenses"),
+			],
+		)
 		module = self.load_module(types.ModuleType("frappe"))
-		args = dict(entries=module.ENTRIES, targets=module.TARGETS,
-			anchor=module._anchor(doc, "links"))
+		args = dict(entries=module.ENTRIES, targets=module.TARGETS, anchor=module._anchor(doc, "links"))
 		self.assertTrue(navigation.reconcile_links(doc, "links", **args))
-		self.assertEqual([row.name for row in doc.links],
-			["bank", "statement", "expenses", "operating", "history"])
+		self.assertEqual(
+			[row.name for row in doc.links], ["bank", "statement", "expenses", "operating", "history"]
+		)
 		self.assertFalse(navigation.reconcile_links(doc, "links", **args))
 
 	def test_renamed_entry_moves_immediately_after_account_url_without_duplicates(self):
 		self.check_account_anchor("/desk/chart-of-accounts")
 		self.check_account_anchor("/desk/account/view/tree?sidebar=China%20Finance")
+
 	def check_account_anchor(self, account_url):
-		doc = Doc(items=[Row(name="account", link_type="URL", url=account_url, label="科目表"),
-			Row(name="daily", type="Section Break", label="日常工作"),
-			Row(name="old", link_to="operating-expenses", label="运营费用"),
-			Row(name="mine", link_to="operating-expenses", label="自定义", filters="mine")])
+		doc = Doc(
+			items=[
+				Row(name="account", link_type="URL", url=account_url, label="科目表"),
+				Row(name="daily", type="Section Break", label="日常工作"),
+				Row(name="old", link_to="operating-expenses", label="运营费用"),
+				Row(name="mine", link_to="operating-expenses", label="自定义", filters="mine"),
+			]
+		)
 		module = self.load_module(types.ModuleType("frappe"))
-		navigation.reconcile_links(doc, "items", entries=module.ENTRIES, targets=module.TARGETS, anchor=module._anchor(doc, "items"))
+		navigation.reconcile_links(
+			doc, "items", entries=module.ENTRIES, targets=module.TARGETS, anchor=module._anchor(doc, "items")
+		)
 		self.assertEqual([r.name for r in doc["items"]], ["account", "old", "daily", "mine"])
 		self.assertEqual(doc["items"][1].label, "运营支出")
 		self.assertEqual(doc["items"][1].child, 0)
-		self.assertFalse(navigation.reconcile_links(doc, "items", entries=module.ENTRIES, targets=module.TARGETS, anchor=module._anchor(doc, "items")))
+		self.assertFalse(
+			navigation.reconcile_links(
+				doc,
+				"items",
+				entries=module.ENTRIES,
+				targets=module.TARGETS,
+				anchor=module._anchor(doc, "items"),
+			)
+		)
+
 	def test_shared_reconcile_accepts_narrow_entries_without_reordering_custom_links(self):
 		doc = Doc(
 			items=[

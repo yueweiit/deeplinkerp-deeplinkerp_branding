@@ -1,0 +1,22 @@
+{
+ "doctype":"DocType","name":"DLP Sourcing Order","module":"Deeplinkerp Branding","engine":"InnoDB","istable":1,
+ "field_order":["purchase_order","supplier","currency","service_contract","service_folio","service_original_sha256","native_terms","revision","approval_state","approval_key","instance_id","dispatch_at","checked_at","approval_note","approval_payload","approval_history"],
+ "fields":[
+  {"fieldname":"purchase_order","fieldtype":"Link","options":"Purchase Order","label":"Purchase Order","reqd":1,"unique":1,"read_only":1,"in_list_view":1},
+  {"fieldname":"supplier","fieldtype":"Link","options":"Supplier","label":"Supplier","reqd":1,"read_only":1},
+  {"fieldname":"currency","fieldtype":"Link","options":"Currency","label":"Currency","reqd":1,"read_only":1},
+  {"fieldname":"service_contract","fieldtype":"Link","options":"Contract","label":"Service Contract","read_only":1,"search_index":1},
+  {"fieldname":"service_folio","fieldtype":"Data","label":"DingTalk contract number","read_only":1,"search_index":1},
+  {"fieldname":"service_original_sha256","fieldtype":"Data","label":"Service original SHA-256","read_only":1,"search_index":1},
+  {"fieldname":"native_terms","fieldtype":"Long Text","label":"Approved Native Order Terms","reqd":1,"read_only":1},
+  {"fieldname":"revision","fieldtype":"Int","label":"Order approval revision","read_only":1},
+  {"fieldname":"approval_state","fieldtype":"Data","label":"DingTalk order status","read_only":1,"search_index":1},
+  {"fieldname":"approval_key","fieldtype":"Data","label":"DingTalk order reference","read_only":1,"search_index":1},
+  {"fieldname":"instance_id","fieldtype":"Data","label":"DingTalk instance","read_only":1},
+  {"fieldname":"dispatch_at","fieldtype":"Datetime","label":"Dispatch started","read_only":1},
+  {"fieldname":"checked_at","fieldtype":"Datetime","label":"Approval last checked","read_only":1},
+  {"fieldname":"approval_note","fieldtype":"Small Text","label":"Approval details","read_only":1},
+  {"fieldname":"approval_payload","fieldtype":"Long Text","label":"Approved order for DingTalk","read_only":1},
+  {"fieldname":"approval_history","fieldtype":"Long Text","label":"Previous approval revisions","read_only":1}
+ ],"permissions":[]
+}

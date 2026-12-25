@@ -27,7 +27,11 @@ test("sidebar compatibility skips dividers and supplies icons without changing a
 });
 
 function productionFunction(name) {
-	assert.equal(typeof navigation[name], "function", `${name} must be exported by the navigation model`);
+	assert.equal(
+		typeof navigation[name],
+		"function",
+		`${name} must be exported by the navigation model`
+	);
 	return navigation[name];
 }
 
@@ -83,7 +87,9 @@ class FakeElement {
 
 	remove() {
 		if (!this.parentElement) return;
-		this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+		this.parentElement.children = this.parentElement.children.filter(
+			(child) => child !== this
+		);
 		this.parentElement = null;
 	}
 
@@ -151,7 +157,10 @@ function classicSidebar(icons) {
 	});
 	return {
 		items: icons,
-		bar: { querySelector: (selector) => selector === ".custom-filters-right-sidebar-items" ? container : null },
+		bar: {
+			querySelector: (selector) =>
+				selector === ".custom-filters-right-sidebar-items" ? container : null,
+		},
 		container,
 	};
 }
@@ -300,12 +309,20 @@ test("applies the approved fixed DL root order", () => {
 		classic.container.children.map((button) => button.dataset.iconLabel),
 		buildNavigationTree(icons).map((item) => item.label)
 	);
-	assert.equal(arrangeClassicSidebar(classic), false, "unchanged order must not move nodes again");
+	assert.equal(
+		arrangeClassicSidebar(classic),
+		false,
+		"unchanged order must not move nodes again"
+	);
 	originalButtons[1].dispatch("click");
 	assert.equal(clicks, 1, "classic click handlers survive sorting");
 	assert.equal(new Set(classic.container.children).size, originalButtons.length);
 	assert.ok(originalButtons.every((button) => classic.container.children.includes(button)));
-	assert.deepEqual(classic.items, snapshot, "the native controller and desktop layout retain original order");
+	assert.deepEqual(
+		classic.items,
+		snapshot,
+		"the native controller and desktop layout retain original order"
+	);
 });
 
 test("keeps unknown DL roots stable after known roots and preserves children", () => {
@@ -324,11 +341,17 @@ test("keeps unknown DL roots stable after known roots and preserves children", (
 		roots.map((item) => item.name),
 		["Buying", "Quality", "Custom B", "Custom A"]
 	);
-	assert.deepEqual(roots[0].children.map((item) => item.name), ["Buying Settings"]);
+	assert.deepEqual(
+		roots[0].children.map((item) => item.name),
+		["Buying Settings"]
+	);
 	assert.deepEqual(icons, snapshot, "tree construction must not mutate its input");
 	const classic = classicSidebar(icons.filter((icon) => !icon.parent_icon));
 	productionFunction("arrangeClassicSidebar")(classic);
-	assert.deepEqual(classic.container.children.map((button) => button.dataset.iconLabel), roots.map((item) => item.label));
+	assert.deepEqual(
+		classic.container.children.map((button) => button.dataset.iconLabel),
+		roots.map((item) => item.label)
+	);
 });
 
 test("classic sorting tolerates the optional sidebar missing and recognizes Chinese identities", () => {
@@ -343,45 +366,84 @@ test("classic sorting tolerates the optional sidebar missing and recognizes Chin
 		{ name: "Buying", label: "采购" },
 	]);
 	arrangeClassicSidebar(classic);
-	assert.deepEqual(classic.container.children.map((button) => button.dataset.iconLabel), ["采购", "资产", "中国财务", "海外成本核算"]);
+	assert.deepEqual(
+		classic.container.children.map((button) => button.dataset.iconLabel),
+		["采购", "资产", "中国财务", "海外成本核算"]
+	);
 });
 
 test("Mexico expense identity uses the same receipt icon in all navigation languages", () => {
-	for (const label of ["Mexico Expenses", "Operating Expenses (MX)", "运营支出（MX）", "Gastos operativos (MX)", "Expenses (MX)", "费用支出（MX）", "Gastos (MX)"])
+	for (const label of [
+		"Mexico Expenses",
+		"Operating Expenses (MX)",
+		"运营支出（MX）",
+		"Gastos operativos (MX)",
+		"Expenses (MX)",
+		"费用支出（MX）",
+		"Gastos (MX)",
+	])
 		assert.equal(navigation.getNavigationIcon(label), "receipt-text");
 });
 
 test("existing home layouts gain only the authorized Mexico expense entry without being mutated", () => {
-	const icon = {name:"Mexico Expenses",label:"Mexico Expenses",link_type:"Workspace Sidebar",link_to:"Mexico Expenses",idx:103};
-	const layout = [{name:"Stock",idx:4,hidden:0},{name:"Private Folder",idx:7,icon_type:"Folder"}];
+	const icon = {
+		name: "Mexico Expenses",
+		label: "Mexico Expenses",
+		link_type: "Workspace Sidebar",
+		link_to: "Mexico Expenses",
+		idx: 103,
+	};
+	const layout = [
+		{ name: "Stock", idx: 4, hidden: 0 },
+		{ name: "Private Folder", idx: 7, icon_type: "Folder" },
+	];
 	const before = structuredClone(layout);
-	const result = navigation.includeMexicoExpenseDesktopIcon([icon,{name:"Other New Module"}],layout);
-	assert.deepEqual(layout,before);
-	assert.equal(result.length,3);
-	assert.equal(result[0],layout[0]);
-	assert.deepEqual(result[2],{...icon,idx:8});
-	assert.equal(navigation.includeMexicoExpenseDesktopIcon([icon],result),result);
-	assert.equal(icon.idx,103);
+	const result = navigation.includeMexicoExpenseDesktopIcon(
+		[icon, { name: "Other New Module" }],
+		layout
+	);
+	assert.deepEqual(layout, before);
+	assert.equal(result.length, 3);
+	assert.equal(result[0], layout[0]);
+	assert.deepEqual(result[2], { ...icon, idx: 8 });
+	assert.equal(navigation.includeMexicoExpenseDesktopIcon([icon], result), result);
+	assert.equal(icon.idx, 103);
 });
 
 test("home visibility follows boot authority and preserves an explicit user hide", () => {
-	const icon = {name:"Mexico Expenses",hidden:0};
-	const layout = [{name:"Stock"}];
-	assert.equal(navigation.includeMexicoExpenseDesktopIcon([],layout),layout);
-	const hidden = [...layout,{...icon,hidden:1}];
-	assert.equal(navigation.includeMexicoExpenseDesktopIcon([icon],hidden),hidden);
-	assert.deepEqual(navigation.includeMexicoExpenseDesktopIcon([],hidden),layout);
-	assert.deepEqual(navigation.includeMexicoExpenseDesktopIcon([{...icon,hidden:1}],hidden),layout);
+	const icon = { name: "Mexico Expenses", hidden: 0 };
+	const layout = [{ name: "Stock" }];
+	assert.equal(navigation.includeMexicoExpenseDesktopIcon([], layout), layout);
+	const hidden = [...layout, { ...icon, hidden: 1 }];
+	assert.equal(navigation.includeMexicoExpenseDesktopIcon([icon], hidden), hidden);
+	assert.deepEqual(navigation.includeMexicoExpenseDesktopIcon([], hidden), layout);
+	assert.deepEqual(
+		navigation.includeMexicoExpenseDesktopIcon([{ ...icon, hidden: 1 }], hidden),
+		layout
+	);
 });
 
 test("Mexico expense native Page route selects its own navigation root", () => {
 	const model = navigation.buildNavigationModel({
-		desktopIcons:[{name:"Accounting",label:"Accounting"},{name:"Mexico Expenses",label:"Mexico Expenses",link_to:"Mexico Expenses",navigation_route:"/desk/mexico-expenses?sidebar=Mexico%20Expenses"}],
-		workspaceSidebars:{"mexico expenses":{label:"Mexico Expenses",items:[{type:"Link",link_type:"Page",link_to:"mexico-expenses"}]}},
-		route:"/desk/mexico-expenses?sidebar=Mexico%20Expenses"
+		desktopIcons: [
+			{ name: "Accounting", label: "Accounting" },
+			{
+				name: "Mexico Expenses",
+				label: "Mexico Expenses",
+				link_to: "Mexico Expenses",
+				navigation_route: "/desk/mexico-expenses?sidebar=Mexico%20Expenses",
+			},
+		],
+		workspaceSidebars: {
+			"mexico expenses": {
+				label: "Mexico Expenses",
+				items: [{ type: "Link", link_type: "Page", link_to: "mexico-expenses" }],
+			},
+		},
+		route: "/desk/mexico-expenses?sidebar=Mexico%20Expenses",
 	});
-	assert.equal(model.activeItem.name,"Mexico Expenses");
-	assert.equal(model.nativeHostKey,model.activeItem.key);
+	assert.equal(model.activeItem.name, "Mexico Expenses");
+	assert.equal(model.nativeHostKey, model.activeItem.key);
 });
 
 test("clones authorized workspace items before native nesting mutates them", () => {
@@ -480,8 +542,14 @@ test("projects stale runtime layout onto the boot authorization whitelist", () =
 
 	const projected = projectAuthorizedDesktopIcons(authorized, runtimeLayout);
 
-	assert.deepEqual(projected.map((icon) => icon.name), ["Stock", "Operations", "Selling"]);
-	assert.equal(projected.some((icon) => icon.name === "Unauthorized"), false);
+	assert.deepEqual(
+		projected.map((icon) => icon.name),
+		["Stock", "Operations", "Selling"]
+	);
+	assert.equal(
+		projected.some((icon) => icon.name === "Unauthorized"),
+		false
+	);
 	assert.deepEqual(
 		projected[0],
 		{
@@ -494,7 +562,11 @@ test("projects stale runtime layout onto the boot authorization whitelist", () =
 		},
 		"only layout fields may override trusted boot metadata"
 	);
-	assert.deepEqual(authorized, authorizedSnapshot, "the authorization whitelist must not be mutated");
+	assert.deepEqual(
+		authorized,
+		authorizedSnapshot,
+		"the authorization whitelist must not be mutated"
+	);
 });
 
 test("projects unsaved edit-state order, visibility, and folder placement without admitting new icons", () => {
@@ -512,9 +584,17 @@ test("projects unsaved edit-state order, visibility, and folder placement withou
 
 	const projected = projectAuthorizedDesktopIcons(authorized, editState);
 
-	assert.deepEqual(projected.map((icon) => icon.name), ["Selling", "Operations", "Stock"]);
 	assert.deepEqual(
-		projected.map(({ name, idx, hidden, parent_icon = "" }) => [name, idx, hidden, parent_icon]),
+		projected.map((icon) => icon.name),
+		["Selling", "Operations", "Stock"]
+	);
+	assert.deepEqual(
+		projected.map(({ name, idx, hidden, parent_icon = "" }) => [
+			name,
+			idx,
+			hidden,
+			parent_icon,
+		]),
 		[
 			["Selling", 0, 1, "Operations"],
 			["Operations", 2, 0, ""],
@@ -562,7 +642,10 @@ test("classic and DL sidebar clicks stay in the current tab without overriding e
 	assert.equal(handlers[0][0], "click");
 	assert.equal(handlers[0][2], true, "normalize before native bubbling router handlers");
 	const click = handlers[0][1];
-	for (const href of ["/desk/account/view/tree?sidebar=China%20Finance", "/desk/chart-of-accounts"]) {
+	for (const href of [
+		"/desk/account/view/tree?sidebar=China%20Finance",
+		"/desk/chart-of-accounts",
+	]) {
 		const link = new FakeElement();
 		link.setAttribute("href", href);
 		link.setAttribute("target", "_blank");
@@ -814,9 +897,7 @@ test("selects an authorized snapshot leaf when the stale native node has no acti
 			},
 			"ai assistant": {
 				label: "AI Assistant",
-				items: [
-					{ type: "Link", label: "企业智能业务助手", route: "/desk/ai-chat" },
-				],
+				items: [{ type: "Link", label: "企业智能业务助手", route: "/desk/ai-chat" }],
 			},
 		},
 		route: "/desk/ai-chat",
@@ -923,14 +1004,17 @@ test("keeps the Desk assets separate from website CSS and loads the model before
 
 	assert.match(
 		hooks,
-		/app_include_css\s*=\s*\[\s*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_navigation\.css\?v=\d+\.\d+\.\d+"/
+		/app_include_css\s*=\s*\[[^\]]*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_navigation\.css\?v=\d+\.\d+\.\d+"/
 	);
 	assert.ok(hooks.indexOf(modelAsset) < hooks.indexOf(interfaceModeAsset));
 	assert.ok(hooks.indexOf(interfaceModeAsset) < hooks.indexOf(lifecycleAsset));
-	assert.match(hooks, /deeplinkerp_navigation\.js\?v=0\.0\.25/);
+	assert.match(hooks, /deeplinkerp_navigation\.js\?v=0\.0\.27/);
 	assert.match(hooks, /deeplinkerp_interface_mode\.js\?v=0\.0\.3/);
-  assert.match(hooks, /deeplinkerp_branding\.js\?v=\d+\.\d+\.\d+/);
-	assert.match(hooks, /web_include_css\s*=\s*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_branding\.css"/);
+	assert.match(hooks, /deeplinkerp_branding\.js\?v=\d+\.\d+\.\d+/);
+	assert.match(
+		hooks,
+		/web_include_css\s*=\s*"\/assets\/deeplinkerp_branding\/css\/deeplinkerp_branding\.css"/
+	);
 });
 
 test("mounts repeated route renders with one root and the same native sidebar node", () => {
@@ -956,7 +1040,11 @@ test("mounts repeated route renders with one root and the same native sidebar no
 		1
 	);
 	assert.equal(nativeItems.parentElement, secondRoot);
-	assert.equal(secondRoot.children[0], nativeItems, "the live native node identity must be preserved");
+	assert.equal(
+		secondRoot.children[0],
+		nativeItems,
+		"the live native node identity must be preserved"
+	);
 });
 
 test("claims the live native sidebar once instead of reusing a projected workspace branch", () => {
@@ -1013,7 +1101,10 @@ test("custom mobile navigation links close through the native sidebar contract",
 test("any routed parent toggles without navigation and records its disclosure state", () => {
 	const bindNavigationBranchToggle = productionFunction("bindNavigationBranchToggle");
 	const row = new FakeElement();
-	const group = new FakeElement(["dlp-mes-navigation__group", "dlp-mes-navigation__group--open"]);
+	const group = new FakeElement([
+		"dlp-mes-navigation__group",
+		"dlp-mes-navigation__group--open",
+	]);
 	const branch = new FakeElement();
 	row.setAttribute("aria-expanded", "true");
 	branch.hidden = false;
@@ -1141,10 +1232,7 @@ test("desktop routed navigation neither closes the sidebar nor loses expanded on
 	assert.equal(oldNavigation.dataset.restoreSidebarExpanded, "true");
 
 	sidebarContainer.classList.remove("expanded");
-	assert.equal(
-		restoreDesktopSidebarExpansion(oldNavigation, sidebarContainer, false),
-		true
-	);
+	assert.equal(restoreDesktopSidebarExpansion(oldNavigation, sidebarContainer, false), true);
 	assert.equal(sidebarContainer.classList.contains("expanded"), true);
 	assert.equal(
 		restoreDesktopSidebarExpansion(oldNavigation, sidebarContainer, true),
@@ -1161,11 +1249,17 @@ test("rerender preserves multiple open groups, explicit collapse, and fresh-load
 	const projectsKey = "projects:2";
 	const accountingKey = "accounting:3";
 	const oldNavigation = new FakeElement(["dlp-mes-navigation"]);
-	const oldBuying = new FakeElement(["dlp-mes-navigation__group", "dlp-mes-navigation__group--open"]);
+	const oldBuying = new FakeElement([
+		"dlp-mes-navigation__group",
+		"dlp-mes-navigation__group--open",
+	]);
 	oldBuying.dataset.navigationKey = buyingKey;
 	oldBuying.dataset.userExpanded = "true";
 	oldNavigation.appendChild(oldBuying);
-	const oldManufacturing = new FakeElement(["dlp-mes-navigation__group", "dlp-mes-navigation__group--open"]);
+	const oldManufacturing = new FakeElement([
+		"dlp-mes-navigation__group",
+		"dlp-mes-navigation__group--open",
+	]);
 	oldManufacturing.dataset.navigationKey = manufacturingKey;
 	oldManufacturing.dataset.userExpanded = "true";
 	oldNavigation.appendChild(oldManufacturing);
@@ -1245,7 +1339,10 @@ test("integrates the executable lifecycle helpers through the existing single ro
 
 	assert.equal((lifecycle.match(/frappe\.router\.on\("change"/g) || []).length, 1);
 	assert.match(lifecycle, /function renderPersistentNavigation\(/);
-	assert.match(lifecycle, /disableDLEnhancements\(\);\s*DeepLinkERPNavigation\.arrangeClassicSidebar\(window\.CustomFiltersRightSidebar\)/);
+	assert.match(
+		lifecycle,
+		/disableDLEnhancements\(\);\s*DeepLinkERPNavigation\.arrangeClassicSidebar\(window\.CustomFiltersRightSidebar\)/
+	);
 	assert.match(lifecycle, /refreshDeskEnhancements[\s\S]*renderPersistentNavigation\(\)/);
 	assert.match(lifecycle, /projectAuthorizedDesktopIcons\(/);
 	assert.match(lifecycle, /replaceNavigationRoot\(/);
@@ -1260,10 +1357,7 @@ test("integrates the executable lifecycle helpers through the existing single ro
 	assert.match(lifecycle, /let authorizedWorkspaceSidebarSnapshot\s*=\s*null/);
 	assert.match(lifecycle, /countWorkspaceSidebarItems\(currentSidebars\)/);
 	assert.match(lifecycle, /currentItemCount\s*>\s*snapshotItemCount/);
-	assert.match(
-		lifecycle,
-		/cloneWorkspaceSidebars\(\s*currentSidebars/
-	);
+	assert.match(lifecycle, /cloneWorkspaceSidebars\(\s*currentSidebars/);
 	assert.match(lifecycle, /workspaceSidebars:\s*getAuthorizedWorkspaceSidebars\(\)/);
 	assert.match(lifecycle, /matchMedia\("\(max-width: 767\.98px\)"\)\.matches/);
 	assert.match(
@@ -1292,7 +1386,10 @@ test("integrates the executable lifecycle helpers through the existing single ro
 	assert.match(lifecycle, /function normalizeRenderedSidebarTarget\(link\)/);
 	assert.match(lifecycle, /DeepLinkERPNavigation\.isInternalDeskLink\(/);
 	assert.match(lifecycle, /link\.removeAttribute\("target"\)/);
-	assert.match(lifecycle, /function bindDeskEvents\(\)[\s\S]*bindInternalSidebarNavigation\(document, window\.location\.origin\)/);
+	assert.match(
+		lifecycle,
+		/function bindDeskEvents\(\)[\s\S]*bindInternalSidebarNavigation\(document, window\.location\.origin\)/
+	);
 	assert.match(
 		lifecycle,
 		/function bindRenderedSidebarLinks\(container\)[\s\S]*normalizeRenderedSidebarTarget\(link\)/
@@ -1353,7 +1450,11 @@ test("scopes the dark shell, full-row active state, focus ring, and mobile overf
 		"css",
 		"deeplinkerp_navigation.css"
 	);
-	assert.equal(fs.existsSync(stylesheetPath), true, "the Desk-only navigation stylesheet must exist");
+	assert.equal(
+		fs.existsSync(stylesheetPath),
+		true,
+		"the Desk-only navigation stylesheet must exist"
+	);
 	const stylesheet = fs.readFileSync(stylesheetPath, "utf8");
 
 	assert.match(stylesheet, /body\.dlp-mes-navigation-enabled/);
@@ -1426,7 +1527,11 @@ test("uses the approved readable palette, pending shell, and thin transparent sc
 	)?.[1];
 
 	assert.match(stylesheet, /html\.dlp-interface-mode-dl-pending\s+body::before/);
-	assert.match(stylesheet, /html\.dlp-interface-mode-dl-pending\s+body::after/);
+	assert.doesNotMatch(
+		stylesheet,
+		/html\.dlp-interface-mode-dl-pending\s+body::after/,
+		"no second splash overlay"
+	);
 	assert.match(
 		stylesheet,
 		/html\.dlp-interface-mode-dl-pending[\s\S]*\.desktop-container[\s\S]*visibility:\s*hidden\s*!important/
@@ -1441,10 +1546,7 @@ test("uses the approved readable palette, pending shell, and thin transparent sc
 	assert.match(stylesheet, /\.avatar-name-email[\s\S]*#d8e3ed/i);
 	assert.match(stylesheet, /scrollbar-width:\s*thin/);
 	assert.match(stylesheet, /scrollbar-color:[^;]*transparent/);
-	assert.match(
-		stylesheet,
-		/\.body-sidebar-top::-webkit-scrollbar\s*\{[^}]*width:\s*6px/i
-	);
+	assert.match(stylesheet, /\.body-sidebar-top::-webkit-scrollbar\s*\{[^}]*width:\s*6px/i);
 	assert.match(
 		stylesheet,
 		/\.body-sidebar-top::-webkit-scrollbar-track\s*\{[^}]*background:\s*transparent/i
@@ -1479,7 +1581,10 @@ test("expands the root Desktop grid and keeps enhanced entries compact and horiz
 	assert.match(rootContainer || "", /width:\s*100%\s*!important/);
 	assert.match(rootContainer || "", /flex:\s*1\s+1\s+auto/);
 	assert.match(rootGrid || "", /display:\s*grid\s*!important/);
-	assert.match(rootGrid || "", /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(180px,\s*1fr\)\)/);
+	assert.match(
+		rootGrid || "",
+		/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(180px,\s*1fr\)\)/
+	);
 	assert.match(rootGrid || "", /width:\s*100%\s*!important/);
 	assert.match(enhancedEntry || "", /display:\s*flex\s*!important/);
 	assert.match(enhancedEntry || "", /flex-direction:\s*row\s*!important/);
@@ -1495,16 +1600,26 @@ test("expands the root Desktop grid and keeps enhanced entries compact and horiz
 });
 
 test("CN entry respects authorization and restores only native Budget placement", () => {
-    const budget = {name:"Budget",parent_icon:"Accounting",idx:6};
-    const cn = {name:"China Operating Expenses",parent_icon:"",idx:104};
-    const custom = {name:"My Dashboard",idx:1,parent_icon:"Personal"};
-    const layout = [{...budget,parent_icon:"",idx:103},custom];
-    const result = navigation.includeChinaExpenseDesktopIcon([budget,cn,custom],layout);
-    assert.deepEqual(result.find(i=>i.name==="Budget"),budget);
-    assert.equal(result.find(i=>i.name===cn.name).parent_icon,"");
-    assert.equal(result.find(i=>i.name===custom.name),custom);
-    assert.equal(layout[0].parent_icon,"");
-    assert.equal(navigation.includeChinaExpenseDesktopIcon([budget,custom],layout),layout);
-    assert.equal(navigation.includeChinaExpenseDesktopIcon([budget,cn,custom],result),result);
-    assert.ok(!navigation.includeChinaExpenseDesktopIcon([budget,custom],result).some(i=>i.name===cn.name));
+	const budget = { name: "Budget", parent_icon: "Accounting", idx: 6 };
+	const cn = { name: "China Operating Expenses", parent_icon: "", idx: 104 };
+	const custom = { name: "My Dashboard", idx: 1, parent_icon: "Personal" };
+	const layout = [{ ...budget, parent_icon: "", idx: 103 }, custom];
+	const result = navigation.includeChinaExpenseDesktopIcon([budget, cn, custom], layout);
+	assert.deepEqual(
+		result.find((i) => i.name === "Budget"),
+		budget
+	);
+	assert.equal(result.find((i) => i.name === cn.name).parent_icon, "");
+	assert.equal(
+		result.find((i) => i.name === custom.name),
+		custom
+	);
+	assert.equal(layout[0].parent_icon, "");
+	assert.equal(navigation.includeChinaExpenseDesktopIcon([budget, custom], layout), layout);
+	assert.equal(navigation.includeChinaExpenseDesktopIcon([budget, cn, custom], result), result);
+	assert.ok(
+		!navigation
+			.includeChinaExpenseDesktopIcon([budget, custom], result)
+			.some((i) => i.name === cn.name)
+	);
 });

@@ -1,0 +1,61 @@
+{
+ "doctype": "DocType",
+ "name": "DLP Packing Sheet",
+ "module": "Deeplinkerp Branding",
+ "engine": "InnoDB",
+ "autoname": "field:sheet_key",
+ "track_changes": 1,
+ "allow_rename": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "field_order": [
+  "sheet_key",
+  "source_type",
+  "source_name",
+  "source_row",
+  "source_version",
+  "sheet_data"
+ ],
+ "fields": [
+  {
+   "fieldname": "sheet_key",
+   "fieldtype": "Data",
+   "label": "台账行标识",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Link",
+   "options": "DocType",
+   "label": "来源类型",
+   "reqd": 1
+  },
+  {
+   "fieldname": "source_name",
+   "fieldtype": "Dynamic Link",
+   "options": "source_type",
+   "label": "来源单据",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "source_row",
+   "fieldtype": "Data",
+   "label": "工作表 / 行号"
+  },
+  {
+   "fieldname": "source_version",
+   "fieldtype": "Data",
+   "label": "来源版本",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sheet_data",
+   "fieldtype": "Long Text",
+   "label": "装箱及跟进",
+   "reqd": 1
+  }
+ ],
+ "permissions": []
+}

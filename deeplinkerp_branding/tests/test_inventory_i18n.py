@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
 const {InventoryDetailPage} = require(SCRIPT);
 const handlers = {};
 const page = {
-  isMaterial:false, allCompanies:true, refreshes:[],
+  config:{category:"semi_finished"}, isMaterial:false, allCompanies:true, refreshes:[],
   refresh(reset) { this.refreshes.push(reset); },
   $root:{on() {}},
   page:{
@@ -77,12 +77,27 @@ def test_inventory_catalogs_cover_the_shared_page_and_export(language):
 	for category in service.CATEGORY_DEFINITIONS:
 		keys.update(service._category_export_headers(category))
 	keys.update(definition["title"] for definition in service.CATEGORY_DEFINITIONS.values())
-	keys.update(["物料库存明细", "库存差异", "库存一致", "库位待维护", "无参考快照", "待库存重算", "重算中", "校验中", "冲销完成", "失败待处理"])
+	keys.update(
+		[
+			"物料库存明细",
+			"库存差异",
+			"库存一致",
+			"库位待维护",
+			"无参考快照",
+			"待库存重算",
+			"重算中",
+			"校验中",
+			"冲销完成",
+			"失败待处理",
+		]
+	)
 	keys.update(service.BOM_USAGE_LABELS.values())
 	for key in keys:
 		assert key in translations, (language, key)
 		original = {(field, spec) for _, field, spec, _ in Formatter().parse(key) if field is not None}
-		localized = {(field, spec) for _, field, spec, _ in Formatter().parse(translations[key]) if field is not None}
+		localized = {
+			(field, spec) for _, field, spec, _ in Formatter().parse(translations[key]) if field is not None
+		}
 		assert original == localized
 
 
@@ -129,10 +144,10 @@ const button = {length:1,text(value){this.label=value;},prop(){},attr(){}};
 page.$movementButton = button;
 page.updateMovementButton();
 assert.equal(button.label, __('物料移动 ({0})', [0]));
-""".replace(
-		"SCRIPT", json.dumps(str(PACKAGE / "public/js/inventory_detail.bundle.js"))
+""".replace("SCRIPT", json.dumps(str(PACKAGE / "public/js/inventory_detail.bundle.js")))
+	result = subprocess.run(
+		["node", "-e", body], input=json.dumps(translations), text=True, capture_output=True
 	)
-	result = subprocess.run(["node", "-e", body], input=json.dumps(translations), text=True, capture_output=True)
 	assert result.returncode == 0, result.stderr
 
 
@@ -141,15 +156,29 @@ def test_exports_translate_labels_and_keep_numbers_and_business_names(monkeypatc
 	translations = catalog(language)
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(_=lambda key: translations.get(key, key)))
 	group = {
-		"item_code": "I-1", "item_name": "库存差异", "warehouse": "中文仓库", "actual_qty": 5,
-		"difference_qty": 2, "stock_uom": "个", "item_group": "业务分类", "inventory_status": "库存差异",
+		"item_code": "I-1",
+		"item_name": "库存差异",
+		"warehouse": "中文仓库",
+		"actual_qty": 5,
+		"difference_qty": 2,
+		"stock_uom": "个",
+		"item_group": "业务分类",
+		"inventory_status": "库存差异",
 		"display_item_group": "NFA 产品原名",
 		"color": "Negro",
 		"locations": [{"reference_location": "库位待维护", "snapshot_location_qty": 3}],
 	}
-	sheet = load_workbook(BytesIO(service.build_categorized_inventory_xlsx({"category": "finished_goods", "title": "成品库存明细", "groups": [group]}))).active
+	sheet = load_workbook(
+		BytesIO(
+			service.build_categorized_inventory_xlsx(
+				{"category": "finished_goods", "title": "成品库存明细", "groups": [group]}
+			)
+		)
+	).active
 	assert sheet.title == translations["成品库存明细"][:31]
-	assert [cell.value for cell in sheet[1]] == [translations[key] for key in service._category_export_headers("finished_goods")]
+	assert [cell.value for cell in sheet[1]] == [
+		translations[key] for key in service._category_export_headers("finished_goods")
+	]
 	assert sheet["B2"].value == "库存差异"
 	assert sheet["C2"].value == "Negro"
 	assert sheet["D2"].value == "NFA 产品原名"
@@ -158,7 +187,16 @@ def test_exports_translate_labels_and_keep_numbers_and_business_names(monkeypatc
 	assert sheet["G2"].data_type == "n"
 	assert sheet["H2"].value == translations["未用于 BOM"]
 	assert group["item_group"] == "业务分类"
-	for label in ("参考库位", "快照库位数量", "库存差异", "库存状态", "快照日期", "DPCI", "外部编码", "原始标识/别名"):
+	for label in (
+		"参考库位",
+		"快照库位数量",
+		"库存差异",
+		"库存状态",
+		"快照日期",
+		"DPCI",
+		"外部编码",
+		"原始标识/别名",
+	):
 		assert translations[label] not in [cell.value for cell in sheet[1]]
 	material = load_workbook(BytesIO(service.build_inventory_location_xlsx({"groups": []}))).active
 	assert material.title == translations["物料库存明细"][:31]
@@ -167,7 +205,9 @@ def test_exports_translate_labels_and_keep_numbers_and_business_names(monkeypatc
 		[{"item_code": "I-1", "warehouse": "中文仓库", "original_location": "L1", "location_qty": 5}],
 		bom_usage_statuses={"I-1": "used"},
 	)
-	material_with_status = load_workbook(BytesIO(service.build_inventory_location_xlsx(material_payload))).active
+	material_with_status = load_workbook(
+		BytesIO(service.build_inventory_location_xlsx(material_payload))
+	).active
 	assert material_with_status["G2"].value == translations["已用于 BOM"]
 	material_payload["groups"][0]["bom_usage_status"] = "unused"
 	material_unused = load_workbook(BytesIO(service.build_inventory_location_xlsx(material_payload))).active

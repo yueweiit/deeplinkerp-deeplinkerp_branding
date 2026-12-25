@@ -1,6 +1,5 @@
 import frappe
 
-
 MODE_SETTING_DOCTYPE = "DeepLinkERP Interface Settings"
 MODE_SETTING_FIELD = "default_navigation_mode"
 USER_OVERRIDE_KEY = "deeplinkerp_navigation_mode_override"
@@ -18,7 +17,9 @@ def normalize_mode(value):
 def get_company_default_mode():
 	if not frappe.db.exists("DocType", MODE_SETTING_DOCTYPE):
 		return DEFAULT_MODE
-	return normalize_mode(frappe.db.get_single_value(MODE_SETTING_DOCTYPE, MODE_SETTING_FIELD)) or DEFAULT_MODE
+	return (
+		normalize_mode(frappe.db.get_single_value(MODE_SETTING_DOCTYPE, MODE_SETTING_FIELD)) or DEFAULT_MODE
+	)
 
 
 def get_user_override(user=None):

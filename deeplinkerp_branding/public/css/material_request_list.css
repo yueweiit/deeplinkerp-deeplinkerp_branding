@@ -1,0 +1,93 @@
+/* Material Request only. Keep the Desk page as the single vertical scroller. */
+body.dlp-material-request-grid-active {
+ .page-form .mr-grid-top {
+  width:100%; display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px;
+  border-bottom:1px solid var(--border-color); padding:0; margin:0; order:-1;
+ }
+ .mr-grid-top [role=tablist] { display:flex; align-items:center; flex-wrap:wrap; gap:0 22px; margin-right:auto; }
+ .mr-grid-top [role=tab] {
+  border:0; border-bottom:2px solid transparent; color:var(--text-muted); font-weight:500;
+  padding:9px 0; background:none; margin-bottom:-1px; white-space:nowrap;
+ }
+ .mr-grid-top [role=tab][aria-selected=true] { color:var(--text-color); border-color:currentColor; font-weight:600; }
+ .mr-grid-top .dlp-po-toolbar, .mr-grid-top .mr-attention {
+  display:flex; align-items:center; gap:7px; margin:0; padding:0; min-height:32px;
+  color:var(--text-muted); font-size:var(--text-sm); white-space:nowrap;
+ }
+ .mr-attention input { margin:0; }
+ .page-form .dlp-mr-view-strip { gap:8px; flex-wrap:wrap; margin:0; padding:10px 0; }
+ .dlp-mr-view-strip .dlp-mr-search { width:auto; flex:1 1 205px; padding-inline:12px; }
+ .dlp-mr-view-strip .dlp-po-filter { width:154px; }
+ .dlp-mr-view-strip .frappe-control, .dlp-mr-view-strip .form-group { margin:0; padding:0; }
+ .dlp-mr-view-strip .control-label { display:none; }
+ .dlp-mr-view-strip > select, .dlp-po-filters.mr-extra > select { width:178px; }
+ .dlp-mr-view-strip .dlp-mr-views { display:flex; gap:1px; padding:2px; background:var(--control-bg); border-radius:7px; }
+ .dlp-mr-views .btn.btn-sm {
+  margin:0; background:transparent; border:none; border-radius:5px; color:var(--text-muted); box-shadow:none; white-space:nowrap;
+ }
+ .dlp-mr-views .btn[aria-pressed=true] {
+  background:var(--fg-color); color:var(--text-color); font-weight:600; box-shadow:0 1px 2px #0002;
+ }
+ .dlp-po-filters.mr-extra { align-items:center; padding:0 0 9px; gap:8px; }
+ .mr-extra .filter-section { margin:0; padding:0; width:auto; }
+ .mr-issue-grid .dlp-po-grid-cell { padding:0 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+ .mr-issue-grid .dlp-po-grid-row, .mr-issue-grid .dlp-po-grid-header-columns { font-variant-numeric:tabular-nums; }
+ .mr-issue-grid .dlp-po-grid-header .dlp-po-grid-cell { font-weight:600; color:var(--text-color); padding-inline-end:11px; }
+ .mr-issue-grid .dlp-po-grid-cell:is([data-fieldname=action],[data-fieldname=progress],[data-fieldname=_select]) {
+  justify-content:center; text-align:center; padding-inline:4px;
+ }
+ .mr-issue-grid .dlp-po-grid-cell.dlp-po-number { justify-content:flex-end; text-align:right; padding-right:12px; }
+ .mr-issue-grid .dlp-po-grid-cell > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+ .mr-issue-grid .mr-cell-btn {
+  border:0; background:none; color:inherit; margin:0; padding:0; line-height:inherit;
+  max-width:100%; text-overflow:ellipsis; overflow:hidden; vertical-align:middle; white-space:nowrap;
+ }
+ .mr-issue-grid .mr-odt, .mr-issue-grid .mr-odt a, .mr-issue-grid .mr-odt button,
+ .mr-issue-grid .mr-id a { color:var(--text-color); font-weight:700; }
+ .mr-issue-grid .mr-id a, .mr-issue-grid button.mr-id { text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--gray-400); }
+ .mr-issue-grid .mr-link a, .mr-issue-grid button.mr-link, .mr-issue-grid [data-progress=partial],
+ .mr-issue-grid .mr-cell-btn:hover, .mr-issue-grid .mr-id a:hover { color:var(--blue-600); }
+ .mr-issue-grid .mr-check, .mr-issue-grid button.mr-check { color:var(--orange-700); font-weight:600; }
+ .mr-issue-grid .mr-good, .mr-issue-grid [data-progress=issued] { color:var(--green-700); }
+ .mr-issue-grid .mr-arrow { width:28px; line-height:28px; font-size:19px; }
+ .mr-issue-grid .mr-cell-btn[data-issue-sort] { padding-left:4px; }
+ .mr-issue-grid .list-row-container:has(.mr-issue-detail) .dlp-po-grid-cell { background:var(--subtle-fg); }
+ .mr-issue-detail { box-sizing:border-box; width:100cqw; padding:8px 14px 12px 34px; background:var(--subtle-fg); overflow-x:auto; }
+ .mr-issue-detail nav, .mr-detail-caption { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; padding:5px 0 9px; }
+ .mr-issue-detail nav button[aria-pressed=true] { box-shadow:inset 0 -2px var(--blue-500); color:var(--blue-600); }
+ .mr-issue-detail nav button { padding:4px 0; }
+ .mr-detail-caption > span:first-of-type { margin-right:auto; color:var(--text-muted); }
+ .mr-issue-detail table { width:100%; background:var(--fg-color); border-collapse:collapse; font-variant-numeric:tabular-nums; }
+ .mr-issue-detail :is(th,td) { padding:6px 9px; border:1px solid var(--border-color); text-align:left; white-space:nowrap; }
+ .mr-issue-detail th { background:var(--control-bg); font-weight:500; }
+ .mr-issue-detail :is(th,td):nth-child(n+6):not(:last-child) { text-align:right; }
+ .mr-issue-detail td:nth-child(2) { white-space:normal; min-width:150px; overflow-wrap:anywhere; }
+ .mr-issue-grid.dlp-po-standard .mr-issue-detail td { padding-block:9px; }
+}
+.btn.mr-stock-action {
+ white-space:nowrap; font-weight:500; padding:3px 8px;
+ &[data-tone=blue] { color:var(--blue-700); background:var(--blue-50); }
+ &[data-tone=green] { color:var(--green-700); background:var(--green-50); }
+ &[data-tone=red] { color:var(--red-700); background:var(--red-50); }
+ &[data-tone=orange] { color:var(--orange-700); background:var(--orange-50); }
+ &:hover, &:focus-visible { text-decoration:underline; }
+}
+.mr-stock-review {
+ display:grid; gap:10px; font-variant-numeric:tabular-nums;
+ .mr-stock-caption, [data-help] { color:var(--text-muted); }
+ .mr-stock-title { font-size:var(--text-lg); overflow-wrap:anywhere; }
+ p, label { margin:0; }
+ label { display:grid; gap:5px; font-weight:500; }
+ .mr-stock-current, .mr-stock-modes { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
+ .mr-stock-current { padding:10px; background:var(--control-bg); border-radius:6px; }
+ .mr-stock-current span { margin-inline-start:auto; }
+ .mr-slot-scroll { max-height:min(27vh,236px); overflow:auto; border:1px solid var(--border-color); border-radius:6px; }
+ table { margin:0; font-size:var(--text-sm); }
+ thead { position:sticky; top:0; background:var(--control-bg); z-index:1; }
+ :is(th,td):last-child { text-align:right; white-space:nowrap; }
+ tr[data-slot], td label { cursor:pointer; }
+ td label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+ tr[data-slot]:hover { background:var(--control-bg); }
+ tr.is-selected, .mr-stock-modes [aria-pressed=true] { color:var(--blue-700); background:var(--blue-50); }
+ [data-delta] { font-weight:600; }
+}

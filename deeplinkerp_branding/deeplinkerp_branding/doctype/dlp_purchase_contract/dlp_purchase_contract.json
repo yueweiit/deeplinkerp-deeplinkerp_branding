@@ -1,0 +1,88 @@
+{
+ "doctype": "DocType",
+ "name": "DLP Purchase Contract",
+ "module": "Deeplinkerp Branding",
+ "engine": "InnoDB",
+ "autoname": "field:record_key",
+ "allow_rename": 0,
+ "fields": [
+  {
+   "fieldname": "record_key",
+   "label": "Record Key",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_kind",
+   "label": "Source Type",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "source_name",
+   "label": "Source Name",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "unit",
+   "label": "Business Unit",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "choice",
+   "label": "Contract Option",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "framework",
+   "label": "Supplier Contract",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "proof",
+   "label": "Contract Evidence",
+   "fieldtype": "Long Text",
+   "read_only": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "revision",
+   "label": "Revision",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "history",
+   "label": "Change History",
+   "fieldtype": "Long Text",
+   "read_only": 1,
+   "search_index": 0
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "record_key",
+  "source_kind",
+  "source_name",
+  "unit",
+  "choice",
+  "framework",
+  "proof",
+  "revision",
+  "history"
+ ]
+}

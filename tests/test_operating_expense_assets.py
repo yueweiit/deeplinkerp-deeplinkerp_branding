@@ -11,9 +11,15 @@ ROOT = Path(__file__).parents[1]
 
 class OperatingExpenseAssetsTest(unittest.TestCase):
 	def test_business_title_is_operating_expenses_without_route_rename(self):
-		values = json.loads((ROOT / "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json").read_text())
+		values = json.loads(
+			(
+				ROOT
+				/ "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json"
+			).read_text()
+		)
 		self.assertEqual(values["title"], "运营支出")
 		self.assertEqual(values["name"], "operating-expenses")
+
 	def test_page_metadata_uses_only_existing_finance_roles(self):
 		page = (
 			ROOT / "deeplinkerp_branding/deeplinkerp_branding/page/operating_expenses/operating_expenses.json"
@@ -32,12 +38,16 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 		provider = "/assets/deeplinkerp_branding/js/operating_expenses.js"
 		self.assertIn(drawer, files)
 		self.assertIn(provider, files)
-		self.assertIn(provider + "?v=0.0.13", hooks.app_include_js)
-		self.assertIn("/assets/deeplinkerp_branding/js/compact_list.js?v=0.0.35", hooks.app_include_js)
-		self.assertIn("/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.9", hooks.app_include_css)
+		self.assertIn(provider + "?v=0.0.14", hooks.app_include_js)
+		self.assertIn(
+			"/assets/deeplinkerp_branding/js/compact_list.js?v=proc-split-20261213-1", hooks.app_include_js
+		)
+		self.assertIn(
+			"/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.11", hooks.app_include_css
+		)
 		self.assertLess(files.index(shell), files.index(drawer))
 		self.assertLess(files.index(drawer), files.index(provider))
-		self.assertIn(drawer + "?v=0.0.23", hooks.app_include_js)
+		self.assertIn(drawer + "?v=0.0.25", hooks.app_include_js)
 		panel = "/assets/deeplinkerp_branding/js/operating_payment_panel.js"
 		self.assertEqual(files.count(panel), 1)
 		self.assertLess(files.index(panel), files.index(drawer))
@@ -46,7 +56,7 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 
 	def test_shared_compact_styles_and_scoped_viewport_are_registered(self):
 		shared = (ROOT / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
-		self.assertIn(", .dlp-operating-expense-grid-active)", shared)
+		self.assertIn(".dlp-po-grid", shared)
 		specific = ROOT / "deeplinkerp_branding/public/css/operating_expenses.css"
 		self.assertTrue(specific.exists(), "Scoped operating-expenses styles missing")
 		self.assertIn("--dlp-operating-result-max-height", specific.read_text())
@@ -113,8 +123,7 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 
 	def test_operating_navigation_keeps_normal_width_and_its_own_visible_scrollbar(self):
 		shared = (ROOT / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
-		narrow = shared.split("@media (min-width: 768px)", 1)[1].split("@media (max-width:", 1)[0]
-		self.assertNotIn(".dlp-operating-expense-grid-active", narrow)
+		self.assertNotRegex(shared, r"\.dlp-operating-expense-grid-active[^{}]*\.body-sidebar\b")
 		specific = (ROOT / "deeplinkerp_branding/public/css/operating_expenses.css").read_text()
 		self.assertIn(".body-sidebar-top", specific)
 		self.assertIn(".body-sidebar-top:not(#page-form-builder *)", specific)

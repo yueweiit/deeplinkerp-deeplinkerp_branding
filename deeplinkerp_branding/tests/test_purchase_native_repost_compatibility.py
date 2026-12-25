@@ -20,7 +20,10 @@ class NativeRepostCompatibilityTests(unittest.TestCase):
 			from deeplinkerp_branding.tests._purchase_test_support import native_throw
 		""")
 		result = subprocess.run(
-			[sys.executable, "-c", setup + dedent(body)], capture_output=True, text=True, timeout=30,
+			[sys.executable, "-c", setup + dedent(body)],
+			capture_output=True,
+			text=True,
+			timeout=30,
 		)
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

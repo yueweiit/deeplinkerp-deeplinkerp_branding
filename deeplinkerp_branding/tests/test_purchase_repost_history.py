@@ -19,9 +19,16 @@ class HistoricalRepostWarehouseTests(unittest.TestCase):
 		self.scope = importlib.import_module("deeplinkerp_branding.services.purchase_reversal_scope")
 		install_native_throw(self)
 		self.old = frappe._dict(
-			doctype="Repost Item Valuation", name="HISTORICAL", docstatus=1, status="Queued",
-			based_on="Item and Warehouse", company="C", item_code="A", warehouse="W",
-			posting_date="2026-10-02", posting_time="10:00:00",
+			doctype="Repost Item Valuation",
+			name="HISTORICAL",
+			docstatus=1,
+			status="Queued",
+			based_on="Item and Warehouse",
+			company="C",
+			item_code="A",
+			warehouse="W",
+			posting_date="2026-10-02",
+			posting_time="10:00:00",
 		)
 		self.warehouse = frappe._dict(company="C", is_group=0, disabled=1)
 		self.writes = []
@@ -68,7 +75,9 @@ class HistoricalRepostWarehouseTests(unittest.TestCase):
 		self.assertEqual(self.writes, [("status", "In Progress")])
 		self.assertEqual(self.warehouse.disabled, 1)
 		self.pending.assert_called_once()
-		self.assertTrue(all(call.kwargs.get("allow_disabled_warehouses") for call in self.collect.call_args_list))
+		self.assertTrue(
+			all(call.kwargs.get("allow_disabled_warehouses") for call in self.collect.call_args_list)
+		)
 
 	def test_existing_failed_task_can_enter_native_restart_boundary(self):
 		self.old.status = self.doc.status = "Failed"
@@ -78,8 +87,11 @@ class HistoricalRepostWarehouseTests(unittest.TestCase):
 		self.pending.assert_called_once()
 
 	def test_db_set_cannot_change_repost_options_before_validation(self):
-		for field, value in (("allow_negative_stock", 1), ("allow_zero_rate", 1),
-			("reposting_reference", "OTHER")):
+		for field, value in (
+			("allow_negative_stock", 1),
+			("allow_zero_rate", 1),
+			("reposting_reference", "OTHER"),
+		):
 			for update in (field, {field: value, "status": "In Progress"}):
 				with self.subTest(field=field, update=update):
 					with self.assertRaises(frappe.PermissionError):
@@ -117,9 +129,16 @@ class HistoricalRepostWarehouseTests(unittest.TestCase):
 		self.assertEqual(self.writes, [])
 
 	def test_changing_a_historical_task_does_not_grant_retired_warehouse_access(self):
-		for field, value in (("item_code", "B"), ("posting_date", "2026-10-01"),
-			("recreate_stock_ledgers", 1), ("recalculate_valuation_rate", 1), ("warehouse", "OTHER"),
-			("allow_negative_stock", 1), ("allow_zero_rate", 1), ("reposting_reference", "OTHER")):
+		for field, value in (
+			("item_code", "B"),
+			("posting_date", "2026-10-01"),
+			("recreate_stock_ledgers", 1),
+			("recalculate_valuation_rate", 1),
+			("warehouse", "OTHER"),
+			("allow_negative_stock", 1),
+			("allow_zero_rate", 1),
+			("reposting_reference", "OTHER"),
+		):
 			with self.subTest(field=field):
 				self.doc.clear()
 				self.doc.update(self.old)

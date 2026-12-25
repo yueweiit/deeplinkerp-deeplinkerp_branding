@@ -1,0 +1,9 @@
+{
+ "doctype": "Page",
+ "name": "procurement-projects",
+ "page_name": "procurement-projects",
+ "module": "Deeplinkerp Branding",
+ "title": "设备工程与研发",
+ "standard": "Yes",
+ "roles": [{"role": "Purchase User"}, {"role": "Purchase Manager"}, {"role": "Stock User"}, {"role": "Stock Manager"}, {"role": "Projects User"}, {"role": "Projects Manager"}, {"role":"Manufacturing Manager"}, {"role": "Accounts User"}, {"role": "Accounts Manager"}]
+}

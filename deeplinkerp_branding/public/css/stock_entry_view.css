@@ -1,0 +1,65 @@
+/* Compact read-only view for submitted / cancelled Stock Entries (see stock_entry_view.js). */
+
+/* Header: one row of fields instead of two tall half-width columns. */
+.dlp-se-view-head > .section-body {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	gap: 0 var(--padding-md);
+}
+.dlp-se-view-head > .section-body > .form-column {
+	width: auto;
+	max-width: none;
+	padding-inline: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 0 var(--padding-md);
+	align-content: start;
+}
+.dlp-se-view-head > .section-body > .form-column > form { display: contents; }
+.dlp-se-view-head .frappe-control { margin-bottom: var(--margin-sm); }
+
+/* Empty BOM section and the duplicate "Items" heading take space without content. */
+.dlp-se-view .form-section[data-fieldname="bom_info_section"]:not(:has(.frappe-control:not(.hide-control) .control-value:not(:empty))) { display: none; }
+.dlp-se-view .form-section[data-fieldname="items_section"] > .section-head { display: none; }
+/* Controls that only do something on a draft. */
+.dlp-se-view .frappe-control[data-fieldname="get_stock_and_rate"],
+.dlp-se-view .frappe-control[data-fieldname="apply_putaway_rule"]:has(input[type="checkbox"]:not(:checked)) { display: none; }
+
+/* Summary strip: what every line shares, shown once instead of in every row. */
+.dlp-se-view-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin-block-end: 8px;
+	font-size: var(--text-sm);
+}
+.dlp-se-view-summary b { font-weight: 600; color: var(--text-color); font-variant-numeric: tabular-nums; }
+
+/* Rows: two-line material cell, right-aligned quantities, no forced min-width. */
+.dlp-se-view .form-grid { min-width: 0 !important; }
+.dlp-se-view-item { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.dlp-se-view-item > a { font-weight: 500; }
+.dlp-se-view-name,
+.dlp-se-view-wh {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dlp-se-view-name { color: var(--text-muted); font-size: var(--text-xs); }
+.dlp-se-view :is(.dlp-se-view-qty, .dlp-se-view-money) {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+}
+.dlp-se-view :is(.dlp-se-view-qty, .dlp-se-view-money) small { color: var(--text-muted); font-size: var(--text-xs); }
+.dlp-se-view .grid-heading-row .grid-static-col[data-fieldname="qty"],
+.dlp-se-view .grid-heading-row .grid-static-col[data-fieldname="amount"] { text-align: end; }
+.dlp-se-view .grid-body .grid-static-col { height: auto; min-height: 40px; }
+.dlp-se-view-wh { font-weight: 500; }
+
+@media (max-width: 767px) {
+	.dlp-se-view-head > .section-body { grid-template-columns: minmax(0, 1fr); }
+}

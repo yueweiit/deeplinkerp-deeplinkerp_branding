@@ -24,15 +24,52 @@ class SalesReceiptTests(unittest.TestCase):
 	def setUp(self):
 		install_native_throw(self)
 		install_request_state(self)
-		self.order = frappe._dict(doctype="Sales Order", name="SO-1", modified="v1", docstatus=1,
-			company="C", customer="CUSTOMER", currency="MXN", grand_total=100, advance_paid=10, status="To Deliver and Bill")
-		self.doc = NativeDraft(doctype="Payment Entry", name="PE-1", modified="p1", docstatus=0,
-			company="C", company_currency="MXN", party="CUSTOMER", party_type="Customer", payment_type="Receive", posting_date="2026-10-26",
-			paid_from="Debtors", paid_to="Bank", paid_from_account_currency="MXN", paid_to_account_currency="MXN",
-			paid_amount=20, received_amount=20, references=[frappe._dict(doctype="Payment Entry Reference",
-				reference_doctype="Sales Order", reference_name="SO-1", allocated_amount=20)],
-			unallocated_amount=0, difference_amount=0, deductions=[], mode_of_payment=None,
-			reference_no=None, reference_date=None, remarks=None, custom_remarks=0)
+		self.order = frappe._dict(
+			doctype="Sales Order",
+			name="SO-1",
+			modified="v1",
+			docstatus=1,
+			company="C",
+			customer="CUSTOMER",
+			currency="MXN",
+			grand_total=100,
+			advance_paid=10,
+			status="To Deliver and Bill",
+		)
+		self.doc = NativeDraft(
+			doctype="Payment Entry",
+			name="PE-1",
+			modified="p1",
+			docstatus=0,
+			company="C",
+			company_currency="MXN",
+			party="CUSTOMER",
+			party_type="Customer",
+			payment_type="Receive",
+			posting_date="2026-10-26",
+			paid_from="Debtors",
+			paid_to="Bank",
+			paid_from_account_currency="MXN",
+			paid_to_account_currency="MXN",
+			paid_amount=20,
+			received_amount=20,
+			references=[
+				frappe._dict(
+					doctype="Payment Entry Reference",
+					reference_doctype="Sales Order",
+					reference_name="SO-1",
+					allocated_amount=20,
+				)
+			],
+			unallocated_amount=0,
+			difference_amount=0,
+			deductions=[],
+			mode_of_payment=None,
+			reference_no=None,
+			reference_date=None,
+			remarks=None,
+			custom_remarks=0,
+		)
 		self.doc.has_permission = Mock(return_value=True)
 		self.doc.check_permission = Mock()
 		self.doc.insert = Mock(side_effect=lambda: self.doc.update(name="NEW-PE", modified="p2"))
@@ -40,42 +77,86 @@ class SalesReceiptTests(unittest.TestCase):
 		self.doc.submit = Mock(side_effect=lambda: self.doc.update(docstatus=1, modified="p3"))
 		self.doc.set_exchange_rate = Mock()
 		self.doc.set_amounts = Mock()
-		self.values = dict(amount="25.25", posting_date="2026-10-26", bank_account="Bank",
-			mode_of_payment="Bank Transfer", reference_no="REF", reference_date="2026-10-25", remarks="Receipt")
+		self.values = dict(
+			amount="25.25",
+			posting_date="2026-10-26",
+			bank_account="Bank",
+			mode_of_payment="Bank Transfer",
+			reference_no="REF",
+			reference_date="2026-10-25",
+			remarks="Receipt",
+		)
 		self.stack = self.enterContext(ExitStack())
 		self.stack.enter_context(patch.object(receipts, "_", side_effect=lambda value: value))
 		self.stack.enter_context(patch.object(frappe, "has_permission", return_value=True))
 		self.stack.enter_context(patch.object(frappe, "logger", return_value=Mock()))
-		self.stack.enter_context(patch.object(frappe, "get_system_settings", return_value="Banker's Rounding"))
+		self.stack.enter_context(
+			patch.object(frappe, "get_system_settings", return_value="Banker's Rounding")
+		)
 		self.stack.enter_context(patch("frappe.translate.get_all_translations", return_value={}))
 		self.stack.enter_context(patch("frappe.model.workflow.get_workflow_name", return_value=None))
-		self.read = self.stack.enter_context(patch.object(receipts.service, "_read", side_effect=self.read_doc))
+		self.read = self.stack.enter_context(
+			patch.object(receipts.service, "_read", side_effect=self.read_doc)
+		)
 		self.stack.enter_context(patch.object(receipts.service, "_current", side_effect=self.read_doc))
 		self.stack.enter_context(patch.object(receipts.service, "_require_fields"))
-		self.bank = self.stack.enter_context(patch.object(receipts.service, "_bank_account",
-			return_value=frappe._dict(name="Bank", account_currency="MXN", account_type="Bank")))
+		self.bank = self.stack.enter_context(
+			patch.object(
+				receipts.service,
+				"_bank_account",
+				return_value=frappe._dict(name="Bank", account_currency="MXN", account_type="Bank"),
+			)
+		)
 		self.fields = self.stack.enter_context(patch.object(receipts, "_fields"))
-		self.stack.enter_context(patch.object(receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(fields)))
+		self.stack.enter_context(
+			patch.object(receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(fields))
+		)
 		self.drafts = self.stack.enter_context(patch.object(receipts, "_drafts", return_value=[]))
 		self.mapper = self.stack.enter_context(patch.object(receipts, "_new_entry", return_value=self.doc))
 		self.bind = self.stack.enter_context(patch.object(receipts.files, "bind"))
 		self.stack.enter_context(patch.object(receipts.files, "list_attachments", return_value=[]))
-		self.kernel = self.stack.enter_context(patch.object(receipts.purchase_operation, "run",
-			side_effect=lambda request_id, payload, operation, replay, **kwargs: operation()))
-		self.stack.enter_context(patch("deeplinkerp_branding.services.purchase_repost_boundary.execution", return_value=nullcontext()))
+		self.kernel = self.stack.enter_context(
+			patch.object(
+				receipts.purchase_operation,
+				"run",
+				side_effect=lambda request_id, payload, operation, replay, **kwargs: operation(),
+			)
+		)
+		self.stack.enter_context(
+			patch(
+				"deeplinkerp_branding.services.purchase_repost_boundary.execution", return_value=nullcontext()
+			)
+		)
 
 	def read_doc(self, doctype, name, *args, **kwargs):
-		return self.order if doctype == "Sales Order" else self.doc if doctype == "Payment Entry" else frappe._dict(name=name)
+		return (
+			self.order
+			if doctype == "Sales Order"
+			else self.doc
+			if doctype == "Payment Entry"
+			else frappe._dict(name=name)
+		)
 
 	def save(self, **overrides):
-		args = dict(sales_order="SO-1", values=self.values, request_id="12345678-1234-1234-1234-123456789abc",
-			payment_entry="PE-1", expected_modified="p1", order_modified="v1")
+		args = dict(
+			sales_order="SO-1",
+			values=self.values,
+			request_id="12345678-1234-1234-1234-123456789abc",
+			payment_entry="PE-1",
+			expected_modified="p1",
+			order_modified="v1",
+		)
 		args.update(overrides)
 		return receipts.save_receipt_draft(**args)
 
 	def submit(self, **overrides):
-		args = dict(sales_order="SO-1", payment_entry="PE-1", expected_modified="p1", order_modified="v1",
-			request_id="12345678-1234-1234-1234-123456789abc")
+		args = dict(
+			sales_order="SO-1",
+			payment_entry="PE-1",
+			expected_modified="p1",
+			order_modified="v1",
+			request_id="12345678-1234-1234-1234-123456789abc",
+		)
 		args.update(overrides)
 		return receipts.submit_receipt(**args)
 
@@ -105,12 +186,20 @@ class SalesReceiptTests(unittest.TestCase):
 		self.doc.submit.assert_not_called()
 
 	def test_rounded_order_balance_matches_native_mapper_for_save_and_submit(self):
-		from erpnext.accounts.doctype.payment_entry.payment_entry import set_grand_total_and_outstanding_amount
+		from erpnext.accounts.doctype.payment_entry.payment_entry import (
+			set_grand_total_and_outstanding_amount,
+		)
 
 		for grand_total, rounded_total in ((99.60, 100), (100.40, 100), (99.60, 0)):
 			with self.subTest(grand_total=grand_total, rounded_total=rounded_total):
-				self.order.update(company_currency="MXN", grand_total=grand_total, base_grand_total=grand_total,
-					rounded_total=rounded_total, base_rounded_total=rounded_total, advance_paid=10)
+				self.order.update(
+					company_currency="MXN",
+					grand_total=grand_total,
+					base_grand_total=grand_total,
+					rounded_total=rounded_total,
+					base_rounded_total=rounded_total,
+					advance_paid=10,
+				)
 				_, remaining = set_grand_total_and_outstanding_amount(None, "Sales Order", "MXN", self.order)
 				self.doc.update(docstatus=0, modified="p1")
 				self.save(values={**self.values, "amount": str(remaining)})
@@ -118,8 +207,14 @@ class SalesReceiptTests(unittest.TestCase):
 				self.assertEqual(self.submit(expected_modified="p2")["document"]["docstatus"], 1)
 
 	def test_rounding_down_does_not_allow_allocation_above_native_remaining(self):
-		self.order.update(company_currency="MXN", grand_total=100.40, base_grand_total=100.40,
-			rounded_total=100, base_rounded_total=100, advance_paid=10)
+		self.order.update(
+			company_currency="MXN",
+			grand_total=100.40,
+			base_grand_total=100.40,
+			rounded_total=100,
+			base_rounded_total=100,
+			advance_paid=10,
+		)
 		with self.assertRaises(frappe.ValidationError):
 			self.save(values={**self.values, "amount": "90.01"})
 		self.doc.references[0].allocated_amount = 90.01
@@ -140,7 +235,11 @@ class SalesReceiptTests(unittest.TestCase):
 			with self.subTest(field=field), self.assertRaises(frappe.ValidationError):
 				self.submit(**{field: "old"})
 		self.doc.submit.assert_not_called()
-		self.doc.check_permission.side_effect = lambda permission: (_ for _ in ()).throw(frappe.PermissionError()) if permission == "submit" else None
+		self.doc.check_permission.side_effect = (
+			lambda permission: (_ for _ in ()).throw(frappe.PermissionError())
+			if permission == "submit"
+			else None
+		)
 		with self.assertRaises(frappe.PermissionError):
 			self.submit()
 		self.doc.submit.assert_not_called()
@@ -150,14 +249,26 @@ class SalesReceiptTests(unittest.TestCase):
 			self.submit()
 
 	def test_advanced_closed_submitted_and_foreign_order_receipts_cannot_submit(self):
-		for field, value in (("taxes", [frappe._dict()]), ("company_currency", "USD"), ("docstatus", 1),
-			("company", "OTHER"), ("party", "OTHER"), ("payment_type", "Pay")):
+		for field, value in (
+			("taxes", [frappe._dict()]),
+			("company_currency", "USD"),
+			("docstatus", 1),
+			("company", "OTHER"),
+			("party", "OTHER"),
+			("payment_type", "Pay"),
+		):
 			old = self.doc.get(field)
 			self.doc[field] = value
-			with self.subTest(field=field), self.assertRaises((frappe.ValidationError, frappe.PermissionError)):
+			with (
+				self.subTest(field=field),
+				self.assertRaises((frappe.ValidationError, frappe.PermissionError)),
+			):
 				self.submit()
 			self.doc[field] = old
-		with patch("frappe.model.workflow.get_workflow_name", return_value="Approval"), self.assertRaises(frappe.ValidationError):
+		with (
+			patch("frappe.model.workflow.get_workflow_name", return_value="Approval"),
+			self.assertRaises(frappe.ValidationError),
+		):
 			self.submit()
 		self.order.status = "On Hold"
 		with self.assertRaises(frappe.ValidationError):
@@ -166,10 +277,12 @@ class SalesReceiptTests(unittest.TestCase):
 
 	def test_submission_has_durable_replay_and_changed_state_requires_review_without_resubmitting(self):
 		from deeplinkerp_branding.tests.test_purchase_operation import AuditDatabase
+
 		db = AuditDatabase()
 		with (
 			patch.object(receipts.purchase_operation, "run", side_effect=NATIVE_RUN),
-			patch.object(frappe, "db", db), patch.object(frappe, "session", frappe._dict(user="QA")),
+			patch.object(frappe, "db", db),
+			patch.object(frappe, "session", frappe._dict(user="QA")),
 			patch.object(frappe, "get_doc", side_effect=db.audit),
 			patch("deeplinkerp_branding.services.purchase_consistency.bind_operation"),
 			patch("deeplinkerp_branding.services.purchase_consistency.check_registered"),
@@ -211,7 +324,10 @@ class SalesReceiptTests(unittest.TestCase):
 		self.doc.save.assert_called_once_with()
 		self.doc.insert.assert_not_called()
 		self.doc.submit.assert_not_called()
-		self.assertEqual((self.doc.received_amount, self.doc.paid_amount, self.doc.references[0].allocated_amount), (25.25, 25.25, 25.25))
+		self.assertEqual(
+			(self.doc.received_amount, self.doc.paid_amount, self.doc.references[0].allocated_amount),
+			(25.25, 25.25, 25.25),
+		)
 		self.assertEqual(self.doc.paid_from, "Debtors")
 		self.assertEqual((self.doc.custom_remarks, self.doc.remarks), (1, "Receipt"))
 		self.bank.assert_called_once_with("Bank", "C", "MXN", for_update=True)
@@ -258,7 +374,12 @@ class SalesReceiptTests(unittest.TestCase):
 		self.doc.check_permission.assert_called_with("write")
 
 	def test_order_payment_company_customer_direction_and_reference_are_enforced(self):
-		for field, value in (("company", "OTHER"), ("party", "OTHER"), ("party_type", "Supplier"), ("payment_type", "Pay")):
+		for field, value in (
+			("company", "OTHER"),
+			("party", "OTHER"),
+			("party_type", "Supplier"),
+			("payment_type", "Pay"),
+		):
 			old = self.doc[field]
 			self.doc[field] = value
 			with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
@@ -269,7 +390,11 @@ class SalesReceiptTests(unittest.TestCase):
 			self.save()
 
 	def test_foreign_currency_deductions_shared_allocations_and_workflow_use_advanced_form(self):
-		for field, value in (("paid_to_account_currency", "USD"), ("deductions", [frappe._dict()]), ("unallocated_amount", 1)):
+		for field, value in (
+			("paid_to_account_currency", "USD"),
+			("deductions", [frappe._dict()]),
+			("unallocated_amount", 1),
+		):
 			old = self.doc[field]
 			self.doc[field] = value
 			with self.subTest(field=field):
@@ -305,7 +430,12 @@ class SalesReceiptTests(unittest.TestCase):
 		self.bind.assert_not_called()
 
 	def test_invalid_payloads_and_nonfinite_amounts_are_rejected(self):
-		for value in ("not json", [], {**self.values, "company": "OTHER"}, *({**self.values, "amount": value} for value in ("NaN", "Infinity", "-1", "0", "garbage"))):
+		for value in (
+			"not json",
+			[],
+			{**self.values, "company": "OTHER"},
+			*({**self.values, "amount": value} for value in ("NaN", "Infinity", "-1", "0", "garbage")),
+		):
 			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
 				receipts._values(value)
 
@@ -343,6 +473,7 @@ class SalesReceiptTests(unittest.TestCase):
 		def run(request_id, payload, operation, replay, **kwargs):
 			with patch.object(receipts, "_payment", side_effect=frappe.PermissionError):
 				return replay({"name": "PE-1"})
+
 		self.kernel.side_effect = run
 		result = self.save()
 		self.assertTrue(result["failed"])
@@ -373,8 +504,10 @@ class SalesReceiptTests(unittest.TestCase):
 			("taxes", [frappe._dict(tax_amount=1, included_in_paid_amount=0)]),
 			("sales_taxes_and_charges_template", "TAX-TEMPLATE"),
 			("purchase_taxes_and_charges_template", "TAX-TEMPLATE"),
-			("apply_tds", 1), ("tax_withholding_category", "TDS"),
-			("tax_withholding_group", "GROUP"), ("tax_withholding_entries", [frappe._dict()]),
+			("apply_tds", 1),
+			("tax_withholding_category", "TDS"),
+			("tax_withholding_group", "GROUP"),
+			("tax_withholding_entries", [frappe._dict()]),
 			("override_tax_withholding_entries", 1),
 		):
 			self.doc[field] = value
@@ -387,11 +520,21 @@ class SalesReceiptTests(unittest.TestCase):
 		self.doc.set_amounts.assert_not_called()
 
 	def test_changed_account_clears_old_bank_identity_and_sets_actual_account_type(self):
-		self.doc.update(bank_account="OLD-BANK", bank="OLD", bank_account_no="SYNTHETIC-NUMBER", paid_to_account_type="Bank")
+		self.doc.update(
+			bank_account="OLD-BANK",
+			bank="OLD",
+			bank_account_no="SYNTHETIC-NUMBER",
+			paid_to_account_type="Bank",
+		)
 		self.bank.return_value = frappe._dict(name="Cash", account_type="Cash", account_currency="MXN")
 		self.save(values={**self.values, "bank_account": "Cash"})
-		self.assertEqual((self.doc.paid_to, self.doc.paid_to_account_type, self.doc.paid_to_account_currency), ("Cash", "Cash", "MXN"))
-		self.assertTrue(all(self.doc.get(field) is None for field in ("bank_account", "bank", "bank_account_no")))
+		self.assertEqual(
+			(self.doc.paid_to, self.doc.paid_to_account_type, self.doc.paid_to_account_currency),
+			("Cash", "Cash", "MXN"),
+		)
+		self.assertTrue(
+			all(self.doc.get(field) is None for field in ("bank_account", "bank", "bank_account_no"))
+		)
 
 	def test_new_mapping_clears_inherited_bank_identity_but_unchanged_existing_account_keeps_it(self):
 		self.doc.update(bank_account="BANK", bank="BANK-NAME", bank_account_no="SYNTHETIC-NUMBER")
@@ -405,11 +548,15 @@ class SalesReceiptTests(unittest.TestCase):
 	def test_read_only_optional_fields_are_preserved_and_cannot_be_changed(self):
 		self.doc.update(reference_no="OLD-REF", remarks="Generated description", custom_remarks=0)
 		denied = {"reference_no", "custom_remarks"}
+
 		def require_fields(doctype, fields, **kwargs):
 			if doctype == "Payment Entry" and set(fields) & denied:
 				raise frappe.PermissionError("field permission")
+
 		self.fields.side_effect = require_fields
-		with patch.object(receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(set(fields) - denied)):
+		with patch.object(
+			receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(set(fields) - denied)
+		):
 			projection = receipts.get_receipt_context("SO-1", "PE-1")
 			self.assertTrue({"amount", "posting_date", "bank_account"} <= set(projection["editable_fields"]))
 			self.assertNotIn("reference_no", projection["editable_fields"])
@@ -426,11 +573,15 @@ class SalesReceiptTests(unittest.TestCase):
 
 	def test_bank_dependency_field_permission_is_reflected_in_projection_and_enforced_on_write(self):
 		denied = {"bank_account_no"}
-		with patch.object(receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(set(fields) - denied)):
+		with patch.object(
+			receipts, "_editable_fields", side_effect=lambda doc, fields, *a: list(set(fields) - denied)
+		):
 			self.assertNotIn("bank_account", receipts.get_receipt_context("SO-1", "PE-1")["editable_fields"])
+
 		def require_fields(doctype, fields, **kwargs):
 			if set(fields) & denied:
 				raise frappe.PermissionError("bank field permission")
+
 		self.fields.side_effect = require_fields
 		self.bank.return_value = frappe._dict(name="Cash", account_type="Cash", account_currency="MXN")
 		with self.assertRaises(frappe.PermissionError):
@@ -441,7 +592,8 @@ class SalesReceiptTests(unittest.TestCase):
 		for args in (
 			{"values": {**self.values, "reference_date": "2026-02-31"}},
 			{"values": {**self.values, "posting_date": "2026-99-01"}},
-			{"values": "not-json"}, {"attachments": "not-json"},
+			{"values": "not-json"},
+			{"attachments": "not-json"},
 		):
 			with self.subTest(args=args):
 				result = self.save(**args)
@@ -456,7 +608,8 @@ class SalesReceiptTests(unittest.TestCase):
 		db = AuditDatabase()
 		with (
 			patch.object(receipts.purchase_operation, "run", side_effect=NATIVE_RUN),
-			patch.object(frappe, "db", db), patch.object(frappe, "session", frappe._dict(user="QA")),
+			patch.object(frappe, "db", db),
+			patch.object(frappe, "session", frappe._dict(user="QA")),
 			patch.object(frappe, "get_doc", side_effect=db.audit),
 			patch("deeplinkerp_branding.services.purchase_consistency.bind_operation"),
 			patch("deeplinkerp_branding.services.purchase_consistency.check_registered"),

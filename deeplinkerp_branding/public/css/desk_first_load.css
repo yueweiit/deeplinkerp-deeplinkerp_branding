@@ -1,0 +1,112 @@
+#body.dlp-first-load-active {
+	position: relative;
+}
+
+/* Keep layout measurements available to Frappe while the page initializes. */
+#body.dlp-first-load-active > .page-container {
+	position: absolute;
+	inset-inline: 0;
+	visibility: hidden !important;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dlp-desk-first-load {
+	padding: 16px max(var(--padding-md, 15px), 2%);
+	min-height: 330px;
+	color: var(--text-color);
+}
+
+.dlp-desk-first-load h1 {
+	font-size: var(--text-xl, 20px);
+	font-weight: var(--weight-semibold, 600);
+	margin: 0 0 20px;
+}
+
+.dlp-first-load-filters {
+	display: grid;
+	grid-template-columns: 2fr 1fr 1fr;
+	gap: 8px;
+	max-width: 560px;
+	margin-bottom: 14px;
+}
+
+.dlp-first-load-filters i {
+	display: block;
+	height: 30px;
+	border-radius: var(--border-radius, 6px);
+	background: var(--control-bg);
+}
+
+.dlp-first-load-table {
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius, 6px);
+}
+
+.dlp-first-load-table i {
+	display: block;
+	height: 38px;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.dlp-first-load-table i:first-child {
+	height: 32px;
+	background: var(--control-bg);
+}
+
+.dlp-first-load-table i:last-child {
+	border-bottom: 0;
+}
+
+.dlp-first-load-table i:not(:first-child)::before {
+	content: "";
+	display: block;
+	position: relative;
+	top: 13px;
+	margin-inline: 12px;
+	width: 45%;
+	height: 11px;
+	background: var(--control-bg);
+	border-radius: 4px;
+}
+
+.dlp-desk-first-load p {
+	color: var(--text-muted);
+	margin: 12px 0;
+}
+
+.dlp-desk-first-load [hidden] {
+	display: none !important;
+}
+
+.dlp-bu-search {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	padding: 8px;
+	border: 1px solid var(--border-color, #dedede);
+	border-radius: var(--border-radius-lg, 10px);
+	background: var(--fg-color, white);
+	color: var(--text-color, #262626);
+	box-shadow: var(--shadow-md, 0 6px 20px #0002);
+	font-size: var(--text-base, 14px);
+	z-index: 1100;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.dlp-bu-search > input { flex: none; width: 100%; }
+.dlp-bu-search [role=listbox] { overflow: auto; overscroll-behavior: contain; }
+.dlp-bu-search [role=option], .dlp-bu-search [role=status] {
+	padding: 9px;
+	border-radius: var(--border-radius, 6px);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.dlp-bu-search [role=option] { cursor: pointer; }
+.dlp-bu-search [role=option]:hover { background: var(--control-bg, #eee); }
+.dlp-bu-search [role=option].current { background: var(--subtle-accent, #e7f2ff); }
+.dlp-bu-search [aria-selected=true] { font-weight: 600; color: var(--blue-600, #1469cc); }
+.dlp-bu-search [role=status] { color: var(--text-muted, #696969); }

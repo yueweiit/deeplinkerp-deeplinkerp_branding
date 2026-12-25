@@ -68,13 +68,6 @@ jobs:
           node --check deeplinkerp_branding/deeplinkerp_branding/page/finished_goods_inventory_detail/finished_goods_inventory_detail.js
           node --check deeplinkerp_branding/deeplinkerp_branding/page/mold_inventory_detail/mold_inventory_detail.js
 
-      - name: Check navigation and purchase order extensions
-        run: |
-          node --test tests/*.test.js
-          for module in tests.test_interface_mode tests.test_boot_branding tests.test_interface_mode_metadata tests.test_purchase_order_assets tests.test_unified_purchase_release tests.test_joint_release_guards tests.test_host_maintenance_nginx tests.test_host_maintenance_control tests.test_historical_oa_company tests.test_procurement_navigation tests.test_procurement_release_metadata tests.test_operating_expense_contract tests.test_operating_expense_navigation tests.test_operating_expense_assets tests.test_operating_oa_source tests.test_operating_oa_only tests.test_purchase_source_contract tests.test_purchase_source_adaptation tests.test_dedicated_source_sync_host tests.test_compact_sales_service; do
-            python -m unittest -v "$module" || exit 1
-          done
-          bash -n deploy/production/deploy_unified_purchase.sh
 
       - name: Cache pip
         uses: actions/cache@v4
@@ -111,6 +104,12 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench get-app --branch "$ERPNEXT_RELEASE" erpnext https://github.com/frappe/erpnext
+          # Reproduce the one-line company freeze fix b0d56f2f48 documented in README.
+          # Only patch this exact upstream release inside the disposable test bench.
+          ledger=apps/erpnext/erpnext/accounts/general_ledger.py
+          echo "c2228231802b3d979043bc91f0819b7d9e884c72c32051659456cbbe32f91b84  $ledger" | sha256sum -c -
+          sed -i 's/check_freezing_date(gl_entries\[0\]\["posting_date"\], adv_adj)/check_freezing_date(gl_entries[0]["posting_date"], gl_entries[0]["company"], adv_adj=adv_adj)/' "$ledger"
+          echo "e66d7550cac63afab319823c53cbec8f9fc40d9d55097bf35489902a7ebbed52  $ledger" | sha256sum -c -
           # Exercise the real optional approval helpers without installing their schema.
           costing_source="$RUNNER_TEMP/overseas_costing"
           git clone --depth 1 --no-checkout --branch main https://github.com/yueweiit/deeplinkerp-overseas_costing.git "$costing_source"
@@ -127,6 +126,16 @@ jobs:
           bench build
         env:
           CI: 'Yes'
+
+      - name: Check navigation and purchase order extensions
+        run: |
+          ln -s "$HOME/frappe-bench/apps/frappe" ../frappe
+          ln -s "$HOME/frappe-bench/apps/erpnext" ../erpnext
+          node --test tests/*.test.js tests/*.test.cjs
+          for module in tests.test_interface_mode tests.test_boot_branding tests.test_interface_mode_metadata tests.test_purchase_order_assets tests.test_unified_purchase_release tests.test_joint_release_guards tests.test_host_maintenance_nginx tests.test_host_maintenance_control tests.test_historical_oa_company tests.test_procurement_navigation tests.test_procurement_release_metadata tests.test_operating_expense_contract tests.test_operating_expense_navigation tests.test_operating_expense_assets tests.test_operating_oa_source tests.test_operating_oa_only tests.test_purchase_source_contract tests.test_purchase_source_adaptation tests.test_dedicated_source_sync_host tests.test_compact_sales_service; do
+            python -m unittest -v "$module" || exit 1
+          done
+          bash -n deploy/production/deploy_unified_purchase.sh
 
       - name: Run Tests
         working-directory: /home/runner/frappe-bench

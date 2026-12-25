@@ -1,0 +1,49 @@
+/* Only Desk business tables. Keep native form grids, bordered tables and prints independent. */
+@media screen {
+	body {
+		--dlp-cell-rule: 1px solid var(--dark-border-color, var(--border-color));
+		--dlp-open-row: inset 3px 0 var(--blue-500);
+	}
+	[data-theme="dark"] body, body[data-theme="dark"] {
+		--dlp-cell-rule: 1px solid color-mix(in srgb, var(--text-color) 16%, var(--card-bg));
+	}
+
+	body .dlp-po-grid { --dlp-po-column-border: var(--dlp-cell-rule); }
+	/* The frozen sales action column already has its own leading border. */
+	.dlp-po-grid .dlp-po-grid-cell:has(+ [data-fieldname="dlp_actions"]) { border-right: 0; }
+	.inventory-detail table :is(th, td):not(:last-child) { border-inline-end: var(--dlp-cell-rule); }
+
+	/* Use a single trailing rule. A colspan for a detail region gets no internal rules. */
+	:is(
+		.sl-frame > table, .dlp-sourcing .src-table, .buy-track-scroll > table, .dlp-flow-table table,
+		.dlp-mr-table, .dlp-mv-table, .dlp-ap-line-table, .dlp-sales-items,
+		.product-bom-desk .table, .dlp-operating-company-overview table,
+		.fc-table, .cs-table, .em-table, .em-mapping-table, .cnaw-table, .mx-expenses table,
+		.bj-sync-table, .cash-journal-review .journal-review-grid table,
+		.ocw-purchase-table, .ocw-hierarchy-table, .ocw-profit-table, .ocw-batch-drawer-table
+	):not(.table-bordered) > :is(thead, tbody, tfoot) > tr > :is(td, th):not(:last-child) {
+		border-inline-end: var(--dlp-cell-rule);
+	}
+
+	.dlp-po-grid :is(.dlp-purchase-expand, .dlp-sales-expand)[aria-expanded="true"],
+	.dlp-mr-drill[aria-expanded="true"] > [aria-hidden] { color: var(--blue-500); }
+
+	.dlp-po-grid .list-row-container:has(> :is(.dlp-mr-inline, .dlp-sales-expanded, div.dlp-purchase-expanded))
+		> .dlp-po-grid-row > .dlp-po-grid-cell:first-child,
+	.dlp-mv-table tr:has(> td > [aria-expanded="true"]) > td:first-child {
+		box-shadow: var(--dlp-open-row);
+	}
+	.dlp-po-grid :is(.dlp-mr-inline, .dlp-sales-expanded, div.dlp-purchase-expanded),
+	.dlp-mv-table td.dlp-mv-expanded, .cf-assignment-list .cf-cash-table .cf-expanded > td {
+		background: var(--card-bg);
+		box-shadow: var(--dlp-open-row);
+	}
+	.dlp-po-grid .dlp-sales-expanded > .dlp-sales-items-scroll {
+		border: var(--dlp-cell-rule);
+		border-radius: var(--border-radius);
+	}
+	.dlp-po-grid .dlp-sales-items.dlp-sales-items-inline th { background: var(--highlight-color); }
+	:is(.dlp-sales-items, .dlp-ap-line-table, .dlp-flow-table table) > tbody > tr:hover {
+		background: var(--highlight-color);
+	}
+}

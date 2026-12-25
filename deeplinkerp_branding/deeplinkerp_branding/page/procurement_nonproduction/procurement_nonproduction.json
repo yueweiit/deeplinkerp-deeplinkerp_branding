@@ -1,0 +1,13 @@
+{
+ "doctype": "Page",
+ "name": "procurement-nonproduction",
+ "page_name": "procurement-nonproduction",
+ "module": "Deeplinkerp Branding",
+ "title": "非生产性采购",
+ "standard": "Yes",
+ "roles": [
+  {"role": "Desk User"},
+  {"role": "Purchase User"},
+  {"role": "Purchase Manager"}
+ ]
+}

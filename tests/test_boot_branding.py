@@ -1,10 +1,11 @@
 import copy
-import importlib
 import hashlib
-from pathlib import Path
+import importlib
+import json
 import sys
 import types
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 
@@ -71,9 +72,7 @@ class BootBrandingTest(unittest.TestCase):
 
 		def get_cached_doc(doctype, docname):
 			self.assertEqual(doctype, "User")
-			return types.SimpleNamespace(
-				get_blocked_modules=lambda: list(blocked_by_user.get(docname, []))
-			)
+			return types.SimpleNamespace(get_blocked_modules=lambda: list(blocked_by_user.get(docname, [])))
 
 		FAKE_FRAPPE.get_cached_doc = get_cached_doc
 
@@ -84,6 +83,42 @@ class BootBrandingTest(unittest.TestCase):
 			"module_app": {},
 			"workspace_sidebar_item": copy.deepcopy(workspace_sidebar_item or {}),
 		}
+
+	def test_pos_is_hidden_without_touching_invoice_access_or_shared_metadata(self):
+		invoice = {"link_type": "DocType", "link_to": "Sales Invoice"}
+		pos = [{"type": "Section Break", "label": "POS"}] + [
+			{"link_to": name, "label": "Caja"}
+			for name in (
+				"POS Settings",
+				"POS Opening Entry",
+				"POS Closing Entry",
+				"POS Profile",
+				"POS Invoice",
+				"POS Invoice Merge Log",
+				"point-of-sale",
+			)
+		]
+		cards = [{"type": "card", "data": {"card_name": name}} for name in ("Selling", "Point of Sale")]
+		for content in (cards, json.dumps(cards)):
+			boot = self.bootinfo(
+				[],
+				{
+					"selling": {"items": [invoice, *pos]},
+					"erpnext settings": {"items": [invoice, pos[1]]},
+				},
+			)
+			boot["workspaces"] = {"pages": [{"name": "Selling", "content": content}]}
+			boot["page_info"] = {"point-of-sale": {}}
+			shared = boot.copy()
+			before = copy.deepcopy(shared)
+			branding.apply_boot_branding(boot)
+			for sidebar in boot["workspace_sidebar_item"].values():
+				self.assertEqual(sidebar["items"], [invoice])
+			self.assertNotIn("point-of-sale", boot["page_info"])
+			shown = boot["workspaces"]["pages"][0]["content"]
+			self.assertEqual(json.loads(shown) if isinstance(shown, str) else shown, cards[:1])
+			for key in ("workspaces", "page_info", "workspace_sidebar_item"):
+				self.assertEqual(shared[key], before[key])
 
 	def test_regular_user_cannot_see_framework_settings_or_framework_children(self):
 		bootinfo = self.bootinfo(
@@ -231,9 +266,7 @@ class BootBrandingTest(unittest.TestCase):
 
 	def test_boot_includes_the_server_resolved_interface_mode(self):
 		FAKE_FRAPPE.db.company_default = "classic"
-		FAKE_FRAPPE.defaults.values[
-			("employee@example.com", "deeplinkerp_navigation_mode_override")
-		] = "dl"
+		FAKE_FRAPPE.defaults.values[("employee@example.com", "deeplinkerp_navigation_mode_override")] = "dl"
 		bootinfo = self.bootinfo([{"name": "Stock", "label": "Stock", "hidden": 0}])
 
 		branding.apply_boot_branding(bootinfo)
@@ -264,7 +297,9 @@ class BootBrandingTest(unittest.TestCase):
 		self.assertIn("deeplinkerp_interface_mode", bootinfo)
 		self.assertEqual(bootinfo["deeplinkerp_interface_mode"]["effective_mode"], "dl")
 
-	def test_purchase_page_code_versions_invalidate_only_two_native_page_caches_without_layout_or_writes(self):
+	def test_purchase_page_code_versions_invalidate_only_two_native_page_caches_without_layout_or_writes(
+		self,
+	):
 		bootinfo = self.bootinfo([])
 		bootinfo["page_info"] = {
 			"purchase-payables": {"modified": "native-ap-v1", "roles": ["Accounts User"]},
@@ -272,10 +307,17 @@ class BootBrandingTest(unittest.TestCase):
 			"operating-expenses": {"modified": "native-operating-v1", "roles": ["Accounts User"]},
 		}
 		previous = copy.deepcopy(bootinfo["page_info"])
-		with patch.object(FAKE_FRAPPE.db, "set_value", side_effect=AssertionError("boot must not write"), create=True):
+		with patch.object(
+			FAKE_FRAPPE.db, "set_value", side_effect=AssertionError("boot must not write"), create=True
+		):
 			branding.apply_boot_branding(bootinfo)
-		self.assertNotEqual(bootinfo["page_info"]["purchase-payables"]["modified"], previous["purchase-payables"]["modified"])
-		self.assertNotEqual(bootinfo["page_info"]["purchase-payment-records"]["modified"], previous["purchase-payment-records"]["modified"])
+		self.assertNotEqual(
+			bootinfo["page_info"]["purchase-payables"]["modified"], previous["purchase-payables"]["modified"]
+		)
+		self.assertNotEqual(
+			bootinfo["page_info"]["purchase-payment-records"]["modified"],
+			previous["purchase-payment-records"]["modified"],
+		)
 		self.assertEqual(bootinfo["page_info"]["operating-expenses"], previous["operating-expenses"])
 		self.assertEqual(bootinfo["page_info"]["purchase-payables"]["roles"], ["Accounts User"])
 		# Native Desk.sync_pages removes only _page:<name> whose modified changed.
@@ -284,10 +326,18 @@ class BootBrandingTest(unittest.TestCase):
 		for name, page in bootinfo["page_info"].items():
 			if previous[name]["modified"] != page["modified"]:
 				storage.pop("_page:" + name, None)
-		self.assertEqual(storage, {"_page:operating-expenses": "old-code", "dlp-list:site:finance:Purchase%20Invoice": "custom-layout"})
+		self.assertEqual(
+			storage,
+			{
+				"_page:operating-expenses": "old-code",
+				"dlp-list:site:finance:Purchase%20Invoice": "custom-layout",
+			},
+		)
 		versions = copy.deepcopy(bootinfo["page_info"])
 		branding.apply_boot_branding(bootinfo)
-		self.assertEqual(bootinfo["page_info"], versions, "unchanged code must not evict cached pages repeatedly")
+		self.assertEqual(
+			bootinfo["page_info"], versions, "unchanged code must not evict cached pages repeatedly"
+		)
 
 	def test_page_source_change_updates_only_its_hash_and_does_not_add_unauthorized_pages(self):
 		bootinfo = self.bootinfo([])
@@ -307,7 +357,10 @@ class BootBrandingTest(unittest.TestCase):
 		with patch.object(Path, "read_bytes", return_value=b"approved-code") as read:
 			for _ in range(2):
 				bootinfo = self.bootinfo([])
-				bootinfo["page_info"] = {name: {"modified": "native-v1"} for name in ("purchase-payables", "purchase-payment-records")}
+				bootinfo["page_info"] = {
+					name: {"modified": "native-v1"}
+					for name in ("purchase-payables", "purchase-payment-records")
+				}
 				branding.apply_boot_branding(bootinfo)
 		self.assertEqual(read.call_count, 3, "one AP source plus payment wrapper/adapter are process cached")
 

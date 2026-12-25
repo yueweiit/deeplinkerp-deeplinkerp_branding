@@ -6,12 +6,14 @@ import unittest
 from contextlib import nullcontext
 from copy import deepcopy
 from datetime import datetime
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
+
+from deeplinkerp_branding.tests.test_purchase_source_service import purchase_field_access
 
 
 class PurchaseSourceAdaptationRuntimeTests(unittest.TestCase):
 	def setUp(self):
+		self.enterContext(patch("frappe.translate.get_all_translations", return_value={}))
 		try:
 			self.runtime = importlib.import_module("deeplinkerp_branding.services.purchase_source_rules")
 		except ModuleNotFoundError:
@@ -48,6 +50,56 @@ class PurchaseSourceAdaptationRuntimeTests(unittest.TestCase):
 		):
 			with self.subTest(changes=changes), self.assertRaises(ValueError):
 				self.runtime.validate_existing_item(self.spec, {**self.item, **changes})
+
+	def test_preview_discards_wrong_payers_rule_and_blocks_conflicting_manual_confirmation(self):
+		service = self.runtime._service()
+		source = {
+			"version": "source",
+			"eligible": True,
+			"status": "COMPLETED",
+			"result": "agree",
+			"corp_id": "QA",
+			"process_code": service.contract.PROCESS_CODES[0],
+			"department": "采购",
+			"apply_date": "2026-10-07",
+			"schedule_date": "2026-10-08",
+			"region": "中国",
+			"currency": "CNY",
+			"requested_amount": "6",
+			"items": [{"item_code": "I", "qty": "2", "uom": "Nos", "rate": "3", "amount": "6"}],
+			service.contract.PURCHASING_SUBJECT_FIELD: {"status": "unique", "value": "Approval buyer"},
+		}
+		rule = {"company": "Other", "supplier": "Other vendor"}
+		db = Mock()
+		db.exists.return_value = None
+		with (
+			patch.object(self.runtime, "rule_for", return_value=rule),
+			patch.object(
+				self.runtime, "read_item", return_value={**self.item, "name": "I", "is_stock_item": 1}
+			),
+			patch.object(service.frappe, "db", db),
+			patch.object(service.frappe, "get_meta", return_value=Mock(has_field=lambda f: True)),
+			patch.object(service.frappe, "get_list", return_value=[{"name": "BUYER"}]),
+			patch.object(service, "_native", side_effect=lambda dt, name: service.frappe._dict(name=name)),
+		):
+			for confirmed in (None, "BUYER", "Manual buyer"):
+				with self.subTest(confirmed=confirmed):
+					doc = service.frappe._dict(
+						target_company=confirmed, custom_purchase_company_confirmed=bool(confirmed)
+					)
+					plan = self.runtime.preview(source, {}, doc=doc, draft_defaults=True)
+					self.assertEqual(
+						(plan["company"], plan["buyer_basis"], plan["rule"]),
+						("BUYER", "service_subject", None),
+					)
+					self.assertNotEqual(plan["supplier"], rule["supplier"])
+					if confirmed == "Manual buyer":
+						self.assertRegex("；".join(plan["blocking_reasons"]), "服务主体与采购公司不一致")
+					else:
+						self.assertEqual(plan["blocking_reasons"], [])
+					self.assertEqual(doc.target_company, confirmed)
+		self.assertNotIn("purchasing_company", source)
+		db.set_value.assert_not_called()
 
 	def test_alternate_purchase_unit_requires_an_explicit_positive_conversion(self):
 		for factor in (None, 0, -1):
@@ -148,29 +200,38 @@ class PurchaseSourceAdaptationRuntimeTests(unittest.TestCase):
 			self.runtime.ensure_items(plan)
 		new_doc.assert_not_called()
 
-	def test_pending_native_validation_rolls_back_new_items_before_returning_reason(self):
-		service = self.runtime._service()
-		self.assertTrue(
-			callable(getattr(service, "_create_adapted_order", None)), "来源自动建单尚未接入统一适配"
-		)
-		doc = dict(name="OA", purchase_order=None)
-		plan = dict(items=[self.spec], company="QA Company", blocking_reasons=[], preview_fingerprint="fp")
+	def test_unapproved_withdrawn_and_pre_window_sources_do_not_admit_a_new_demand(self):
+		from deeplinkerp_branding.services import procurement_sourcing_intake as intake
+
+		frappe = self.runtime.frappe
+		doc = frappe._dict(name="OA", purchase_order=None)
+		source = {
+			"version": "v1",
+			"eligible": True,
+			"status": "COMPLETED",
+			"result": "agree",
+			"apply_date": "2026-07-01",
+			"items": [self.spec],
+		}
+		db = Mock()
+		db.get_value.return_value = db.exists.return_value = None
 		with (
-			patch.object(self.runtime, "preview", return_value=plan),
-			patch.object(self.runtime, "ensure_items", return_value=[self.spec["item_code"]]),
-			patch(
-				"deeplinkerp_branding.services.purchase_repost_boundary.acquire", return_value=nullcontext()
-			),
-			patch.object(service, "_automatic_order", return_value=(None, "原生价格表待核对")),
-			patch.object(service.frappe, "db", Mock()) as db,
-			patch.object(service, "_insert_purchase_order") as insert,
+			patch.object(frappe, "db", db),
+			patch.object(frappe, "get_doc", return_value=doc),
+			patch.object(frappe, "new_doc") as new,
 		):
-			result = service._create_adapted_order(doc, dict(version="original"), {}, plan)
-		self.assertIsNone(result[0])
-		self.assertIn("价格表", result[1])
-		db.savepoint.assert_called_once()
-		db.rollback.assert_called_once_with(save_point=db.savepoint.call_args.args[0])
-		insert.assert_not_called()
+			for change in (
+				{"eligible": False, "status": "RUNNING", "result": ""},
+				{"eligible": False, "result": "refuse"},
+				{"deleted_at": "2026-10-15"},
+				{"out_of_scope": True},
+				{"apply_date": "2026-06-30"},
+			):
+				with self.subTest(change=change):
+					self.assertIsNone(intake.route_cached(doc, {**source, **change}))
+			new.assert_not_called()
+			db.set_value.assert_not_called()
+			db.commit.assert_not_called()
 
 	def test_rule_configuration_is_only_saved_after_current_preview_and_never_creates_items(self):
 		source = dict(corp_id="corp", process_code="p", region="中国", department="采购组", items=[{}])
@@ -225,63 +286,108 @@ class PurchaseSourceAdaptationRuntimeTests(unittest.TestCase):
 		self.assertEqual(old["version"], current["version"])
 		self.assertEqual(current["adaptation_context"]["originator_dept_id"], "original-dept")
 
-	def test_purchasing_user_gets_creation_token_from_full_evidence_before_redaction(self):
+	def test_read_only_detail_versions_use_full_evidence_before_cashier_redaction(self):
 		service = self.runtime._service()
-		source = dict(version="source", eligible=True, oa_identity=dict(process_instance_id="instance"))
-		evidence = dict(version="private-proof", paid_amount="10")
-		doc = service.frappe._dict(
+		frappe = service.frappe
+		source = {
+			"version": "source",
+			"apply_date": "2026-10-07",
+			"eligible": True,
+			"status": "COMPLETED",
+			"result": "agree",
+			"currency": "CNY",
+			"oa_identity": {"process_instance_id": "instance"},
+		}
+		doc = frappe._dict(
 			name="OA",
 			purchase_order=None,
+			target_company="Buyer",
+			custom_purchase_company_confirmed=1,
 			custom_purchase_source_json=json.dumps(source),
-			custom_cashier_payment_evidence=json.dumps(evidence),
+			has_permission=lambda action: True,
 		)
-		doc.has_permission = lambda action: True
-		seen = []
-
-		def project(doc, source, proof):
-			seen.append(proof)
-			return dict(preview_fingerprint="fp-" + str(proof.get("version")))
-
+		db = Mock()
+		db.exists.side_effect = lambda dt, name: dt == "DocType" and name == self.runtime.DOCTYPE
+		tokens = []
 		with (
 			patch.object(service, "_source", return_value=doc),
-			patch.object(
-				service,
-				"_role_projection",
-				return_value=dict(purchasing_company=None, buyer_company_proposal=None),
+			patch.object(frappe, "db", db),
+			patch.object(service, "_native", side_effect=lambda dt, name: frappe._dict(name=name)),
+			patch.object(frappe, "session", frappe._dict(user="buyer")),
+			patch.object(frappe, "get_roles", return_value=["Purchase User"]),
+			patch.object(frappe, "has_permission", return_value=True),
+			purchase_field_access(
+				header=("company", "supplier", "currency", "schedule_date", "items"),
+				rows=("item_code", "qty", "uom", "rate", "description"),
+				write=True,
 			),
-			patch.object(service, "_adaptation_preview", side_effect=project),
-			patch.object(service.frappe, "session", service.frappe._dict(user="buyer")),
-			patch.object(service.frappe, "get_roles", return_value=["Purchase User"]),
-			patch.object(service.frappe, "has_permission", return_value=True),
 			patch(
 				"deeplinkerp_branding.services.unified_purchase_service.cashier_evidence_readable",
 				return_value=False,
 			),
 		):
-			result = service.get_purchase_source_detail("OA")
-		self.assertEqual(seen[0]["version"], "private-proof")
-		self.assertEqual(result["cashier"]["payment_evidence_status"], "hidden")
-		self.assertEqual(
-			result["creation_version"],
-			service._version(source, evidence, dict(preview_fingerprint="fp-private-proof")),
-		)
+			for proof in ("private-proof-1", "private-proof-2"):
+				evidence = {"version": proof, "paid_amount": "75.25"}
+				doc[service.EVIDENCE_FIELD] = json.dumps(evidence)
+				detail = service.get_purchase_source_detail("OA")
+				self.assertEqual(detail["cashier"]["payment_evidence_status"], "hidden")
+				self.assertNotIn(proof, json.dumps(detail))
+				self.assertNotIn("75.25", json.dumps(detail))
+				self.assertEqual(detail["version"], service._version(source, evidence))
+				self.assertEqual(
+					detail["creation_version"], service._version(source, evidence, detail["adaptation"])
+				)
+				self.assertFalse(detail["can_create"])
+				self.assertFalse(detail["can_save_working"])
+				tokens.append((detail["creation_version"], detail["adaptation"]["preview_fingerprint"]))
+		self.assertNotEqual(tokens[0][0], tokens[1][0])
+		self.assertNotEqual(tokens[0][1], tokens[1][1])
+		db.set_value.assert_not_called()
 
-	def test_manual_item_adoption_only_includes_selected_original_items_and_company(self):
+	def test_linked_detail_reads_only_originally_adopted_items_without_readopting(self):
 		service = self.runtime._service()
-		self.assertTrue(callable(getattr(service, "_manual_adoption_plan", None)))
-		plan = dict(company="QA Company", items=[self.spec, {**self.spec, "item_code": "OTHER"}])
-		selected = [dict(item_code="OTHER", uom="Nos", qty="2", rate="10")]
-		self.assertEqual(
-			[r["item_code"] for r in service._manual_adoption_plan(plan, selected, "QA Company")["items"]],
-			["OTHER"],
+		frappe = service.frappe
+		source = {
+			"version": "source",
+			"eligible": True,
+			"items": [self.spec, {**self.spec, "item_code": "OTHER"}],
+		}
+		adopted = {
+			"company": "QA Company",
+			"items": [{"item_code": "OTHER", "uom": "Nos", "qty": "2", "rate": "10"}],
+		}
+		doc = frappe._dict(
+			name="OA",
+			purchase_order="PO-history",
+			target_company="QA Company",
+			custom_purchase_source_json=json.dumps(source),
+			has_permission=lambda action: True,
 		)
-		self.assertEqual(service._manual_adoption_plan(plan, selected, "Another Company")["items"], [])
+		doc[self.runtime.ADOPTION_FIELD] = json.dumps({"source_version": "source", "plan": adopted})
+		with (
+			patch.object(service, "_source", return_value=doc),
+			patch.object(frappe, "session", frappe._dict(user="Administrator")),
+			purchase_field_access(),
+			patch(
+				"deeplinkerp_branding.services.unified_purchase_service.cashier_evidence_readable",
+				return_value=False,
+			),
+			patch.object(frappe, "new_doc") as new,
+			patch.object(frappe, "db", Mock()) as db,
+		):
+			detail = service.get_purchase_source_detail("OA")
+		self.assertEqual(detail["purchase_order"], "PO-history")
+		self.assertEqual(detail["adopted_adaptation"], adopted)
 		self.assertEqual(
-			service._manual_adoption_plan(plan, [dict(item_code="REPLACEMENT", uom="Nos")], "QA Company")[
-				"items"
-			],
-			[],
+			[r["item_code"] for r in detail["source"]["items"]], [self.spec["item_code"], "OTHER"]
 		)
+		self.assertIsNone(detail["adaptation"])
+		self.assertIsNone(detail["sourcing_request"])
+		self.assertTrue(detail["can_write"])
+		self.assertFalse(detail["can_create"])
+		self.assertNotEqual(detail["recheck_version"], detail["version"])
+		new.assert_not_called()
+		db.set_value.assert_not_called()
 
 	def test_batch_preview_requires_cached_source_document_and_field_access(self):
 		service = self.runtime._service()

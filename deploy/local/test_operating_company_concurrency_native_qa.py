@@ -25,7 +25,12 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 		raw = json.loads(frappe.get_doc(service.SOURCE, "1001").source_json)
 		self.items = []
 		for name in self.names:
-			item = {**raw, "source_id": name, "source_company": "QA unknown company", "version": "qa-company-v1"}
+			item = {
+				**raw,
+				"source_id": name,
+				"source_company": "QA unknown company",
+				"version": "qa-company-v1",
+			}
 			self.items.append(item)
 			service._upsert(item, {})
 		settings = service._settings()
@@ -42,17 +47,32 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 			for name in self.names:
 				frappe.delete_doc(service.SOURCE, name, ignore_permissions=True)
 			settings = service._settings()
-			settings.update({key: self.settings.get(key) for key in (
-				"enabled", "company_mappings", "cursor", "until", "changed_since",
-				"last_sync_at", "last_error", "preview_fingerprint",
-			)})
+			settings.update(
+				{
+					key: self.settings.get(key)
+					for key in (
+						"enabled",
+						"company_mappings",
+						"cursor",
+						"until",
+						"changed_since",
+						"last_sync_at",
+						"last_error",
+						"preview_fingerprint",
+					)
+				}
+			)
 			service._save(settings)
 		frappe.db.commit()
 		self.assertEqual((frappe.db.count("GL Entry"), frappe.db.count("Payment Entry")), self.before)
 
 	def page(self, item=None):
-		return {"items": [copy.deepcopy(item or self.items[0])], "end": True,
-			"next_cursor": None, "until": "2026-10-10T00:00:00Z"}
+		return {
+			"items": [copy.deepcopy(item or self.items[0])],
+			"end": True,
+			"next_cursor": None,
+			"until": "2026-10-10T00:00:00Z",
+		}
 
 	def worker(self, function):
 		frappe.init(site="operating-expenses-qa.localhost", sites_path="/home/frappe/frappe-bench/sites")
@@ -86,7 +106,11 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 				saves.append(doc.name)
 			return run_method(doc, method, *args, **kwargs)
 
-		with patch.object(frappe.db, "sql", side_effect=observed_sql), patch.object(service, "_source_page", side_effect=remote), patch.object(Document, "run_method", new=saved):
+		with (
+			patch.object(frappe.db, "sql", side_effect=observed_sql),
+			patch.object(service, "_source_page", side_effect=remote),
+			patch.object(Document, "run_method", new=saved),
+		):
 			result = service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		self.assertEqual(result, {"source_id": self.names[0], "company": "QA Operating China"})
 		self.assertIn("tabSingles", locks[0])
@@ -104,7 +128,11 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 				self.assertTrue(manual_fetched.wait(10))
 			return self.page(item)
 
-		with patch.object(service, "_source_page", side_effect=remote), patch.object(service, "_source_mode", return_value="cashier"), ThreadPoolExecutor(max_workers=1) as pool:
+		with (
+			patch.object(service, "_source_page", side_effect=remote),
+			patch.object(service, "_source_mode", return_value="cashier"),
+			ThreadPoolExecutor(max_workers=1) as pool,
+		):
 			future = pool.submit(self.worker, service._sync_page)
 			self.assertTrue(sync_locked.wait(10))
 			try:
@@ -129,14 +157,27 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 				barrier.wait(timeout=10)
 			return self.page(items[params["source_id"]])
 
-		with patch.object(service, "_source_page", side_effect=remote), ThreadPoolExecutor(max_workers=2) as pool:
-			futures = [pool.submit(self.worker, lambda name=name: service.save_source_company(name, "QA Operating China", "qa-company-v1")) for name in self.names]
+		with (
+			patch.object(service, "_source_page", side_effect=remote),
+			ThreadPoolExecutor(max_workers=2) as pool,
+		):
+			futures = [
+				pool.submit(
+					self.worker,
+					lambda name=name: service.save_source_company(
+						name, "QA Operating China", "qa-company-v1"
+					),
+				)
+				for name in self.names
+			]
 			results = [future.result(timeout=20) for future in futures]
 		frappe.db.rollback()
 		maps = service._maps(service._settings())
 		for result in results:
 			self.assertEqual(maps["source:" + result["source_id"]], "QA Operating China")
-			self.assertEqual(frappe.db.get_value(service.SOURCE, result["source_id"], "company"), "QA Operating China")
+			self.assertEqual(
+				frappe.db.get_value(service.SOURCE, result["source_id"], "company"), "QA Operating China"
+			)
 
 	def test_postcondition_failure_rolls_back_company_and_mapping(self):
 		original = service._upsert
@@ -145,7 +186,10 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 			original(*args, **kwargs)
 			raise RuntimeError("synthetic failure after both writes")
 
-		with patch.object(service, "_source_page", return_value=self.page()), patch.object(service, "_upsert", side_effect=fail_after_save):
+		with (
+			patch.object(service, "_source_page", return_value=self.page()),
+			patch.object(service, "_upsert", side_effect=fail_after_save),
+		):
 			with self.assertRaisesRegex(RuntimeError, "synthetic failure"):
 				service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		self.assertFalse(frappe.db.get_value(service.SOURCE, self.names[0], "company"))
@@ -163,7 +207,10 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 				raise frappe.QueryDeadlockError(Exception(1213, "synthetic deadlock"))
 			return result
 
-		with patch.object(service, "_source_page", return_value=self.page()) as remote, patch.object(service, "_save", side_effect=deadlock_once):
+		with (
+			patch.object(service, "_source_page", return_value=self.page()) as remote,
+			patch.object(service, "_save", side_effect=deadlock_once),
+		):
 			result = service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		self.assertEqual(result["company"], "QA Operating China")
 		self.assertEqual(remote.call_count, 2)
@@ -171,7 +218,10 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 		self.assertEqual(service._maps(service._settings())["source:" + self.names[0]], result["company"])
 
 	def test_exhausted_deadlocks_leave_no_mapping_or_source_company(self):
-		with patch.object(service, "_source_page", return_value=self.page()) as remote, patch.object(service, "_save", side_effect=frappe.QueryDeadlockError("synthetic conflict")):
+		with (
+			patch.object(service, "_source_page", return_value=self.page()) as remote,
+			patch.object(service, "_save", side_effect=frappe.QueryDeadlockError("synthetic conflict")),
+		):
 			with self.assertRaisesRegex(frappe.ValidationError, "法律公司未保存"):
 				service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		self.assertEqual(remote.call_count, 3)
@@ -207,7 +257,10 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 				frappe.db.set_value(service.SOURCE, doc.name, "company", "QA Operating Mexico")
 			return result
 
-		with patch.object(service, "_source_page", return_value=self.page()), patch.object(service, "_save", side_effect=corrupt):
+		with (
+			patch.object(service, "_source_page", return_value=self.page()),
+			patch.object(service, "_save", side_effect=corrupt),
+		):
 			with self.assertRaisesRegex(frappe.ValidationError, "保存结果不一致"):
 				service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		self.assertFalse(frappe.db.get_value(service.SOURCE, self.names[0], "company"))
@@ -220,7 +273,12 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 		self.assertEqual(service._maps(service._settings())["source:" + self.names[0]], "QA Operating China")
 
 	def test_denied_manager_does_not_fetch_source_or_retry(self):
-		with patch.object(service, "_manager", side_effect=frappe.PermissionError("synthetic denied")) as permission, patch.object(service, "_source_page") as remote:
+		with (
+			patch.object(
+				service, "_manager", side_effect=frappe.PermissionError("synthetic denied")
+			) as permission,
+			patch.object(service, "_source_page") as remote,
+		):
 			with self.assertRaises(frappe.PermissionError):
 				service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 		permission.assert_called_once()
@@ -228,14 +286,24 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 
 	def test_existing_financial_confirmation_rejects_company_change(self):
 		original = frappe.db.get_value
-		for doctype in (service.MAPPING, service.EVENT, "Operating Expense Takeover", "Operating Expense Payment"):
+		for doctype in (
+			service.MAPPING,
+			service.EVENT,
+			"Operating Expense Takeover",
+			"Operating Expense Payment",
+		):
 			with self.subTest(doctype=doctype):
+
 				def existing(kind, *args, **kwargs):
 					if kind == doctype:
 						self.assertTrue(kwargs.get("for_update"))
 						return "confirmed-id"
 					return original(kind, *args, **kwargs)
-				with patch.object(service, "_source_page", return_value=self.page()), patch.object(frappe.db, "get_value", side_effect=existing):
+
+				with (
+					patch.object(service, "_source_page", return_value=self.page()),
+					patch.object(frappe.db, "get_value", side_effect=existing),
+				):
 					with self.assertRaisesRegex(frappe.ValidationError, "已有财务确认"):
 						service.save_source_company(self.names[0], "QA Operating China", "qa-company-v1")
 				self.assertFalse(frappe.db.get_value(service.SOURCE, self.names[0], "company"))
@@ -244,8 +312,14 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 		def confirm():
 			service._source(self.names[0], write=True)
 			with service.managed_write():
-				frappe.get_doc({"doctype": service.MAPPING, "source": self.names[0],
-					"company": "QA Operating Mexico", "mapping_json": "{}"}).insert(ignore_permissions=True)
+				frappe.get_doc(
+					{
+						"doctype": service.MAPPING,
+						"source": self.names[0],
+						"company": "QA Operating Mexico",
+						"mapping_json": "{}",
+					}
+				).insert(ignore_permissions=True)
 
 		def remote(params):
 			with ThreadPoolExecutor(max_workers=1) as pool:
@@ -269,8 +343,12 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 			frappe.db.commit()
 
 	def test_changed_source_credential_during_fetch_blocks_company_save(self):
-		token_key = {"doctype": service.SETTINGS, "name": service.SETTINGS,
-			"fieldname": "api_token", "encrypted": 1}
+		token_key = {
+			"doctype": service.SETTINGS,
+			"name": service.SETTINGS,
+			"fieldname": "api_token",
+			"encrypted": 1,
+		}
 		original_token = frappe.db.get_value("__Auth", token_key, "password", order_by=None)
 
 		def rotate():
@@ -294,8 +372,10 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 		finally:
 			frappe.db.rollback()
 			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
-			frappe.db.sql("UPDATE __Auth SET password=%s WHERE doctype=%s AND name=%s AND fieldname='api_token' AND encrypted=1",
-				(original_token, service.SETTINGS, service.SETTINGS))
+			frappe.db.sql(
+				"UPDATE __Auth SET password=%s WHERE doctype=%s AND name=%s AND fieldname='api_token' AND encrypted=1",
+				(original_token, service.SETTINGS, service.SETTINGS),
+			)
 			frappe.db.commit()
 
 	def test_stale_source_is_not_retried_and_manual_company_survives_sync(self):
@@ -309,7 +389,9 @@ class OperatingCompanyConcurrencyQA(unittest.TestCase):
 
 
 def run():
-	result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(OperatingCompanyConcurrencyQA))
+	result = unittest.TextTestRunner(verbosity=2).run(
+		unittest.defaultTestLoader.loadTestsFromTestCase(OperatingCompanyConcurrencyQA)
+	)
 	if not result.wasSuccessful():
 		raise AssertionError("Legal-company native regression failed")
 	return {"tests": result.testsRun, "failures": 0, "errors": 0}

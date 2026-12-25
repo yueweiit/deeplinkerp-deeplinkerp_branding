@@ -34,9 +34,44 @@
 .inventory-detail .id-table-wrap {
   border: 1px solid var(--id-border);
   border-radius: 8px;
-  max-height: var(--dlp-inventory-result-max-height, calc(100vh - 250px));
-  overflow: auto;
+  overflow-x: auto;
 }
+
+.page-form.id-inventory-filters {
+  display: block;
+  margin-inline: 0;
+}
+
+.id-filter-main,
+.id-filter-extra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.id-filter-main > .frappe-control,
+.id-filter-extra > .frappe-control,
+.id-filter-actions > .frappe-control {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  padding-inline: 0;
+  margin: 0;
+}
+
+.id-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.id-filter-more { margin-top: 6px; }
+.id-filter-more summary { width: fit-content; cursor: pointer; }
+.id-filter-more[open] .id-filter-extra { margin-top: 8px; }
+.id-filter-label { display: block; margin-bottom: 4px; color: var(--text-muted); font-size: var(--text-xs); }
+.inventory-detail .id-pager { flex-wrap: wrap; }
+.inventory-detail .id-pager > [data-fieldname="page_length"] { width: 90px; margin: 0 auto 0 0; padding: 0; }
 
 .inventory-detail table {
   border-collapse: separate;
@@ -187,8 +222,49 @@
   .inventory-detail {
     padding: 8px;
   }
-
-  .inventory-detail .id-table-wrap {
-    max-height: var(--dlp-inventory-result-max-height, calc(100vh - 230px));
-  }
 }
+
+.inventory-detail table.id-flat-stock { min-width: 790px; }
+.inventory-detail .id-stock-sku { width: 17%; }
+.inventory-detail .id-stock-product { width: 16%; }
+.inventory-detail .id-stock-model { width: 18%; }
+.inventory-detail .id-stock-color { width: 9%; }
+.inventory-detail .id-stock-warehouse { width: 22%; }
+.inventory-detail .id-stock-location { width: 11%; }
+.inventory-detail .id-stock-quantity { width: 7%; }
+.inventory-detail .id-stock-code { display: flex; align-items: center; gap: 8px; }
+.inventory-detail .id-stock-code input { flex: none; margin: 0; }
+.inventory-detail .id-stock-compact { display: none; }
+.inventory-detail .id-flat-stock .id-location-cell { padding: 0; }
+.inventory-detail .id-location-edit {
+	background: transparent;
+	border: 0;
+	border-radius: 5px;
+	color: inherit;
+	display: block;
+	min-height: 38px;
+	padding: 8px 10px;
+	text-align: start;
+	width: 100%;
+}
+.inventory-detail .id-location-edit:hover { background: var(--control-bg); }
+.inventory-detail .id-location-edit:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 580px) and (pointer: coarse) {
+	.inventory-detail table.id-flat-stock { min-width: 0; }
+	.inventory-detail .id-flat-stock .id-stock-field { display: none; }
+	.inventory-detail .id-flat-stock :is(th, td) { padding-inline: 6px; }
+	.inventory-detail .id-stock-sku { width: auto; }
+	.inventory-detail .id-stock-warehouse { width: 25%; }
+	.inventory-detail .id-stock-location { width: 21%; }
+	.inventory-detail .id-stock-quantity { width: 56px; }
+	.inventory-detail .id-stock-code a { min-width: 0; overflow-wrap: anywhere; }
+	.inventory-detail .id-stock-compact { color: var(--id-muted); display: block; font-size: var(--text-xs, 12px); font-weight: 400; }
+	.inventory-detail .id-location-edit { min-height: 44px; padding-inline: 6px; }
+}
+.id-bom-table { overflow-x: auto; }
+.id-bom-table th, .id-bom-table td { vertical-align: top; }
+.id-bom-table details { min-width: 6rem; }
+.id-bom-table details ul { margin: 6px 0 0; padding-left: 16px; }
+.id-bom-table small { display: block; color: var(--text-muted); }
+.id-bom-version { margin-bottom: 8px; }

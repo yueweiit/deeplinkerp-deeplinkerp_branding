@@ -7,9 +7,6 @@ Redis is deliberately absent from this authority. External writes cannot join it
 
 from __future__ import annotations
 
-from frappe import _
-
-
 import hashlib
 import json
 import re
@@ -19,6 +16,7 @@ from copy import deepcopy
 from datetime import UTC, datetime, timezone
 
 import frappe
+from frappe import _
 
 SERVICE = "DeepLinkERP native procurement"
 _active = ContextVar("purchase_operation", default=None)

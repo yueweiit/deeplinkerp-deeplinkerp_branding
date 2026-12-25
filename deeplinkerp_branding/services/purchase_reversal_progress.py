@@ -6,9 +6,6 @@ acceptance scope, protected progress and the final read-only business proof.
 
 from __future__ import annotations
 
-from frappe import _ as _i18n
-
-
 import json
 import uuid
 from contextlib import contextmanager
@@ -17,9 +14,11 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timezone
 
 import frappe
+from frappe import _ as _i18n
 
 from . import purchase_operation as operation
 from . import purchase_repost_boundary as boundary
+from .purchase_native_intent import ACTIVITY_INDEX
 
 STAGES = ("waiting_inventory", "recalculating", "verifying", "completed", "failed")
 _accepting = ContextVar("purchase_reversal_acceptance", default=None)
@@ -108,6 +107,7 @@ def _load(name, *, lock=True):
 		],
 		as_dict=True,
 		for_update=lock,
+		limit=2,
 	)
 	if len(rows) != 1 or rows[0].integration_request_service != operation.SERVICE:
 		_reject()
@@ -368,24 +368,25 @@ def public(context, progress):
 
 @frappe.whitelist()
 @boundary.procurement_entry
-def get_progress(doctype, name):
+def get_progress(doctype: str, name: str):
 	if doctype not in boundary.PENDING_TYPES:
 		_reject("purchase_reversal_source_invalid")
 	source = frappe.get_doc(doctype, name, for_update=False)
 	_permission(source, "read")
 	operation_id = source.get(boundary.POINTER)
 	if not operation_id:
-		rows = frappe.db.get_values(
-			"Integration Request",
-			{
-				"integration_request_service": operation.SERVICE,
-				"reference_doctype": doctype,
-				"reference_docname": name,
-			},
-			["name", "output"],
-			as_dict=True,
-			order_by="creation desc",
-			limit=1,
+		# ORDER BY ... LIMIT 1 otherwise scans the entire creation index on a miss.
+		request = frappe.qb.DocType("Integration Request")
+		rows = (
+			frappe.qb.from_(request)
+			.force_index(ACTIVITY_INDEX)
+			.select(request.name, request.output)
+			.where(request.integration_request_service == operation.SERVICE)
+			.where(request.reference_doctype == doctype)
+			.where(request.reference_docname == name)
+			.orderby(request.creation, order=frappe.qb.desc)
+			.limit(1)
+			.run(as_dict=True)
 		)
 		if not rows or not json.loads(rows[0].output or "{}").get("generation"):
 			return None

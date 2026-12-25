@@ -157,6 +157,15 @@ def _canonical(doc, *, opaque=False):
 	)
 	if doc.doctype in ("Purchase Order", "Purchase Receipt", "Material Request"):
 		allowed.add(status_boundary)
+	if doc.doctype == "Delivery Note":
+		# This mixin only locks the linked orders before delegating to native _save.
+		allowed.add("crm_integration.crm_integration.shipment_statement.ShipmentLockMixin")
+	if doc.doctype in ("Delivery Note", "Sales Invoice"):
+		# Reads the producer for source-order validation; does not implement ledger or cancellation methods.
+		allowed.add("deeplinkerp_branding.services.factory_posting.FactoryPostingReference")
+	if doc.doctype == "Stock Entry":
+		# StockIssuePrint changes print headings and titles, not stock writes.
+		allowed.add("deeplinkerp_branding.services.stock_entry_print.StockIssuePrint")
 	if frappe.get_hooks("override_doctype_class", {}).get(doc.doctype):
 		_reject("原生控制器已被替换")
 	extension_paths = frappe.get_hooks("extend_doctype_class", {}).get(doc.doctype, [])
@@ -354,8 +363,10 @@ class _Collector:
 			location = self.warehouses[warehouse] = service._read(
 				"Warehouse", warehouse, {"company", "is_group", "disabled"}
 			)
-		if location.company != self.company or location.is_group or (
-			location.disabled and not self.allow_disabled_warehouses
+		if (
+			location.company != self.company
+			or location.is_group
+			or (location.disabled and not self.allow_disabled_warehouses)
 		):
 			_reject("仓库公司或状态不一致")
 		pair = StockPair(item_code, warehouse)
@@ -939,7 +950,12 @@ def collect_cancellation_scope(persisted_doc) -> ReversalScope:
 
 
 def collect_boundary_scope(
-	doc, *, current=False, stock_entry_lifecycle=True, opaque=False, budget=None,
+	doc,
+	*,
+	current=False,
+	stock_entry_lifecycle=True,
+	opaque=False,
+	budget=None,
 	allow_disabled_warehouses=False,
 ):
 	"""Internal ordinary native write footprint; NOT a new cancellation API.
@@ -996,7 +1012,10 @@ def collect_repost_pair_scope(task, *, allow_disabled_warehouses=False):
 		return ReversalScope(task.company, anchor, (StockPair(task.item_code, task.warehouse),), (), ())
 	root = service._read(rows[0].voucher_type, rows[0].voucher_no)
 	collector = _Collector(
-		root, current=True, boundary_gate=True, allow_disabled_warehouses=allow_disabled_warehouses,
+		root,
+		current=True,
+		boundary_gate=True,
+		allow_disabled_warehouses=allow_disabled_warehouses,
 	)
 	collector.add_pair(task.item_code, task.warehouse, anchor)
 	collector.consume(rows, propagate=True)

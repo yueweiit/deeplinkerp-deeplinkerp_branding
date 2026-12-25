@@ -65,6 +65,29 @@ def ensure_inventory_trace_fields() -> dict:
 	return {"ok": True, "doctypes": list(fields)}
 
 
+def ensure_bom_printing_field() -> None:
+	import frappe
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	from .services.inventory_bom_lookup import PRINTING_FIELD
+
+	if frappe.db.exists("DocType", "BOM"):
+		create_custom_fields(
+			{
+				"BOM": [
+					{
+						"fieldname": PRINTING_FIELD,
+						"label": "是否打印",
+						"fieldtype": "Select",
+						"options": "\nYes\nNo",
+						"insert_after": "routing",
+						"allow_on_submit": 1,
+					}
+				]
+			}
+		)
+
+
 def ensure_stock_sidebar_inventory_pages() -> dict:
 	try:
 		import frappe
@@ -85,24 +108,17 @@ def ensure_stock_sidebar_inventory_pages() -> dict:
 		limit_page_length=0,
 	)
 	sidebar_name = next(
-		(
-			row.name for row in sidebars
-			if not row.for_user and row.name == "Stock"
-		),
+		(row.name for row in sidebars if not row.for_user and row.name == "Stock"),
 		None,
 	) or next(
-		(
-			row.name for row in sidebars
-			if not row.for_user and (row.module == "Stock" or row.title == "库存")
-		),
+		(row.name for row in sidebars if not row.for_user and (row.module == "Stock" or row.title == "库存")),
 		None,
 	)
 	if not sidebar_name:
 		return {"ok": False, "message": "未找到库存 Workspace Sidebar。"}
 
 	private_names = [
-		row.name for row in sidebars
-		if row.for_user and row.name == f"{sidebar_name}-{row.for_user}"
+		row.name for row in sidebars if row.for_user and row.name == f"{sidebar_name}-{row.for_user}"
 	]
 	updated = []
 	for name in [sidebar_name, *private_names]:
@@ -167,9 +183,27 @@ def upsert_stock_sidebar_inventory_pages(sidebar) -> bool:
 
 	for target in targets:
 		items.remove(target)
+	operations = []
+	for doctype in ("Material Request", "Stock Entry"):
+		link = next(
+			(
+				row
+				for row in items
+				if row.type == "Link"
+				and row.link_type == "DocType"
+				and row.link_to == doctype
+				and not any(getattr(row, key, None) for key in ("child", "filters", "route_options"))
+			),
+			None,
+		)
+		if link is not None:
+			items.remove(link)
+			operations.append(link)
+	targets = operations + targets
 	bin = next(
 		(
-			row for row in items
+			row
+			for row in items
 			if getattr(row, "link_type", None) == "DocType" and getattr(row, "link_to", None) == "Bin"
 		),
 		None,
@@ -187,7 +221,8 @@ def upsert_stock_sidebar_inventory_pages(sidebar) -> bool:
 	if top_index < 0:
 		top_index = next(
 			(
-				index for index, row in enumerate(items)
+				index
+				for index, row in enumerate(items)
 				if getattr(row, "link_type", None) == "Workspace" and getattr(row, "link_to", None) == "Stock"
 			),
 			-1,
@@ -198,7 +233,8 @@ def upsert_stock_sidebar_inventory_pages(sidebar) -> bool:
 	if bin:
 		report_index = next(
 			(
-				index for index, row in enumerate(items)
+				index
+				for index, row in enumerate(items)
 				if getattr(row, "link_to", None) == "Stock Projected Qty"
 			),
 			-1,
@@ -206,7 +242,8 @@ def upsert_stock_sidebar_inventory_pages(sidebar) -> bool:
 		if report_index < 0:
 			report_index = next(
 				(
-					index for index, row in enumerate(items)
+					index
+					for index, row in enumerate(items)
 					if getattr(row, "type", None) == "Section Break"
 					and getattr(row, "label", None) in {"Reports", "报表"}
 				),
@@ -224,7 +261,34 @@ def upsert_stock_sidebar_inventory_pages(sidebar) -> bool:
 	return changed
 
 
+def ensure_verified_pick_field() -> None:
+	import frappe
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	if frappe.db.exists("DocType", "Material Request Item"):
+		create_custom_fields(
+			{
+				"Material Request Item": [
+					{
+						"fieldname": "custom_verified_pick_warehouse",
+						"label": "Verified Picking Location",
+						"fieldtype": "Link",
+						"options": "Warehouse",
+						"insert_after": "warehouse",
+						"read_only": 1,
+						"hidden": 1,
+						"no_copy": 1,
+						"allow_on_submit": 1,
+						"print_hide": 1,
+					}
+				]
+			}
+		)
+
+
 def install_inventory_capability() -> None:
+	ensure_bom_printing_field()
+	ensure_verified_pick_field()
 	ensure_inventory_trace_fields()
 	ensure_stock_sidebar_inventory_pages()
 

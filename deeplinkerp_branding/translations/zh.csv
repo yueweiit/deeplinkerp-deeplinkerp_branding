@@ -1,4 +1,109 @@
 DeepLinkERP Interface Settings,DeepLinkERP 界面设置
+Expected text.,请填写文本。
+我负责的,我负责的
+采购经办人,采购经办人
+贸易商品,贸易商品
+未指定,未指定
+已指定,已指定
+{0}（规则推荐）,{0}（规则推荐）
+不限,不限
+排除,排除
+只看,只看
+应用筛选,应用筛选
+可多选；排除任一类型会隐藏含该类型的整张订单。,可多选；排除任一类型会隐藏含该类型的整张订单。
+采购类型,采购类型
+设备与工程,设备与工程
+委外加工,委外加工
+生产性采购,生产性采购
+非生产性采购,非生产性采购
+服务采购,服务采购
+混合采购,混合采购
+其他采购,其他采购
+清空,清空
+全部采购类型,全部采购类型
+Approve the purchase demand before recording or selecting a quotation.,请先批准采购需求，再录入或选择报价。
+Choose approve or return for this purchase demand.,请选择批准或退回采购需求。
+The demand has changed. Open its current revision before approving.,采购需求已变更，请打开最新版再审批。
+Revise the original application before changing its purchase demand.,请先核对并修改原申请。
+Revise a demand or resubmit one that was returned.,请修改需求后提交，或重新提交已退回的需求。
+This DingTalk request is archived or already has a purchase order.,这张钉钉申请已归档或已有关联采购订单。
+The original purchase application must be approved before payment.,付款前须确认原采购申请已获批准。
+Use the goods requisition for physical goods only. Separate services before quoting.,货物需求只办理实物。请将委外加工和其他服务分开后再报价。
+The original purchase demand changed. Open it again before continuing.,原采购需求已变更，请重新打开后再接续。
+Confirm the original service company before continuing this requisition.,请先核对原审批的服务主体。
+The original purchase demand changed. Check the DingTalk approval before proceeding.,原采购需求已变更，请先核对钉钉审批。
+Continue this DingTalk requisition through its ERP purchasing request.,这张钉钉单已由 ERP 采购需求接续，请在对应需求上操作。
+Select an already submitted supplier quotation.,请选择已提交的供应商报价。
+This purchase demand already has a review or a supplier quotation.,此需求已送审或已有供应商报价。
+"Complete the purchase purpose, materials, quantities and units.",请补全采购用途、物料、数量和单位。
+The quotation specification does not match the purchase demand.,报价规格与采购需求不符。
+The demand has changed. Open its current revision before quoting.,采购需求已变更，请打开最新版再录报价。
+A supplier quotation changed after submission. Reopen and submit the selection again.,提交后供应商报价有变更。请重新打开选商并提交审批。
+Conflicting supplemental line keys.,补录明细的行标识冲突。
+The lead time differs from the native supplier quotation.,交期与供应商报价单不一致。
+The native transaction restarted. Retry the complete sourcing action.,事务已重新开始，请重新执行本次采购操作。
+The sourcing request is no longer eligible.,这份采购需求已失效。
+This operation ID was already used with different request data.,本次操作已用其他内容提交，请刷新后核对。
+This quotation line already belongs to another demand line.,此报价行已关联另一条采购明细。
+This supplemental line key was already used with different demand data.,这条补录行已保存过不同内容，请刷新后核对。
+Missing or invalid sourcing text.,采购需求文字为空或无效。
+Invalid number: {0},数值无效：{0}
+Use a valid ISO date.,日期请用年-月-日格式。
+Invalid sourcing rows.,采购需求明细无效。
+Duplicate source line key.,来源明细行重复了。
+Enter an item or item description.,请填写物料或物料说明。
+Select an enabled purchasable item and unit.,请选择可采购的有效物料和单位。
+Lead days must be a whole number.,交期天数必须为整数。
+The selected offer is expired or superseded.,选中的报价已过期或已被替换。
+"Select an active, confirmed supplier.",请选择已确认且启用的供应商。
+Select an enabled currency.,请选择已启用的币种。
+Unknown sourcing line or offer.,找不到这条采购明细或报价。
+Resolve the company and demand lines before submitting.,请先补全公司和采购明细再提交。
+Select an offer for every line.,请为每条明细选定一份报价。
+This quotation line already belongs to a purchase order.,此报价行已用于采购订单。
+This quotation line already belongs to a sourcing offer.,此报价行已关联另一份报价。
+The native supplier quotation does not match the selected terms.,供应商报价单与选定的条件不一致。
+The quoted item does not belong to this supplier quotation.,报价明细不属于这张供应商报价单。
+Cannot submit unselected lines on a supplier quotation.,报价单中有未选定的行，不能提交。
+Submitting this quotation would write master prices. Select an already submitted supplier quotation.,提交此报价将改写价目表，请选择已提交的供应商报价。
+An ERP buying exchange rate is required.,请先在 ERP 维护采购汇率。
+Invalid material request warehouse.,物料需求的仓库无效。
+The item or unit differs from the approved offer.,物料或单位与已批准的报价不一致。
+The native quantity or price differs from the approved offer.,单据上的数量或价格与已批准的报价不一致。
+The native amount or discount differs from the approved offer.,单据金额或折扣与已批准的报价不一致。
+Unapproved discounts or charges on a sourcing document.,采购单据含有未经批准的折扣或费用。
+Provide both the native quotation and its item row.,请同时指定原供应商报价单和对应明细行。
+This offer belongs to another line.,这份报价属于另一条明细。
+Choose Approve or Reject.,请选择通过或退回。
+The submitted selection changed. Submit a new selection.,已提交的选商结果发生变化，请重新提交。
+There is no frozen selection to reopen.,当前没有可重新打开的已锁定选商结果。
+This selection is frozen. Reopen it to start a new approval.,选商结果已锁定，请先重新打开再发起审批。
+Invalid sourcing queue filters.,采购需求筛选条件无效。
+Invalid source eligibility.,来源状态无效。
+No confirmed outstanding purchase demand or verified stock shortage.,没有已确认的待采购数量或缺料。
+Material demand changed. Confirm the shortage again before proceeding.,物料需求已变更，请重新确认缺料。
+"Confirm an open, submitted Material Request.",请选择已提交且未关闭的物料需求。
+This Material Request does not represent a confirmed shortage.,此物料需求没有已确认的缺料。
+A frozen selection or native material request cannot be corrected.,不能修改已锁定的选商或物料需求原单。
+A confirmed source company cannot be reassigned.,不能更改已确认的来源公司。
+Supplemental lines require an OA source with no structured lines.,只有原审批没有明细行时才能补录明细。
+Invalid sourcing correction.,采购需求的更正内容无效。
+The original source quantity cannot be replaced.,不能覆盖来源单据已有的数量。
+Choose a known item and a unique supplemental line.,请选择已有物料，补录明细行不能重复。
+Inconsistent sourcing order links.,采购需求与订单的关联不一致。
+Only an independently approved selection can create purchase order drafts.,必须由另一位采购经理批准选商，才能生成采购订单草稿。
+The selection changed after approval.,选商结果在审批后发生了变化。
+The selected supplier quotation must be submitted.,选中的供应商报价单尚未提交。
+The native order differs from the approved group.,订单与已批准的选商明细不一致。
+The native order lost its approved quotation link.,订单与已批准报价的关联缺失。
+Sourcing order links are not installed.,采购需求与订单的关联尚未启用。
+A sourcing request cannot be attached from the purchase order.,不能从采购订单直接指定采购需求。
+Do not amend a sourced order without a new authorized sourcing request.,修改这类订单前，需重新发起选商审批。
+Create this order through its approved sourcing request.,请从已批准的采购需求生成此订单。
+A sourced purchase order must retain its original identity.,不能更改或删除已关联采购需求的订单编号。
+Purchase order terms differ from the approved sourcing record.,采购订单条件与已批准的选商记录不一致。
+This sourcing request is frozen.,此采购需求已锁定。
+The original application already has a purchase order.,来源申请已有关联采购订单。
 Default Interface Mode,公司默认界面模式
 classic,经典模式
 dl,DL 模式
@@ -77,6 +182,7 @@ ERP 客户编码,ERP 客户编码
 数量,数量
 列设置,列设置
 已交付,已交付
+部分交付,部分交付
 待尾款确认,待尾款确认
 品目编码,品目编码
 品项名,品项名
@@ -131,6 +237,11 @@ CRM / ERP 订单号,CRM / ERP 订单号
 待财务审核,待财务审核
 Pending financial approval,待财务审核
 已放行生产,已放行生产
+财务已放行,财务已放行
+正在核对冲销状态，请稍候。,正在核对冲销状态，请稍候。
+已出库,已出库
+部分出库,部分出库
+找不到这张单据。,找不到这张单据。
 财务审核状态,财务审核状态
 全部审核状态,全部审核状态
 交付状态,交付状态
@@ -146,6 +257,15 @@ Excel 共享文本索引不符合预期。,Excel 共享文本索引不符合预�
 物料库存明细,物料库存明细
 半成品库存明细,半成品库存明细
 成品库存明细,成品库存明细
+更多筛选,更多筛选
+库存分类,库存分类
+注塑件 · 黑 TPU / 白 PC,注塑件 · 黑 TPU / 白 PC
+喷油 PC,喷油 PC
+ABS 及配件,ABS 及配件
+组装成品,组装成品
+待核编码,待核编码
+无法核实 MES 工序，请稍后重试。,无法核实 MES 工序，请稍后重试。
+请选择有效的库存分类。,请选择有效的库存分类。
 模具库存明细,模具库存明细
 库存库位明细,库存库位明细
 分类库存明细,分类库存明细
@@ -191,12 +311,17 @@ BOM 用料状态读取失败，请刷新页面后重试。,BOM 用料状态读�
 下级物料组,下级物料组
 物料编码/名称,物料编码/名称
 只看有库存,只看有库存
+只看常用物料,只看常用物料
 每页行数,每页行数
 每页行数必须是 {0} 到 {1} 的整数。,每页行数必须是 {0} 到 {1} 的整数。
 每页行数必须是 1 到 2500 的整数。,每页行数必须是 1 到 2500 的整数。
 筛选,筛选
 清除筛选,清除筛选
 切换公司将清空已选物料，是否继续？,切换公司将清空已选物料，是否继续？
+业务单元,业务单元
+请选择业务单元。,请选择业务单元。
+本分类暂无可用仓库。,本分类暂无可用仓库。
+切换业务单元或仓库将清空已选物料，是否继续？,切换业务单元或仓库将清空已选物料，是否继续？
 已选物料 ({0}),已选物料 ({0})
 新建物料,新建物料
 MES 物料简称,MES 物料简称
@@ -1596,6 +1721,708 @@ Configuration help,配置说明,Permission assignment
 库存重算的总账子任务未完整创建，请核查后重试,库存重算的总账子任务未完整创建，请核查后重试
 
 AI Model Settings,AI 模型设置
-MES 已驳回,MES 已驳回
-查看拦截原因,查看拦截原因
-其中 {0} 单金额为零,其中 {0} 单金额为零
+
+Issue Order Number,订单号
+Material Issue Printout,物料出库单
+Stock Issue,出库单
+本次入库数量,本次入库数量
+登记实收 0 件,登记实收 0 件
+系统打印设置由管理员维护，请返回单据进行打印。,系统打印设置由管理员维护，请返回单据进行打印。
+型号待维护,型号待维护
+库位待核,库位待核
+库位待核 {0},库位待核 {0}
+查看 {0} 的库位,查看 {0} 的库位
+{0} 个产品型号 · 当前 {1} 组,{0} 个产品型号 · 当前 {1} 组
+按产品查用料,按产品查用料
+手机型号 / SKU,手机型号 / SKU
+产品 SKU,产品 SKU
+物料清单版本,物料清单版本
+用料层级,用料层级
+底层物料,底层物料
+直接用料,直接用料
+查找 SKU,查找 SKU
+请选择产品 SKU。,请选择产品 SKU。
+没有匹配的产品 SKU。,没有匹配的产品 SKU。
+请选择产品系列，或输入手机型号或 SKU。,请选择产品系列，或输入手机型号或 SKU。
+请选择产品 SKU，或输入更具体的型号。,请选择产品 SKU，或输入更具体的型号。
+墨西哥 BOM 待维护,墨西哥 BOM 待维护
+请选择物料清单版本。,请选择物料清单版本。
+子 BOM 待核对，当前显示直接用料。,子 BOM 待核对，当前显示直接用料。
+BOM 产出量待维护。,BOM 产出量待维护。
+没有可见的用料记录。,没有可见的用料记录。
+每单位用量,每单位用量
+无可见库位,无可见库位
+非库存物料,非库存物料
+{0} 个库位,{0} 个库位
+单位待核对,单位待核对
+没有权限查看产品用料库存。,没有权限查看产品用料库存。
+没有权限查看所选产品。,没有权限查看所选产品。
+没有权限查看所选物料清单。,没有权限查看所选物料清单。
+不支持的物料清单视图。,不支持的物料清单视图。
+是否打印,是否打印
+打印,打印
+不打印,不打印
+请选择是否打印。,请选择是否打印。
+所选打印条件没有已确认的 BOM。,所选打印条件没有已确认的 BOM。
+工艺路线,工艺路线
+请选择是否打印或工艺路线。,请选择是否打印或工艺路线。
+MES 路线用料,MES 路线用料
+暂时无法读取 MES 用料，请稍后重试。,暂时无法读取 MES 用料，请稍后重试。
+ERP 无物料档案,ERP 无物料档案
+MES 配方待核对。,MES 配方待核对。
+编辑库位,编辑库位
+编辑 {0} 的库位,编辑 {0} 的库位
+查看库位库存,查看库位库存
+库位已保存,库位已保存
+后续入库默认使用所选库位。,后续入库默认使用所选库位。
+库存余额已变化，请刷新后重试。,库存余额已变化，请刷新后重试。
+库存余额或库位已变化，请刷新后重试。,库存余额或库位已变化，请刷新后重试。
+库存明细调整库位,库存明细调整库位
+没有该库位的操作权限。,没有该库位的操作权限。
+物料不属于当前库存分类。,物料不属于当前库存分类。
+请选择不同的目标库位。,请选择不同的目标库位。
+来源库位的库存余额与库存流水不一致。,来源库位的库存余额与库存流水不一致。
+More Movement Types,更多类型
+Movement Product and Code,产品 / 物料编码
+Movement Model and Specification,型号 / 规格
+Stock at Source,来源现存
+Stock at Destination,目标现存
+Transfer Quantity,调拨数量
+Receipt Quantity,入库数量
+Issue Quantity,出库数量
+Source Location,来源库位
+Select Source Location,选择库位
+Default Source Warehouse (Optional),默认来源仓（选填）
+"Paste item code and quantity, or add a source location column before quantity.",请粘贴物料编码和数量，或在数量前加一列来源库位。
+Estimated Stock at Destination,预计调入后库存
+Estimated Stock after Receipt,预计库存
+Estimated Stock after Issue,预计出库后库存
+Movement Total,本单合计
+Add Item to Movement,添加物料
+Add multiple,批量添加
+Current Stock {0},当前 {0}
+部分已发料,部分已发料
+已批准,已批准
+待处理,待处理
+领料申请,领料申请
+查看原始字段,查看原始字段
+收起原始字段,收起原始字段
+MES 生产订单,MES 生产订单
+MES 生产单号,MES 生产单号
+这张生产订单的领料申请,这张生产订单的领料申请
+尚未生成 ERP 单据,尚未生成 ERP 单据
+生产订单待核对,生产订单待核对
+通用补料,通用补料
+已关联,已关联
+MES 暂不可用,MES 暂不可用
+MES 生产订单暂时无法读取，请重试,MES 生产订单暂时无法读取，请重试
+产品系列编码,产品系列编码
+生产工序,生产工序
+整单计划产量,整单计划产量
+产量单位,产量单位
+计划完成日期,计划完成日期
+待发数量,待发数量
+发料库位,发料库位
+生产单关联,生产单关联
+本次发料明细,本次发料明细
+型号用途,型号用途
+单据编号与来源,单据编号与来源
+库位库存,库位库存
+本次分摊用量,本次分摊用量
+用料单位,用料单位
+订单明细数量,订单明细数量
+手机型号,手机型号
+成品编码,成品编码
+收起物料,收起物料
+展开全部 {0} 行物料,展开全部 {0} 行物料
+物料读取失败，重试,物料读取失败，重试
+搜索 ODT、产品、物料或型号,搜索 ODT、产品、物料或型号
+筛选本单物料、型号或库位,筛选本单物料、型号或库位
+没有匹配的物料行,没有匹配的物料行
+搜索失败，请重试,搜索失败，请重试
+注塑 ABS 部件前盖,注塑 ABS 部件前盖
+注塑 ABS 部件后盖,注塑 ABS 部件后盖
+注塑 PC 部件,注塑 PC 部件
+注塑 TPU 部件,注塑 TPU 部件
+组装和打包,组装和打包
+单位核对,单位核对
+请核对单位换算,请核对单位换算
+正在读取…,正在读取…
+重试,重试
+黑色,黑色
+橙色,橙色
+原料TPU,原料TPU
+消耗品,消耗品
+未分类,未分类
+原料申请,原料申请
+半成品申请,半成品申请
+申请类别,申请类别
+申请日期,申请日期
+需求日期,需求日期
+MES申请号,MES申请号
+ERP申请号,ERP申请号
+状态,状态
+备料清单,备料清单
+备料状态,备料状态
+库位账存充足,库位账存充足
+库位库存不足,库位库存不足
+待定位,待定位
+超出负责范围,超出负责范围
+库存待核,库存待核
+已发完,已发完
+按物料,按物料
+按库位,按库位
+物料编码数,物料编码数
+待定位项,待定位项
+分摊,分摊
+查看,查看
+见明细,见明细
+{0} 个编码,{0} 个编码
+{0} 等 {1} 类,{0} 等 {1} 类
+{0} 项{1},{0} 项{1}
+每类 {0},每类 {0}
+共用 · {0} 个型号,共用 · {0} 个型号
+{0} 种颜色,{0} 种颜色
+其他有库存的库位,其他有库存的库位
+第 {0} 行请选择实际发料库位。,第 {0} 行请选择实际发料库位。
+覆盖型号,覆盖型号
+Verified Picking Location,已核实发料库位
+确认发料库位,确认发料库位
+核对单位换算,核对单位换算
+联系库位负责人,联系库位负责人
+未查到库位库存,未查到库位库存
+核实可发数量,核实可发数量
+库存够发,库存够发
+发料提示,发料提示
+需确认库位的行数,需确认库位的行数
+未显示发料库位,未显示发料库位
+未匹配到 MES 生产订单,未匹配到 MES 生产订单
+{0}（1 行）,{0}（1 行）
+{0}（{1} 行）,{0}（{1} 行）
+请确认对应的 MES 补料记录,请确认对应的 MES 补料记录
+请确认消耗记录的所属公司,请确认消耗记录的所属公司
+Stock Before Receipt,入库前库存
+搜索库存,搜索库存
+Basic Item Details,基本资料
+Item Properties,物料属性
+Other Identifiers,其他标识
+Purchase and Overseas Cost,采购与海外成本
+不支持的库存筛选条件。,不支持的库存筛选条件。
+Picking Request No,需求单号
+成品明细,成品明细
+分组计划用量,分组计划用量
+未分配,未分配
+查看依据,查看依据,Material Request picking evidence
+Stock movements,物料移动,Stock movement
+New receipt,新建入库,Stock movement
+New issue,新建出库,Stock movement
+New transfer,新建调拨,Stock movement
+Other types,其他类型,Stock movement
+All movements,全部记录,Stock movement
+To process,待办草稿,Stock movement
+Posted movements,已过账,Stock movement
+Cancelled movements,已取消,Stock movement
+Draft,草稿,Stock movement
+Posted,已过账,Stock movement
+Cancelled,已取消,Stock movement
+By document,按单据,Stock movement
+By item line,按物料行,Stock movement
+Movement type,移动类型,Stock movement
+Item code,物料编码,Stock movement
+Material,物料名称,Stock movement
+Specification / color,规格 / 颜色,Stock movement
+Quantity,数量,Stock movement
+Unit,单位,Stock movement
+Source warehouse,发料仓,Stock movement
+Source location,发料库位,Stock movement
+Destination warehouse,收料仓,Stock movement
+Destination location,收料库位,Stock movement
+Select destination location,请选择收料库位,Stock movement
+Status,状态,Stock movement
+Movement date,移动日期,Stock movement
+Receipt date,入库日期,Stock movement
+Issue date,出库日期,Stock movement
+Transfer date,调拨日期,Stock movement
+Movement date from,移动日期（起）,Stock movement
+Movement date to,移动日期（止）,Stock movement
+Action,操作,Stock movement
+Previous,上一页,Stock movement
+Next,下一页,Stock movement
+Search,搜索,Stock movement
+"Item, model, document or location",物料、型号、单号或库位,Stock movement
+Warehouse,仓库,Stock movement
+All types,全部类型,Stock movement
+Receipts,入库,Stock movement
+Issues,出库,Stock movement
+Transfers,调拨,Stock movement
+Other,其他,Stock movement
+More filters,更多筛选,Stock movement
+Clear filters,清除筛选,Stock movement
+Document origin,单据来源,Stock movement
+All origins,全部来源,Stock movement
+Warehouse entry,仓库直接办理,Stock movement
+Material request,领料需求,Stock movement
+MES receipt,MES 入库,Stock movement
+Company,企业,Supplier
+External Supplier,外部供应商,Supplier
+Internal Supplier,内部供应商,Supplier
+Company,公司,Stock movement
+End date must not precede start date,结束日期不能早于开始日期,Stock movement
+Cannot load movements. Refresh to retry.,未能读取物料移动，请刷新重试。,Stock movement
+Details,明细,Stock movement
+Process,办理,Stock movement
+No matching movements,没有符合条件的物料移动,Stock movement
+documents,张单据,Stock movement
+item lines,行物料,Stock movement
+Quantities are document totals,单据视图显示整单数量,Stock movement
+Loading,正在读取…,Stock movement
+Collapse,收起,Stock movement
+Item lines,物料明细,Stock movement
+Open document,打开单据,Stock movement
+Linked documents,关联单据,Stock movement
+Issue order,发料订单号,Stock movement
+Sales order,销售订单,Stock movement
+Work order,生产工单,Stock movement
+MES receipt number,MES 入库编号,Stock movement
+MES callback,MES 回传,Stock movement
+Awaiting submission,待提交,Stock movement
+No Record,无回传记录,Stock movement
+Pending,待确认,Stock movement
+Failed,回传失败,Stock movement
+Success,已回传,Stock movement
+Unavailable,暂时无法读取,Stock movement
+Standard list,标准列表,Stock movement
+Receipt,入库,Stock movement
+Issue,出库,Stock movement
+Transfer,调拨,Stock movement
+Save draft,保存草稿,Stock movement
+Register receipt,确认入库,Stock movement
+Register issue,确认出库,Stock movement
+Register transfer,确认调拨,Stock movement
+Movement details,移动明细,Stock movement
+Movement time,移动时间,Stock movement
+Document number,单号,Stock movement
+Add one row,添加一行,Stock movement
+Select destination warehouse,请选择收料仓,Stock movement
+No separate location,不分库位,Stock movement
+Select company first,请先选择公司,Stock movement
+Could not set warehouse or location,无法选定仓库或库位，请重试,Stock movement
+Checking stock,查询库存中…,Stock movement
+Cannot read stock,库存查询失败,Stock movement
+Stock not accessible,无法查看库存,Stock movement
+No available warehouses,该公司没有可选仓库,Stock movement
+Cannot load warehouses,无法读取仓库，请重试,Stock movement
+Default issue warehouse,默认发料仓,Stock movement
+Default receipt warehouse,默认收料仓,Stock movement
+Clear default warehouse,清除默认仓,Stock movement
+Select source warehouse,请选择发料仓,Stock movement
+Select source location,请选择发料库位,Stock movement
+Row {0}: select the issue warehouse.,第 {0} 行：请选择发料仓。,Stock movement
+Row {0}: select the issue location.,第 {0} 行：请选择发料库位。,Stock movement
+Row {0}: select the receipt warehouse.,第 {0} 行：请选择收料仓。,Stock movement
+Row {0}: select the receipt location.,第 {0} 行：请选择收料库位。,Stock movement
+Match Approval,匹配审批
+Confirm Match,确认关联
+Unlink Approval,取消关联
+No matching approval found.,未找到匹配的审批。
+Cashier Handling Date,出纳办理日期
+Archived Payment Date,归档回单日期
+Payment Date,付款日期
+This approval match is no longer available. Refresh the journal and choose again.,该审批关联已变化，请刷新日记账后重新选择。
+Use the journal approval matching action to change the link.,请通过日记账的审批匹配操作修改关联。
+Unlink the approval before changing the matched bank details.,请先取消审批关联，再修改流水信息。
+钉钉审批号,钉钉审批号
+打开钉钉原审批,打开钉钉原审批
+缺少可核对的钉钉原审批关联,缺少可核对的钉钉原审批关联
+采购内容,采购内容
+待核对事项,待核对事项
+去核对,去核对
+供应商待确认,供应商待确认
+订单 / 审批 / 供应商 / 物料,订单 / 审批 / 供应商 / 物料
+应付进度,应付进度
+按物流收货,按物流收货
+登记收货,登记收货
+物流批次或审批号,物流批次或审批号
+查关联订单,查关联订单
+追加采购订单,追加采购订单
+查订单,查订单
+核对本次收货,核对本次收货
+每次最多选择 100 张采购订单,每次最多选择 100 张采购订单
+请输入物流编号或采购订单号,请输入物流编号或采购订单号
+没有找到已关联订单，可以按订单号追加,没有找到已关联订单，可以按订单号追加
+没有符合条件的订单,没有符合条件的订单
+只显示前 100 张，请缩小查询范围,只显示前 100 张，请缩小查询范围
+请填写本次收货的物流编号,请填写本次收货的物流编号
+这个审批号有多个物流批次，请按具体批次号查询,这个审批号有多个物流批次，请按具体批次号查询
+按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。,按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。
+每张所选采购订单都必须有实收数量；未到货的订单请取消勾选,每张所选采购订单都必须有实收数量；未到货的订单请取消勾选
+按物流收货时请逐行核对本次数量；不收的行填 0,按物流收货时请逐行核对本次数量；不收的行填 0
+每张单据至少需要一行大于零的数量,每张单据至少需要一行大于零的数量
+请填写有效数量；不收该行请填 0,请填写有效数量；不收该行请填 0
+本次数量小于此单位可记录的精度,本次数量小于此单位可记录的精度
+订购物料与服务,订购物料与服务
+订购数量,订购数量
+入库明细,入库明细
+应付明细,应付明细
+查看原单,查看原单
+返回业务明细,返回业务明细
+关联进度不可见，请核对权限或刷新,关联进度不可见，请核对权限或刷新
+查看核对提示,查看核对提示
+待收货数量,待收货数量
+待收货,待收货
+部分收货,部分收货
+已收齐,已收齐
+部分已建应付,部分已建应付
+已全额建应付,已全额建应付
+待建应付,待建应付
+应付草稿,应付草稿
+应付进度不可见,应付进度不可见
+已收货%,已收货%
+本次入库,本次入库
+本次入库金额,本次入库金额
+本次计费数量,本次计费数量
+来源采购订单,来源采购订单
+关联采购入库,关联采购入库
+关联采购应付,关联采购应付
+来源单据,来源单据
+创建采购应付,创建采购应付
+供应商发票号,供应商发票号
+到期日,到期日
+应付单号 / 发票号 / 来源单据,应付单号 / 发票号 / 来源单据
+没有采购入库记录,没有采购入库记录
+登记本票物流到货,登记本票物流到货
+暂无关联单据,暂无关联单据
+请填写有效的物流编号,请填写有效的物流编号
+已有入库草稿未关联本票物流，请先核对原草稿,已有入库草稿未关联本票物流，请先核对原草稿
+本票已有草稿,本票已有草稿
+请先保存原单，再办理后续操作,请先保存原单，再办理后续操作
+当前账号没有收料仓权限，请联系仓库管理员,当前账号没有收料仓权限，请联系仓库管理员
+本票物流已有入库，请先打开关联入库单核对,本票物流已有入库，请先打开关联入库单核对
+物流批次,物流批次
+运单号 / 批次号 / 审批号,运单号 / 批次号 / 审批号
+编号对应多个物流批次，请按具体批次号查询或手动选单,编号对应多个物流批次，请按具体批次号查询或手动选单
+Import Bank Statement,导入银行流水
+Batch Match Approvals,批量匹配钉钉审批
+Approval Match Preview,钉钉审批匹配预览
+Bank Statement (.xlsx),银行流水（.xlsx）
+"Include the transaction date, bank reference and income or expense amount.",请包含交易日期、银行流水号及收入或支出金额。
+Reading bank statement…,正在读取银行流水…
+Preparing approval matches…,正在按规则匹配审批…
+Could not preview the bank statement.,无法预览银行流水。
+Could not prepare approval matches. Close the preview and try again.,无法生成审批匹配预览。请关闭后重试。
+Rules Uncertain,规则未确定
+Matched by Rules,规则已匹配
+Already Linked,已关联
+Bank Transactions,银行入账
+Possible duplicate or conflicting bank reference,可能重复，或银行流水号与已录信息冲突
+Insufficient matching evidence,匹配依据不足
+Bank receipt,银行收入
+Approval data is unavailable,无法读取审批资料
+AI preselected,AI 高置信 · 已预选
+Manually selected,已手动改选
+Left blank,留空
+Payment also suggested for another transaction,同一付款也匹配到其他流水
+Match Results,匹配结果
+AI is reviewing uncertain matches…,AI 正在分析未确定的流水…
+AI suggestions are unavailable. You can still choose approvals.,AI 建议暂不可用，可以手动选择。
+AI could not review every transaction. You can choose the remaining approvals.,部分流水未完成 AI 分析，可以手动选择。
+New bank rows: {0},新增流水 {0} 笔
+Approvals to link: {0},关联审批 {0} 笔
+Approvals left blank: {0},审批留空 {0} 笔
+Bank rows skipped: {0},跳过流水 {0} 笔
+Confirm Bank Import,确认导入并保存关联
+Confirm Batch Match,确认本批关联
+No bank transactions in the selected period.,所选期间没有银行流水。
+Select approval {0},选用审批 {0}
+Shared evidence: {0},共同线索 {0}
+Clear Selection,清除选择
+New bank row,新增流水
+Already in journal,已在日记账
+Bank rows imported: {0}. Approvals linked: {1}.,已导入 {0} 笔流水，已关联 {1} 笔审批。
+"Select a company, currency and bank account.",请选择公司、币种和银行科目。
+Choose an Excel .xlsx file of up to 8 MB.,请选择 8 MB 以内的 Excel .xlsx 文件。
+The bank workbook is too large. Split it into smaller files.,银行流水文件过大，请分成较小的文件。
+The Excel workbook could not be read.,无法读取 Excel 工作簿。
+"Sheet {0}, row {1}: {2}",工作表「{0}」第 {1} 行，{2}
+"Repeated bank reference in sheet {0}, row {1}.",工作表「{0}」第 {1} 行的银行流水号重复。
+Import up to {0} bank transactions at a time.,每批最多导入 {0} 笔银行流水。
+"No bank transactions found. Include Date, Bank Reference and either Income and Expense or Direction and Amount.",未找到银行流水。请包含日期、银行流水号，以及收入和支出列或方向和金额列。
+"Sheet {0}, row {1} contains duplicate bank columns.",工作表「{0}」第 {1} 行有重复列。
+Bank columns must contain values rather than formulas or Excel errors.,银行流水列需要实际值，请把公式粘贴为值并修正 Excel 单元格错误。
+Transaction currency differs from the selected bank account.,流水币种与所选银行科目不一致。
+Enter one positive amount in Income or Expense.,收入或支出只能有一个正数金额。
+Enter a valid transaction direction and amount.,请填写有效的交易方向和金额。
+Counterparty or bank summary is too long.,对方户名或银行摘要超过长度限制。
+Enter a valid transaction date.,请填写有效的交易日期。
+Provide a valid bank reference. Store long references as text in Excel.,请填写有效的银行流水号，较长的流水号请在 Excel 中保存为文本。
+Enter a valid bank amount with at most two decimal places.,请填写最多两位小数的有效金额。
+Select a shorter journal period to preview up to {0} transactions.,请选择更短的日记账期间，每次最多预览 {0} 笔流水。
+The bank journal matching fields are unavailable.,日记账匹配字段暂不可用。
+Select an enabled bank account in the journal currency.,请选择日记账币种下已启用的银行科目。
+Invalid journal approval selection.,审批选择无效，请重新打开预览。
+A payment is selected for more than one transaction. Change the selection and retry.,同一笔付款选给了多笔流水，请改选后再确认。
+Bank transactions changed since preview. Open a new preview and try again.,流水在预览后已有变动，请重新打开预览再确认。
+This preview has expired. Open a new preview and try again.,本次预览已过期，请重新打开预览。
+This workbook has already been imported for a different bank account in this company.,这份流水已导入本公司的另一个银行科目。
+Another journal or approval update ran at the same time. Try again.,日记账或审批正在更新，请重试。
+正在加载页面…,正在加载页面…
+加载时间较长，请稍候…,加载时间较长，请稍候…
+页面加载失败，可以重试。,页面加载失败，可以重试。
+网络已断开，恢复连接后重试。,网络已断开，恢复连接后重试。
+没有权限打开此页面。,没有权限打开此页面。
+业务状态,业务状态
+发货设置,发货设置
+收起产品明细,收起产品明细
+Lines,行数,Stock movement
+Show all columns,显示全部列,Stock movement
+Simple view,精简视图,Stock movement
+采购报价,采购报价
+Beneficiary company,服务主体
+Business unit,业务单元
+Logistics coordinator,物流经办人
+Pending dispatch to DingTalk,待发往钉钉
+Sending to DingTalk,正在发送至钉钉
+Verifying DingTalk instance,正在核对钉钉原单
+DingTalk configuration required,钉钉审批配置待核对
+In DingTalk approval,钉钉审批中
+Financial approval granted,钉钉已批准付款
+Returned by DingTalk,钉钉已退回
+Open DingTalk order,打开钉钉采购订单
+Resubmit DingTalk order,重新提交钉钉订单
+Submit the same approved order terms as a new DingTalk revision?,以已批准的条款重新提交钉钉订单？
+Choose material or mould for each line.,每行请选择物料或模具。
+A requisition can contain up to 300 lines.,每张需求最多可录入 300 行。
+Enter the existing mould number from the mould application.,请输入开模申请中已有的模具号。
+Choose a physical item in the matching material or mould group.,请选择对应物料组或模具组中的实物。
+Choose a matching material or mould group.,请选择匹配的物料组或模具组。
+Confirm the exact existing mould application number.,请核对开模申请上的原模具号。
+Choose an existing item or explicitly confirm creation.,请选择已有物料或确认新建。
+The six-digit FL series is exhausted.,FL 六位编号已用尽。
+The suggested FL code has changed. Review the new suggestion.,FL 编码已更新，请重新查看并确认。
+This code already exists. Review the item and select it explicitly.,编码已存在，请核对并选择已有物料。
+The ERP naming rule changed the confirmed code.,ERP 命名规则更改了已确认的编码，请核对命名设置。
+This line already has a confirmed item.,该行已有确认编码。
+Purchasing must confirm every missing item code before approval.,请采购逐行确认缺失编码，再提交审批。
+Configure a verified DingTalk account for each purchasing and approval user.,请核实经办人和审批人的钉钉账号绑定。
+Configure a unique DingTalk account for each purchasing and approval user.,钉钉账号需唯一绑定到启用的 ERP 用户。
+Configure verified ERP user bindings for DingTalk.,请配置 ERP 用户与钉钉的身份绑定。
+"Select a named, enabled ERP user.",请选择启用的实名 ERP 用户。
+Change procurement assignments from the purchasing configuration.,请在采购审批设置中更改负责人。
+Select the DingTalk financial approvers for this company.,请选择该主体的钉钉订单审批人。
+Select an existing ERP company.,请选择 ERP 已有公司。
+Select an enabled unit.,请选择已启用的单位。
+The beneficiary's purchasing approval route is not enabled.,该服务主体的采购审批尚未启用。
+The assigned quotation approver participated in this requisition.,指定审批人参与了申请或报价，请另行指定独立审批人。
+The approval route changed. Reopen the quotation and submit it again.,审批配置已变更，请重新打开报价并提交。
+The approval route changed. Review the original purchase terms.,审批配置已变更，请复核原订单条款。
+Confirm the business unit before recording supplier quotations.,请在录入报价前确认本需求的业务单元。
+Use the purchasing item confirmation for group requisitions.,请通过采购确认编码操作关联物料。
+This quotation was replaced. Open the current quotation before deciding.,报价已更新，请打开最新报价后审批。
+The submitting buyer cannot approve their own DingTalk order.,采购提交人不能审批自己的钉钉订单。
+Configure the dedicated group purchase order template in DingTalk.,请配置集团采购订单专用钉钉模板。
+Configure the DingTalk purchasing application's credentials.,请配置采购钉钉应用凭据。
+DingTalk authorization failed.,钉钉应用认证失败。
+DingTalk did not return a verifiable response.,钉钉响应未确认，正在核对原单。
+DingTalk did not return the approval instance ID.,钉钉没有返回原单编号，正在核对。
+Check the fields in the DingTalk order template.,请核对钉钉订单模板字段。
+The active DingTalk template is not the group purchase order template.,请核对集团采购订单专用模板。
+Confirm the buyer's DingTalk department.,请确认采购人员的钉钉部门。
+DingTalk could not verify the approval route.,钉钉未能核实审批路径。
+The DingTalk route does not match the beneficiary's financial approvers.,钉钉审批路径与服务主体的负责人不一致。
+DingTalk returned an incomplete approval list.,钉钉审批列表不完整，请稍后核对。
+The DingTalk instance does not match the approved ERP order.,钉钉原单与 ERP 已批准的订单不一致。
+The financial approvers have not all approved this order.,该订单尚未取得全部财务审批。
+DingTalk has not confirmed a payable order.,钉钉尚未确认该订单可以付款。
+The order must match exactly one instance in its DingTalk template.,未能在指定钉钉模板中唯一核实原单。
+The configured DingTalk enterprise or template has changed.,钉钉企业或模板配置已变更。
+The approval assignments or the buyer's binding changed.,审批人或采购的钉钉绑定已变更。
+DingTalk financial approval is required before paying order {0}.,订单 {0} 需先取得钉钉付款审批。
+Only a returned order can be resubmitted.,只有钉钉已退回的当前版本可以重提。
+The settlement company must match the approved beneficiary.,内部结算公司必须与已批准的服务主体一致。
+Check the existing group order template before linking a new one.,请先核对现有的集团采购订单模板。
+Check DingTalk for the previously requested template and enter its process code.,请在钉钉核对上次创建的模板并填写流程编码。
+"The purchase order is cancelled, closed or on hold.",采购订单已取消、关闭或暂停。
+Confirm service acceptance before invoicing.,请先完成服务验收，再确认应付。
+Enter the service acceptance report.,请填写服务验收结果。
+A service request cannot contain stock items.,服务需求中不能包含库存物料。
+Configure the non-stock service item before creating a service request.,请由 Administrator 启用共用非库存服务项目。
+Select a service category.,请选择服务类别。
+Select a service purchase order.,请选择有效的服务采购订单。
+Select an active reviewer with order access and receipt submission permission.,验收人须能查看订单并提交采购收货单。
+"Specify one service, its currency and required date.",请填写一项服务、币种和期望完成日期。
+The selected reference changed. Choose it again or create without a reference.,历史审批已更新，请重新选择或直接新建。
+Invalid procurement type.,请选择采购类型。
+A service request cannot contain stock items or subcontracting.,请将库存物料和委外加工与服务需求分开申请。
+Service month,服务期起始月
+DingTalk contract number,合同钉钉审批号
+Service Contract,服务合同
+"Select a signed, active contract for this supplier.",请选择此供应商已签署且在有效期内的合同。
+Check the original service contract and its currency.,请核对服务合同原件及币种。
+Enter the original DingTalk approval number and contract line number.,请填写原钉钉审批号和合同明细行号。
+Use YYYY-MM for the first service month.,首个服务月请按 YYYY-MM 填写。
+Enter amounts at the precision of the contract currency.,请按合同币种的小数位数填写金额。
+All service months must be within the signed term.,服务期须在合同有效期内，并按约定的周期起算。
+The original contract or its registered limits differ.,原合同或已登记的额度不一致。
+This contract line already covers a selected month.,该合同明细已有重复服务期。
+The contract limit would be exceeded.,本次金额超出合同可用额度。
+The contract terms changed. Check the original again.,合同条款或日期不一致，请重新核对原件。
+Select a monthly service contract.,请选择按期结算的服务合同。
+Confirm one service month at the approved contract rate.,请按已批准的合同价逐期验收或确认应付。
+Select a valid service month that has started.,请选择合同有效期内已开始的服务期。
+This period already has an acceptance or invoice.,本期已有验收或应付单，请查看原单。
+Confirm the verified contract price and limit before approval.,批准前请确认已核实的合同价格和额度。
+Service original SHA-256,合同原件 SHA-256
+No accessible approved DingTalk contract original was found.,未找到有权查看的已批合同原件。
+The selected original or its approval changed. Check the contract again.,合同原件或审批已变更，请重新核对。
+Assign the legal company on the source before using its contract price.,请先在来源单据确认业务单元，再引用合同价。
+Select a valid monthly billing cycle.,请填写每期月数，须为正整数。
+The available contract balance changed. Review the price again.,合同可用额度已变动，请重新核对报价。
+"Check the service references, dates and units. Periods cannot overlap.",请检查服务期编号、日期与数量，各期不能重叠。
+Choose a service billing method.,请选择服务计价方式。
+Choose a started service period and its exact approved quantity.,请选择已经开始的服务期，数量须与该期核准数量一致。
+Settle one service period at the approved rate.,请按核准单价逐期结算。
+The advance exceeds the approved amount.,预付款超过核准金额。
+The scheduled quantity must equal the requested quantity.,各期数量合计必须等于需求数量。
+Choose a deposit voucher with a bank and a refundable asset account.,请选择包含银行和可退押金资产科目的凭证。
+Choose a submitted deposit voucher for the same company and currency.,请选择同公司、同币种且已提交的押金凭证。
+The deposit and bank movement must balance.,押金金额与银行发生额必须相符。
+The deposit belongs to another supplier.,该押金属于其他供应商。
+The refund exceeds the deposit balance.,退回金额超过押金余额。
+This deposit voucher already belongs to another order.,该押金凭证已关联其他订单。
+Choose material import or finished goods export for the logistics service.,请选择原料进口或成品出口。
+Refresh the settlement before changing its source.,请刷新结算明细后再修改来源。
+Select a current allocated fee in the invoice currency for the same net amount.,请选择币种和未税金额一致、已生效并完成分摊的费用。
+The overseas cost workbench is unavailable.,海外成本工作台不可用。
+This overseas fee already has a source invoice line.,该海外费用已关联其他应付明细。
+Production material request,生产领料单
+Finished SKU,成品 SKU
+MES recipe ID,MES 配方编号
+MES route / BOM,MES 路线 / BOM
+MES operation ID,MES 工序编号
+MES operation,MES 工序
+Processing lot,委外加工批次
+Processing fee basis,加工费计费依据
+Units held for rework,新增留厂返工
+Reworked units inspected,本次收货中已返工数量
+A settlement already exists for this processing receipt.,这张委外收货单已有结算单据。
+Check the ODT and production company in MES.,请检查 MES 的 ODT 和生产公司。
+Check the material consumption against the stage BOM.,耗用数量与工序 BOM 不符。
+"Check the output SKU, quantity and net processing rate.",请检查工序产出 SKU、数量和加工净单价。
+Check the processing quantity and fee basis.,请选择计费依据并填写加工数量。
+Check the quantity held for rework.,本次返工收回数量超出留厂返工量或本次收货量。
+"Enter accepted units and non-negative rejects, loss and rework.",合格数量应大于零，不良、损耗及返工数不能为负。
+No accepted units remain to return.,已无可退合格件。
+One processing lot must match one purchase line and its supplier warehouse.,每批只能关联一个采购明细行及其供应商仓。
+Open the combined receipt to create the bill.,请通过合并验收单建立应付。
+Processing lot references cannot be changed.,加工批次的来源不能修改。
+Receive each processing lot separately.,请按加工批次分别收货。
+Receive the processing lot before settling its service fee.,请先在委外加工中收货，再结算加工费。
+Return only accepted units against their original receipt.,请从原收货单退回合格件。
+Reverse downstream processing documents first.,请先撤销后续委外单据。
+Reverse the linked processing bill and service receipt before returning goods.,请先撤销加工费应付和验收单，再退货。
+Select a published MES recipe and operation for this SKU.,请选择该 SKU 已发布的 MES 配方和工序。
+Select a separate warehouse for rejected units.,请单独指定不良品仓。
+Select a submitted processing order.,请选择已提交的委外单。
+Select a submitted processing receipt.,请选择已提交的委外收货单。
+Select a submitted subcontract purchase order with a supplier warehouse.,请选择已提交且指定供应商仓的委外采购订单。
+Select an active single-output stage BOM of the same factory.,请选择本工厂已启用的单一产出工序 BOM。
+Settle only the agreed processing quantity and rate.,加工费数量或单价与约定不符。
+The MES route or ODT has changed. Check the production order.,MES 路线或 ODT 已变更，请检查生产单。
+The finished SKU must appear on the MES material request.,MES 领料单中没有这个成品 SKU。
+The output SKU does not match the MES product and model.,工序产出 SKU 与 MES 产品或型号不符。
+The processing company does not match.,委外生产公司不符。
+The processing lot quantity has been exceeded.,超出委外批次数量。
+The processing rate or SKU differs from the purchase order.,加工单价或 SKU 与采购订单不一致。
+This lot does not have enough stock at the supplier.,供应商仓内这批物料的余额不足。
+This processing lot already exists.,该委外批次已经存在。
+Unknown processing action.,委外操作无效。
+Use a processing order in the factory currency.,请选择使用工厂本位币的委外采购订单。
+Use a source warehouse of the production company.,请选择生产公司名下的发料仓。
+Use a submitted material request of the production company.,请选择生产公司已提交的领料单。
+Use the submitted processing service receipt.,请先提交加工费验收单。
+Use the supplier warehouse and supplied items of this processing lot.,请使用本批次的供应商仓及发料明细。
+Project purchase type,项目采购类型
+Product / SKU,产品 / SKU
+Warranty retention (%),质保金比例 (%)
+Warranty retention,质保金
+Retention due date,质保到期日
+Finance treatment,财务处理
+Equipment delivery,设备交货
+Installation completed,安装完成
+Trial completed,试运行完成
+Acceptance milestone,验收里程碑
+Equipment,设备
+Mould,模具
+Construction,工程
+License,长期许可
+Trial,试模
+Sample,样品
+Materials,材料
+Testing,检测
+External,外部服务
+Capitalize,资本化
+Record project decisions in the purchasing workspace.,请在采购工作台记录项目确认结果。
+Submitted project terms cannot be edited.,已提交的项目条款不可修改。
+Select a project purchase type.,请选择项目采购类型。
+Select a project of the ordering company.,请选择下单公司的有效项目。
+Use one project per order.,每张采购订单只能关联一个项目。
+Enter the product for this research purchase.,请填写研发产品。
+Use service procurement for subscriptions and the original process for subcontracting.,订阅请走服务采购，委外请走委外加工。
+Use non-stock work items for milestones.,工程里程碑请使用非库存项目。
+"Check the retention percentage, release date and company currency.",请检查质保金比例和到期日，质保金结算须使用公司本位币。
+Use one project order per acceptance or invoice.,每张验收单或应付单只对应一张项目采购订单。
+Check the company and project on each line.,请检查各行的公司和项目。
+Finance must confirm the accounting treatment.,请先由财务确认费用化或资本化。
+Match the invoice account to the finance decision.,应付单科目须与财务确认结果一致。
+"Complete delivery, installation and trial before acceptance.",请在交货、安装及试运行完成后验收。
+Enter the acceptance report.,请填写验收记录。
+Invoice the submitted project acceptance first.,请从已提交的项目验收单办理应付。
+Accept one order line at a time.,每次验收一条订单明细。
+"Check the order line, quantity and price.",请检查订单明细、数量和单价。
+Enter the milestone reference.,请填写里程碑编号。
+This milestone already has an acceptance.,该里程碑已有验收记录。
+Invoice one acceptance at a time.,每张应付单对应一次验收。
+Invoice the exact accepted quantity and price.,请按验收数量和单价办理应付。
+This acceptance already has an invoice.,本次验收已有应付单。
+Keep the warranty amount unpaid until release.,质保金到期前请保留相应未付余额。
+Choose a project purchase order.,请选择项目采购订单。
+Choose a purchase order draft.,请选择采购订单草稿。
+Select an accounting treatment.,请选择财务处理方式。
+Match the finance decision to the fixed asset flag on each item.,财务处理方式须与各行的固定资产标记一致。
+Select the next equipment step.,请选择下一步操作。
+Complete each equipment step in date order.,请按时间顺序确认交货、安装及试运行。
+This step has already been confirmed.,该步骤已经确认。
+Review the existing acceptance draft first.,请先检查已有的验收草稿。
+Select a submitted acceptance.,请选择已提交的验收单。
+Use a fixed asset item.,请使用固定资产物料。
+Create individual asset cards from the receipt.,请从验收单为每件设备建立资产卡片。
+Use project acceptance for this order.,请从设备工程与研发办理验收。
+Enable subcontracting on the output SKU before placing this order.,请先在工序产出 SKU 的物料档案中启用委外，再提交订单。
+Submit an active stage BOM for the output SKU in this company before subcontracting.,请先为本公司工序产出 SKU 提交并启用工序 BOM，再办理委外。
+Select an enabled fixed asset item with an asset category before capitalization.,资本化前请先选择已启用且已设置资产类别的固定资产物料。
+Assign an asset category to the fixed asset item.,请先为固定资产物料设置资产类别。
+Complete the asset category accounts for this company before purchasing a fixed asset.,请先在资产类别中补齐本公司的固定资产、折旧及适用的在建工程科目。
+Select a storage location for each fixed asset before acceptance.,验收前请为每项固定资产选择具体存放位置。
+Create a storage location for fixed assets first.,请先建立固定资产存放位置。
+"The MES version or operation materials have changed. Refresh the published bill and preview again.","MES 版本或工序用料有变化，请刷新物料清单后重新预览。"
+"The product or output SKU does not belong to the production company.","产品或工序产出 SKU 与领料单的生产公司不一致。"
+"MES does not define a unique reportable output and input ratio for this operation.","这道工序不能独立报工，或 MES 未明确单一产出和用量比例。请选择其他工序或补齐资料。"
+"The operation BOM must match the purchase line, factory, finished SKU and MES operation.","工序 BOM 必须与采购订单行、生产公司、成品 SKU 和指定工序一致。"
+"The lot cannot be issued at the current precision. Use multiples of {0} units.","按当前用量精度，委外数量须为 {0} 的整数倍。"
+"Select the specific operation BOM from the MES preview for this output SKU.","该 SKU 有多份工序 BOM，请在 MES 工序预览中选定后新建委外采购订单。"
+"Complete the stock item and unit mappings for this operation before activation.","请先补齐工序物料和库存单位。"
+"Purchase approval settings are not installed.","尚未安装采购审批设置。"
+"Invalid approval list.","审批人名单无效。"
+"The approver is not available for this company.","该审批人不适用于所选需求公司。"
+"Approval settings changed. Reopen the flow before saving.","审批流已变更，请重新打开后再保存。"
+"No eligible demand approver. Check company, applicant and DingTalk binding.","没有符合条件的需求审批人。请检查所属公司、申请人及钉钉绑定。"
+"No independent quotation approver. Check the applicant, buyer and participants.","请指定未参与申请、采购和报价的选商审批人。"
+"Approval Flows","审批流配置"
+"Approvers","审批人"
+"No eligible approver","没有可用的审批人"
+"Approval settings are not installed.","审批流尚未安装。"
+"No independent approver is available for this company and document.","没有符合条件的独立审批人，请检查制单人、公司和审批权限。"
+"Only the assigned approver can decide on this document.","仅本单指定审批人可以审核。"
+"Save the draft first so an assigned approver can submit it.","请先保存草稿，再由指定审批人审核提交。"
+"Select a buyer with purchase order permissions for this company.","请选择有该公司采购订单权限的采购员。"
+Logistics,物流

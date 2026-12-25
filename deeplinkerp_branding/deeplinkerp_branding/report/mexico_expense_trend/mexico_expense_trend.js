@@ -1,3 +1,4 @@
+/* global DeepLinkERPMexicoExpenseMoney */
 {% include "deeplinkerp_branding/public/js/mexico_expense_money.js" %}
 {% include "deeplinkerp_branding/public/js/mexico_expense_reports.js" %}
 

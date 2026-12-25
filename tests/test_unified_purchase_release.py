@@ -26,27 +26,41 @@ class ReleaseRecoveryTests(unittest.TestCase):
 		source = self.release_source()
 		self.assertIn("--crm-only", source)
 		self.assertIn('"$crm_archive" "$finance_archive" "$oa_archive" "$old_image_id"', source)
-		self.assertIn('release_identity=', source)
-		self.assertNotIn('\ncrm_sha=$current_crm\n', source)
-		self.assertIn('joint-${release_identity:0:12}.json', source)
+		self.assertIn("release_identity=", source)
+		self.assertNotIn("\ncrm_sha=$current_crm\n", source)
+		self.assertIn("joint-${release_identity:0:12}.json", source)
 		self.assertIn('--candidate-sha "${release_identity:-$branding_sha}"', source)
-		self.assertIn('CRM-only requires main scope', source)
-		self.assertLess(source.index("if (( crm_only )); then verify_crm_frozen_overlay; fi"), source.index("source_sync_timer_active=0"))
+		self.assertIn("CRM-only requires main scope", source)
+		self.assertLess(
+			source.index("if (( crm_only )); then verify_crm_frozen_overlay; fi"),
+			source.index("source_sync_timer_active=0"),
+		)
 		self.assertIn("Candidate differs from preflight-approved full sources", source)
 
 	def test_both_entrypoint_preflights_pass_crm_scope_without_changing_legacy_commands(self):
-		commands = [line for line in self.release_source().splitlines() if line.lstrip().startswith('command_runner "$new_image_id" "$python" "$guard" --tenant-preflight')]
+		commands = [
+			line
+			for line in self.release_source().splitlines()
+			if line.lstrip().startswith(
+				'command_runner "$new_image_id" "$python" "$guard" --tenant-preflight'
+			)
+		]
 		self.assertEqual(len(commands), 2)
 		for command in commands:
 			for crm_only in (True, False):
 				with self.subTest(command=command, crm_only=crm_only), tempfile.TemporaryDirectory() as tmp:
-					script = f"""
+					script = (
+						f"""
 set -euo pipefail
 release_dir=$1;new_image_id=new;python=python;guard=guard;expected_erpnext=16.23.0
-metadata_scope_args=({'--crm-only' if crm_only else ''})
+metadata_scope_args=({"--crm-only" if crm_only else ""})
 command_runner() {{ {shlex.quote(sys.executable)} -c 'import json,sys;print(json.dumps(sys.argv[1:]))' "$@"; }}
-""" + command
-					result = subprocess.run(["bash", "-c", script, "test", tmp], capture_output=True, text=True)
+"""
+						+ command
+					)
+					result = subprocess.run(
+						["bash", "-c", script, "test", tmp], capture_output=True, text=True
+					)
 					self.assertEqual(result.returncode, 0, result.stderr)
 					args = json.loads((Path(tmp) / "tenants.json").read_text())
 					expected = ["new", "python", "guard", "--tenant-preflight"]
@@ -63,7 +77,16 @@ command_runner() {{ {shlex.quote(sys.executable)} -c 'import json,sys;print(json
 			for app in ("crm_integration", "client_akivision"):
 				(root / app / app).mkdir(parents=True)
 				(root / app / app / "hooks.py").write_text(app)
-			with patch("pathlib.Path", side_effect=lambda value: root if value == "/home/frappe/frappe-bench/apps" else Path(value)), patch.object(sys, "argv", ["-c", json.dumps(["crm_integration"])]), contextlib.redirect_stdout(io.StringIO()) as output:
+			with (
+				patch(
+					"pathlib.Path",
+					side_effect=lambda value: root
+					if value == "/home/frappe/frappe-bench/apps"
+					else Path(value),
+				),
+				patch.object(sys, "argv", ["-c", json.dumps(["crm_integration"])]),
+				contextlib.redirect_stdout(io.StringIO()) as output,
+			):
 				exec(code, {})
 			self.assertEqual(set(json.loads(output.getvalue())), {"crm_integration", "client_akivision"})
 
@@ -71,19 +94,55 @@ command_runner() {{ {shlex.quote(sys.executable)} -c 'import json,sys;print(json
 		function = self.shell_function("prepare_sources")
 		for extra in (False, True):
 			with self.subTest(extra=extra), tempfile.TemporaryDirectory() as tmp:
-				root = Path(tmp); (root / "build").mkdir()
-				manifest = {"scope": "crm-only", "apps": {"crm_integration": {"api.py": {"before": "old", "after": hashlib.sha256(b"new").hexdigest()}}}}
-				for kind, files in (("branding", {"deeplinkerp_branding/hooks.py": b"retained"}), ("crm", {"crm-overlay/crm_integration/api.py": b"new", **({"crm-overlay/crm_integration/unreviewed.py": b"bad"} if extra else {})})):
+				root = Path(tmp)
+				(root / "build").mkdir()
+				manifest = {
+					"scope": "crm-only",
+					"apps": {
+						"crm_integration": {
+							"api.py": {"before": "old", "after": hashlib.sha256(b"new").hexdigest()}
+						}
+					},
+				}
+				for kind, files in (
+					("branding", {"deeplinkerp_branding/hooks.py": b"retained"}),
+					(
+						"crm",
+						{
+							"crm-overlay/crm_integration/api.py": b"new",
+							**({"crm-overlay/crm_integration/unreviewed.py": b"bad"} if extra else {}),
+						},
+					),
+				):
 					with tarfile.open(root / (kind + ".tar.gz"), "w:gz") as tar:
-						for name, data in dict(files, **{"release-source-manifest.json": json.dumps(manifest).encode()}).items():
-							member = tarfile.TarInfo(name); member.size = len(data); tar.addfile(member, io.BytesIO(data))
-				code = function + '\nbuild_dir="$1"; archive="$2"; crm_archive="$3"; finance_archive=""; oa_archive=""; prepare_sources\n'
-				result = subprocess.run(["bash", "-c", code, "test", str(root / "build"), str(root / "branding.tar.gz"), str(root / "crm.tar.gz")], capture_output=True, text=True)
+						for name, data in dict(
+							files, **{"release-source-manifest.json": json.dumps(manifest).encode()}
+						).items():
+							member = tarfile.TarInfo(name)
+							member.size = len(data)
+							tar.addfile(member, io.BytesIO(data))
+				code = (
+					function
+					+ '\nbuild_dir="$1"; archive="$2"; crm_archive="$3"; finance_archive=""; oa_archive=""; prepare_sources\n'
+				)
+				result = subprocess.run(
+					[
+						"bash",
+						"-c",
+						code,
+						"test",
+						str(root / "build"),
+						str(root / "branding.tar.gz"),
+						str(root / "crm.tar.gz"),
+					],
+					capture_output=True,
+					text=True,
+				)
 				self.assertEqual(result.returncode == 0, not extra, result.stderr)
 
 	def test_shared_cutover_preserves_immutable_assets_manifest(self):
 		source = self.release_source()
-		self.assertFalse('/usr/bin/touch /home/frappe/frappe-bench/sites/assets/assets.json' in source)
+		self.assertFalse("/usr/bin/touch /home/frappe/frappe-bench/sites/assets/assets.json" in source)
 
 	def test_retirement_proofs_are_not_tenant_database_audits(self):
 		source = self.release_source()
@@ -91,54 +150,87 @@ command_runner() {{ {shlex.quote(sys.executable)} -c 'import json,sys;print(json
 		self.assertFalse('glob("*.before.json")' in source)
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp)
-			(root / 'tenants.json').write_text(json.dumps({'sites': {'deeplinkerp.com': {}, 'other.test': {}}}))
-			(root / 'retirement-routing.before.json').write_text('{}')
-			for name in ('before.json', 'other.test.before.json'):
-				(root / name).write_text('{}')
-			code = self.shell_function('tenant_audit_paths') + '\ntenant_audit_paths "$1"\n'
-			result = subprocess.run(['bash', '-c', code, 'test', tmp], capture_output=True, text=True)
+			(root / "tenants.json").write_text(
+				json.dumps({"sites": {"deeplinkerp.com": {}, "other.test": {}}})
+			)
+			(root / "retirement-routing.before.json").write_text("{}")
+			for name in ("before.json", "other.test.before.json"):
+				(root / name).write_text("{}")
+			code = self.shell_function("tenant_audit_paths") + '\ntenant_audit_paths "$1"\n'
+			result = subprocess.run(["bash", "-c", code, "test", tmp], capture_output=True, text=True)
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertEqual(json.loads(result.stdout), [str(root / 'before.json'), str(root / 'other.test.before.json')])
+			self.assertEqual(
+				json.loads(result.stdout), [str(root / "before.json"), str(root / "other.test.before.json")]
+			)
 
 	def test_release_backup_never_invokes_retention_cleanup(self):
 		source = self.release_source()
-		self.assertFalse('bench --site deeplinkerp.com backup --with-files --compress' in source)
-		backup = self.shell_function('capture_native_backup')
-		self.assertIn('BackupGenerator', backup)
-		self.assertIn('get_backup(force=True', backup)
-		self.assertNotIn('new_backup(', backup)
-		self.assertNotIn('delete_temp_backups', backup)
-		code = backup.split(" -c '\n", 1)[1].split("\n' \"release-$release_key\"", 1)[0]
+		self.assertFalse("bench --site deeplinkerp.com backup --with-files --compress" in source)
+		backup = self.shell_function("capture_native_backup")
+		self.assertIn("BackupGenerator", backup)
+		self.assertIn("get_backup(force=True", backup)
+		self.assertNotIn("new_backup(", backup)
+		self.assertNotIn("delete_temp_backups", backup)
+		code = backup.split(" -c '\n", 1)[1].split('\n\' "release-$release_key"', 1)[0]
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp)
-			(root / 'private/backups').mkdir(parents=True)
-			retained = root / 'private/backups/retained-directory'
+			(root / "private/backups").mkdir(parents=True)
+			retained = root / "private/backups/retained-directory"
 			retained.mkdir()
-			(retained / 'old-backup').write_bytes(b'keep')
+			(retained / "old-backup").write_bytes(b"keep")
 			calls = []
+
 			class NativeBackup:
 				def __init__(self, *args, **kwargs):
-					calls.append(('init', kwargs))
-					self.root = Path(kwargs['backup_path'])
+					calls.append(("init", kwargs))
+					self.root = Path(kwargs["backup_path"])
+
 				def get_backup(self, **kwargs):
-					calls.append(('backup', kwargs))
-					for name in ('backup_path_db', 'backup_path_files', 'backup_path_private_files', 'backup_path_conf'):
+					calls.append(("backup", kwargs))
+					for name in (
+						"backup_path_db",
+						"backup_path_files",
+						"backup_path_private_files",
+						"backup_path_conf",
+					):
 						path = self.root / name
-						path.write_bytes(b'nonempty')
+						path.write_bytes(b"nonempty")
 						setattr(self, name, str(path))
+
 			frappe = types.SimpleNamespace(
-				init=lambda **kwargs: calls.append(('site', kwargs)), connect=lambda: None,
-				destroy=lambda: calls.append(('destroy', {})), get_site_path=lambda *parts: str(root.joinpath(*parts)),
-				conf=types.SimpleNamespace(db_name='db', db_user='user', db_password='test-only', db_socket=None, db_host='db', db_port=3306, db_type='mariadb'),
+				init=lambda **kwargs: calls.append(("site", kwargs)),
+				connect=lambda: None,
+				destroy=lambda: calls.append(("destroy", {})),
+				get_site_path=lambda *parts: str(root.joinpath(*parts)),
+				conf=types.SimpleNamespace(
+					db_name="db",
+					db_user="user",
+					db_password="test-only",
+					db_socket=None,
+					db_host="db",
+					db_port=3306,
+					db_type="mariadb",
+				),
 			)
-			with patch.dict(sys.modules, {'frappe': frappe, 'frappe.utils': types.ModuleType('frappe.utils'), 'frappe.utils.backups': types.SimpleNamespace(BackupGenerator=NativeBackup)}), patch.object(sys, 'argv', ['-c', 'release-test']), contextlib.redirect_stdout(io.StringIO()) as output:
+			with (
+				patch.dict(
+					sys.modules,
+					{
+						"frappe": frappe,
+						"frappe.utils": types.ModuleType("frappe.utils"),
+						"frappe.utils.backups": types.SimpleNamespace(BackupGenerator=NativeBackup),
+					},
+				),
+				patch.object(sys, "argv", ["-c", "release-test"]),
+				contextlib.redirect_stdout(io.StringIO()) as output,
+			):
 				exec(code, {})
-			self.assertTrue(calls[1][1]['ignore_conf'])
-			self.assertTrue(calls[1][1]['compress_files'])
-			self.assertEqual(calls[2], ('backup', {'force': True, 'ignore_files': False}))
-			self.assertEqual(calls[-1][0], 'destroy')
-			self.assertTrue(json.loads(output.getvalue())['full_backup'])
-			self.assertEqual((retained / 'old-backup').read_bytes(), b'keep')
+			self.assertTrue(calls[1][1]["ignore_conf"])
+			self.assertTrue(calls[1][1]["compress_files"])
+			self.assertEqual(calls[2], ("backup", {"force": True, "ignore_files": False}))
+			self.assertEqual(calls[-1][0], "destroy")
+			self.assertTrue(json.loads(output.getvalue())["full_backup"])
+			self.assertEqual((retained / "old-backup").read_bytes(), b"keep")
 
 	def test_explicit_main_only_entrypoint_reuses_build_and_never_enters_shared_cutover(self):
 		source = self.release_source()
@@ -168,16 +260,47 @@ command_runner() {{ {shlex.quote(sys.executable)} -c 'import json,sys;print(json
 		prefix = self.release_source().split("# The final joint candidate", 1)[0]
 		for mode in ("legacy", "bare-main", "retired", "mixed-isolated", "missing-pin"):
 			with self.subTest(mode=mode):
-				flags = [] if mode in {"legacy", "bare-main"} else ["--retirement-receipt", "/home/frappe/frappe-bench/sites/.deeplinkerp-retired-sites/2026-10-10/retirement-receipt.json", "d" * 64 if mode != "missing-pin" else ""]
+				flags = (
+					[]
+					if mode in {"legacy", "bare-main"}
+					else [
+						"--retirement-receipt",
+						"/home/frappe/frappe-bench/sites/.deeplinkerp-retired-sites/2026-10-10/retirement-receipt.json",
+						"d" * 64 if mode != "missing-pin" else "",
+					]
+				)
 				if mode == "mixed-isolated":
 					flags.insert(0, "--main-only")
-				approval = ("deeplinkerp.com,akivision.deeplinkerp.com,latingo.deeplinkerp.com,yuewei.deeplinkerp.com", "akivision.deeplinkerp.com,latingo.deeplinkerp.com,yuewei.deeplinkerp.com") if mode == "legacy" else ("deeplinkerp.com", "")
-				args = ["archive", "a" * 40, "old-image", "old-id", "", "", "finance", "b" * 40, "oa", "c" * 40, *approval]
-				result = subprocess.run(["bash", "-c", prefix, "release-test", *flags, *args], capture_output=True, text=True)
+				approval = (
+					(
+						"deeplinkerp.com,akivision.deeplinkerp.com,latingo.deeplinkerp.com,yuewei.deeplinkerp.com",
+						"akivision.deeplinkerp.com,latingo.deeplinkerp.com,yuewei.deeplinkerp.com",
+					)
+					if mode == "legacy"
+					else ("deeplinkerp.com", "")
+				)
+				args = [
+					"archive",
+					"a" * 40,
+					"old-image",
+					"old-id",
+					"",
+					"",
+					"finance",
+					"b" * 40,
+					"oa",
+					"c" * 40,
+					*approval,
+				]
+				result = subprocess.run(
+					["bash", "-c", prefix, "release-test", *flags, *args], capture_output=True, text=True
+				)
 				self.assertEqual(result.returncode == 0, mode in {"legacy", "retired"}, result.stderr)
 
 	def test_command_runner_passes_pinned_retirement_to_existing_shared_container(self):
-		script = self.shell_function("command_runner") + """
+		script = (
+			self.shell_function("command_runner")
+			+ """
 set -eo pipefail
 main_prepared=0
 private_runtime_gid=1000
@@ -193,9 +316,13 @@ main_lane() { return 0; }
 docker() { printf '%s\\n' "$@"; }
 command_runner old-image python guard --runtime-proof
 """
+		)
 		result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
 		self.assertEqual(result.returncode, 0, result.stderr)
-		self.assertIn("DEEPLINKERP_RETIREMENT_RECEIPT=/home/frappe/frappe-bench/sites/.deeplinkerp-retired-sites/2026-10-10/retirement-receipt.json", result.stdout)
+		self.assertIn(
+			"DEEPLINKERP_RETIREMENT_RECEIPT=/home/frappe/frappe-bench/sites/.deeplinkerp-retired-sites/2026-10-10/retirement-receipt.json",
+			result.stdout,
+		)
 		self.assertIn("DEEPLINKERP_RETIREMENT_SHA256=" + "d" * 64, result.stdout)
 		self.assertNotIn("deeplinkerp_main", result.stdout)
 
@@ -280,11 +407,16 @@ retarget_existing_source_sync sha256:ccccccccccccccccccccccccccccccccccccccccccc
 
 	def test_crm_timer_guard_is_armed_before_stop_and_restores_only_proven_original_state(self):
 		source = self.release_source()
-		self.assertLess(source.index("trap recover_crm_pre_cutover EXIT"), source.index("if (( source_sync_timer_active )); then systemctl --user stop"))
+		self.assertLess(
+			source.index("trap recover_crm_pre_cutover EXIT"),
+			source.index("if (( source_sync_timer_active )); then systemctl --user stop"),
+		)
 		function = self.shell_function("recover_crm_pre_cutover")
 		for active, runtime, config in ((1, 0, "same"), (0, 0, "same"), (1, 1, "same"), (1, 0, "changed")):
-			with self.subTest(active=active,runtime=runtime,config=config):
-				script = function + f"""
+			with self.subTest(active=active, runtime=runtime, config=config):
+				script = (
+					function
+					+ f"""
 set -euo pipefail
 source_sync_timer_active={active};timer_guard_image=old;current_revision=branding;current_crm=crm;current_finance=finance;current_oa=oa
 timer_guard_config=/test/config;timer_guard_config_sha=same
@@ -295,35 +427,64 @@ systemctl() {{ printf 'TIMER %s\n' "$*"; }}
 trap recover_crm_pre_cutover EXIT
 false
 """
-				result=subprocess.run(["bash","-c",script],capture_output=True,text=True)
-				self.assertNotEqual(result.returncode,0)
-				self.assertEqual("start deeplinkerp-source-sync.timer" in result.stdout, bool(active and runtime==0 and config=="same"),result.stderr)
+				)
+				result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+				self.assertNotEqual(result.returncode, 0)
+				self.assertEqual(
+					"start deeplinkerp-source-sync.timer" in result.stdout,
+					bool(active and runtime == 0 and config == "same"),
+					result.stderr,
+				)
 
 	def test_crm_timer_original_state_survives_retry_and_rejects_config_drift(self):
-		function=self.shell_function("record_crm_source_timer_state")
+		function = self.shell_function("record_crm_source_timer_state")
 		with tempfile.TemporaryDirectory() as tmp:
-			root=Path(tmp);config=root/"config.json";config.write_text('{"pins":"original"}')
-			script=function+f'\npython3() {{ {shlex.quote(sys.executable)} "$@"; }}\n'+"""
+			root = Path(tmp)
+			config = root / "config.json"
+			config.write_text('{"pins":"original"}')
+			script = (
+				function
+				+ f'\npython3() {{ {shlex.quote(sys.executable)} "$@"; }}\n'
+				+ """
 set -euo pipefail
 release_identity=release;timer_guard_image=image;current_revision=branding;current_crm=crm;current_finance=finance;current_oa=oa
 record_crm_source_timer_state "$1" "$2" "$3"
 """
-			args=["bash","-c",script,"test",str(root/"timer.json"),str(config)]
-			first=subprocess.run(args+["1"],capture_output=True,text=True)
-			self.assertEqual(first.returncode,0,first.stderr);self.assertEqual(first.stdout.strip(),"1")
-			retry=subprocess.run(args+["0"],capture_output=True,text=True)
-			self.assertEqual(retry.returncode,0,retry.stderr);self.assertEqual(retry.stdout.strip(),"1")
+			)
+			args = ["bash", "-c", script, "test", str(root / "timer.json"), str(config)]
+			first = subprocess.run([*args, "1"], capture_output=True, text=True)
+			self.assertEqual(first.returncode, 0, first.stderr)
+			self.assertEqual(first.stdout.strip(), "1")
+			retry = subprocess.run([*args, "0"], capture_output=True, text=True)
+			self.assertEqual(retry.returncode, 0, retry.stderr)
+			self.assertEqual(retry.stdout.strip(), "1")
 			config.write_text('{"pins":"different"}')
-			drift=subprocess.run(args+["0"],capture_output=True,text=True)
-			self.assertNotEqual(drift.returncode,0)
+			drift = subprocess.run([*args, "0"], capture_output=True, text=True)
+			self.assertNotEqual(drift.returncode, 0)
 
 	def test_crm_main_prepare_failure_before_seal_restores_timer_and_preserves_exit_code(self):
-		functions = "".join(self.shell_function(name) for name in (
-			"recover_crm_pre_cutover", "recover_main_only", "run_main_only_release",
-		))
-		for crm_only, active, runtime, config in ((1, 1, 0, "same"), (0, 1, 0, "same"), (1, 0, 0, "same"), (1, 1, 1, "same"), (1, 1, 0, "changed")):
-			with self.subTest(crm_only=crm_only, active=active, runtime=runtime, config=config), tempfile.TemporaryDirectory() as tmp:
-				script = functions + f"""
+		functions = "".join(
+			self.shell_function(name)
+			for name in (
+				"recover_crm_pre_cutover",
+				"recover_main_only",
+				"run_main_only_release",
+			)
+		)
+		for crm_only, active, runtime, config in (
+			(1, 1, 0, "same"),
+			(0, 1, 0, "same"),
+			(1, 0, 0, "same"),
+			(1, 1, 1, "same"),
+			(1, 1, 0, "changed"),
+		):
+			with (
+				self.subTest(crm_only=crm_only, active=active, runtime=runtime, config=config),
+				tempfile.TemporaryDirectory() as tmp,
+			):
+				script = (
+					functions
+					+ f"""
 set -euo pipefail
 release_dir=$1;crm_only={crm_only};source_sync_timer_active={active}
 new_image_id=new;old_image_id=old;python=python;guard=guard;expected_erpnext=16.23.0;branding_sha=branding
@@ -339,11 +500,20 @@ systemctl() {{ printf 'TIMER %s\\n' "$*"; }}
 trap recover_crm_pre_cutover EXIT
 run_main_only_release
 """
+				)
 				result = subprocess.run(["bash", "-c", script, "test", tmp], capture_output=True, text=True)
 				self.assertEqual(result.returncode, 17, result.stderr)
 				self.assertFalse((Path(tmp) / "main-seal.json").exists())
-				self.assertEqual("TIMER --user start deeplinkerp-source-sync.timer" in result.stdout, bool(crm_only and active and runtime == 0 and config == "same"), result.stderr)
-				self.assertEqual("TIMER --user is-active --quiet deeplinkerp-source-sync.timer" in result.stdout, bool(crm_only and active and runtime == 0 and config == "same"), result.stderr)
+				self.assertEqual(
+					"TIMER --user start deeplinkerp-source-sync.timer" in result.stdout,
+					bool(crm_only and active and runtime == 0 and config == "same"),
+					result.stderr,
+				)
+				self.assertEqual(
+					"TIMER --user is-active --quiet deeplinkerp-source-sync.timer" in result.stdout,
+					bool(crm_only and active and runtime == 0 and config == "same"),
+					result.stderr,
+				)
 				self.assertNotIn("UNEXPECTED", result.stderr)
 				self.assertEqual(result.stderr.count("LANE "), 1, result.stderr)
 
@@ -370,7 +540,9 @@ else:
                 raise SystemExit('Competing release acquired ' + path)
     print('LOCKED ' + ' '.join(args[2:]))
 """)
-			script = self.shell_function("recover_crm_pre_cutover") + f"""
+			script = (
+				self.shell_function("recover_crm_pre_cutover")
+				+ f"""
 set -euo pipefail
 test_python={shlex.quote(sys.executable)};lock_probe={shlex.quote(str(probe))}
 lock8=$1/global.lock;lock9=$1/release.lock
@@ -385,10 +557,15 @@ systemctl() {{ "$test_python" "$lock_probe" probe "$lock8" "$lock9" "$@"; }}
 trap recover_crm_pre_cutover EXIT
 (exit 23)
 """
-			result = subprocess.run(["bash", "-c", script, "test", tmp], capture_output=True, text=True, timeout=10)
+			)
+			result = subprocess.run(
+				["bash", "-c", script, "test", tmp], capture_output=True, text=True, timeout=10
+			)
 			self.assertEqual(result.returncode, 23, result.stderr)
 			self.assertIn("LOCKED --user start deeplinkerp-source-sync.timer", result.stdout, result.stderr)
-			self.assertIn("LOCKED --user is-active --quiet deeplinkerp-source-sync.timer", result.stdout, result.stderr)
+			self.assertIn(
+				"LOCKED --user is-active --quiet deeplinkerp-source-sync.timer", result.stdout, result.stderr
+			)
 			for path in (root / "global.lock", root / "release.lock"):
 				with path.open("r+") as released:
 					fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -908,7 +1085,12 @@ printf '%s|%s|%s|%s' "$crm_sha" "$finance_sha" "$current_finance" "$current_oa"
 				)
 
 	def compare_audits(self, before, after, manifest, active_sites=None):
-		active_sites = active_sites or ["deeplinkerp.com", "akivision.deeplinkerp.com", "latingo.deeplinkerp.com", "yuewei.deeplinkerp.com"]
+		active_sites = active_sites or [
+			"deeplinkerp.com",
+			"akivision.deeplinkerp.com",
+			"latingo.deeplinkerp.com",
+			"yuewei.deeplinkerp.com",
+		]
 		_source = self.release_source()
 		code = self.shell_function("verify_audit_ownership").split("<<'PY'\n", 1)[1].split("\nstats=", 1)[0]
 		with tempfile.TemporaryDirectory() as tmp:
@@ -1019,7 +1201,9 @@ printf '%s|%s|%s|%s' "$crm_sha" "$finance_sha" "$current_finance" "$current_oa"
 		for app in manifest["apps"]:
 			after["release_sources"][app][next(iter(manifest["apps"][app]))] = "new"
 		self.assertEqual(self.compare_audits(before, after, manifest).returncode, 0)
-		self.assertEqual(self.compare_audits(before, after, manifest, active_sites=["deeplinkerp.com"]).returncode, 0)
+		self.assertEqual(
+			self.compare_audits(before, after, manifest, active_sites=["deeplinkerp.com"]).returncode, 0
+		)
 		for change in ("unlisted", "listed", "crm", "page-role-identities"):
 			with self.subTest(change=change):
 				bad = json.loads(json.dumps(after))
@@ -1038,7 +1222,13 @@ printf '%s|%s|%s|%s' "$crm_sha" "$finance_sha" "$current_finance" "$current_oa"
 			root = Path(tmp)
 			(root / "sites/assets").mkdir(parents=True)
 			(root / "sites/deeplinkerp.com").mkdir()
-			for app in ("deeplinkerp_branding", "china_finance", "crm_integration", "oa_purchase_request", "client_akivision"):
+			for app in (
+				"deeplinkerp_branding",
+				"china_finance",
+				"crm_integration",
+				"oa_purchase_request",
+				"client_akivision",
+			):
 				(root / "apps" / app / app).mkdir(parents=True)
 			(root / "sites/assets/assets.json").write_text('{"bundle": "same"}')
 			(root / "sites/common_site_config.json").write_text('{"maintenance_mode": 1, "secret": "hidden"}')
@@ -1459,7 +1649,21 @@ recover
 """
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp)
-			(root / "tenants.json").write_text(json.dumps({"sites": {site: {} for site in ("deeplinkerp.com", "akivision.deeplinkerp.com", "latingo.deeplinkerp.com", "yuewei.deeplinkerp.com")}}))
+			(root / "tenants.json").write_text(
+				json.dumps(
+					{
+						"sites": {
+							site: {}
+							for site in (
+								"deeplinkerp.com",
+								"akivision.deeplinkerp.com",
+								"latingo.deeplinkerp.com",
+								"yuewei.deeplinkerp.com",
+							)
+						}
+					}
+				)
+			)
 			if baseline_present:
 				(root / "before.json").write_text(json.dumps(baseline))
 				for site in (
