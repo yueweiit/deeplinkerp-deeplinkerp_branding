@@ -60,6 +60,8 @@
 		(await frappe.call({method:"deeplinkerp_branding.services."+area+"."+method,args,type})).message;
 	const choose = (fieldname,label,opts,def="")=>({fieldname,label,fieldtype:"Select",default:def,
 		options:[{label:"",value:""},...opts.map(([value,label])=>({value,label}))]});
+	const unitText = (data,code)=>data.unit_labels?.[code] || code;
+	const unitOptions = data=>data.units.map(code=>[code,esc(unitText(data,code))]);
 	const fileField = (fieldname,label)=>({fieldname,label,fieldtype:"Attach",
 		options:{restrictions:{allowed_file_types:[".pdf","image/*"]},make_attachments_public:false,allow_toggle_private:false,
 			disable_file_browser:true,allow_web_link:false,allow_google_drive:false,allow_toggle_optimize:false},
@@ -74,7 +76,9 @@
 			{...choose("has_contract",t("是否有合同","¿Hay contrato?"),[["Yes",t("有合同","Con contrato")],["No",t("无合同","Sin contrato")]],data.choice),
 				reqd:1,read_only:Number(!!data.choice)},
 			...(po && data.units?.length?[{...choose("settlement_unit",t("承担 BU","Unidad responsable"),
-				data.units.map(u=>[u,u]),data.unit),read_only:Number(!!data.unit)}]:[]),
+				unitOptions(data),data.unit),read_only:Number(!!data.unit),
+				description:data.unit ? esc(unitText(data,data.unit)) :
+					t("请选择实际承担这笔采购成本的 BU。","Elige la unidad que asume el costo de la compra.")}]:[]),
 			...(po?[{...choose("framework",t("匹配的盖章框架合同","Contratos marco firmados"),
 				opts.map(r=>[r.name,r.name+" · "+r.end]),opts.some(r=>r.name===data.framework)?data.framework:opts.length===1?opts[0].name:""),
 				depends_on:yes,description:opts.length?t("请核对供应商、签约公司、币种和额度","Verifica proveedor, empresa, moneda e importe"):
@@ -127,7 +131,10 @@
 					await refresh?.();
 				} finally { form.enable_primary_action(); }
 			}});
-		form.fields_dict.summary.$wrapper.html((po?`<p>${esc(data.basis.join(" · "))}</p>`:"")+link("original")+link("stamp")+
+		// Keep the original decimal text for the order version check on save.
+		const basis = po ? [...data.basis] : [];
+		if (po) basis[3]=Number(basis[3]).toLocaleString(t("zh-CN","es-MX"),{minimumFractionDigits:2,maximumFractionDigits:9});
+		form.fields_dict.summary.$wrapper.html((po?`<p>${esc(basis.join(" · "))}</p>`:"")+link("original")+link("stamp")+
 			(data.blocked?`<p class="text-warning">${t("付款前请完成合同核对。可先办理审批和财务审核。","Completa el contrato antes de pagar. Las autorizaciones pueden continuar.")}</p>`:""));
 		if(po) {
 			const setFiles=()=>{
@@ -144,7 +151,7 @@
 		form.show();
 	}
 	const trackPath="/assets/deeplinkerp_branding/js/procurement_";
-	const trackScript=file=>trackPath+file+".js?v="+(file==="order_track"?"261224c3":"261224c1")+"&ext=.js";
+	const trackScript=file=>trackPath+file+".js?v="+(file==="order_track"?"261225u1":"261224c1")+"&ext=.js";
 	async function showDiscussion(kind,name,step) {
 		await frappe.require([trackScript("track"),trackScript("discussion")]);
 		return root.DeepLinkProcurementDiscussion(kind,name,step);
@@ -191,7 +198,7 @@
 		const status={Pending:t("待 BU 审批","Pendiente de unidad"),Returned:t("已退回","Devuelta"),Approved:t("已通过","Aprobada"),
 			Unlinked:t("待关联物流入库","Vincular recepción logística"),Unassigned:t("待补承担 BU","Falta unidad"),Reconcile:t("待财务核对","Conciliar con Finanzas")};
 		function resubmit(b) {
-			frappe.prompt([{...choose("unit",t("承担 BU","Unidad responsable"),data.units.map(u=>[u,u]),b.unit),reqd:1},
+			frappe.prompt([{...choose("unit",t("承担 BU","Unidad responsable"),unitOptions(data),b.unit),reqd:1},
 				{fieldname:"reason",fieldtype:"Small Text",label:t("重提说明","Motivo"),reqd:1}],async v=>{
 				await api("decide",{name:b.name,revision:b.revision,action:"resubmit",...v},"POST","procurement_acceptance");
 				await refresh();
@@ -199,7 +206,7 @@
 		}
 		const jump=(dt,id)=>`<a href="${esc(frappe.utils.get_form_link(dt,id))}">${esc(id)}</a>`;
 		const lines=(data.lines||[]).map(i=>`<span>${esc(i.item_code)} · ${esc(i.received)} / ${esc(i.qty)} ${esc(i.uom)}</span>`).join("　");
-		const rows=data.batches.map((b,i)=>`<p>${jump("Purchase Receipt",b.receipt)} · ${esc(b.purchase_order)} · ${esc(b.unit||"—")} · ${esc(status[b.status])}
+		const rows=data.batches.map((b,i)=>`<p>${jump("Purchase Receipt",b.receipt)} · ${esc(b.purchase_order)} · ${esc(unitText(data,b.unit)||"—")} · ${esc(status[b.status])}
 			${b.unassigned?t("请配置 BU 验收人","Asigna un responsable de recepción"):""}
 			${b.invoice?jump("Purchase Invoice",b.invoice)+" · "+(b.posted?t("已入账","Registrada"):t("应付草稿","Borrador")):""}
 			${esc(b.reason||"")} ${b.edit?`<button class="btn btn-xs btn-default" data-resubmit="${i}">${t("补充并重提","Corregir y reenviar")}</button>`:""}</p>`).join("");

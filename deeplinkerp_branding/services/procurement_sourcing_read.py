@@ -250,6 +250,8 @@ def detail(doc, state):
 			line["selection_reason"] = None
 	writable = rec.can_write()
 	actions = _actions(doc, state, view, prices, writable)
+	if "select_offer" in actions and not state.get("service"):
+		_split_precision(view.lines)
 	if writable and complete and state.get("purchase_type") == "Trade":
 		from .bu_procurement import can_set_trade_payment
 		if can_set_trade_payment(doc, state):
@@ -294,6 +296,21 @@ def detail(doc, state):
 		"requires_submitted_quotation": requires_submitted_quotation(), "audit": _audit(state["audit"], complete),
 		"submission_id": rec.submission_id(state) if "decide_selection" in actions or "create_draft_orders" in actions else None,
 		"submitted_by": (state.get("submission") or {}).get("by"), "decided_by": (state.get("decision") or {}).get("by")}
+
+
+def _split_precision(lines):
+	from .inventory_detail_service import is_count_uom
+	from .procurement_sourcing_bulk import PIECES, _normal
+
+	# Imported bilingual piece units may not have the native whole-number flag.
+	units = {line["uom"] for line in lines if line.get("uom")}
+	whole = {u for u in units if _normal(u) in PIECES or is_count_uom(u)}
+	if remaining := units - whole:
+		whole.update(frappe.get_all("UOM", filters={"name": ["in", sorted(remaining)], "must_be_whole_number": 1},
+			pluck="name"))
+	precision = min(9, *(get_field_precision(frappe.get_meta(dt + " Item").get_field("qty")) for dt in (SQ, PO)))
+	for line in lines:
+		line["split_precision"] = 0 if line.get("uom") in whole else precision
 
 
 class _Scope:

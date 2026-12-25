@@ -285,8 +285,11 @@ def details(kind: str, name: str):
 		original=(proof.get("original") or {}).get("filename"), stamp=(signed.get("stamp") or {}).get("filename"),
 		framework=link.framework or (proof.get("candidate") or {}).get("contract"), unit=link.unit or decl.unit)
 	if po:
+		from .bu_directory import _registry, unit_labels
+		from .procurement_acceptance import _origin
 		result.update(basis=basis(po), options=_options(po), blocked=bool(missing([po.name])),
-			cap=signed.get("cap"), units=sorted(UNITS))
+			cap=signed.get("cap"), unit=_origin(name)[0] or result["unit"],
+			units=sorted(UNITS), unit_labels=unit_labels(_registry(), UNITS))
 	return result
 
 

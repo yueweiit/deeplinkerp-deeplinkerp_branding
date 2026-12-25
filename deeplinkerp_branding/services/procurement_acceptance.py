@@ -258,6 +258,12 @@ def order_facts(order):
 	return result
 
 
+def _unit_labels(batches, units):
+	from .bu_directory import _registry, unit_labels
+	codes = (set(units) | {row.get("unit") for row in batches}).intersection(UNITS)
+	return unit_labels(_registry(), sorted(codes)) if codes else {}
+
+
 @frappe.whitelist(methods=["GET"])
 def overview(kind: str, name: str):
 	if not enabled():
@@ -290,7 +296,8 @@ def overview(kind: str, name: str):
 				and not facts["batches"] and not facts.get("batches_partial") and not journey.get("request")
 				and not _origin(name)[0] and any(line["received"] < line["qty"] for line in facts["lines"])):
 			facts["needs_unit"] = not facts["unit"]
-		return dict(**facts, journey=journey, can_contract=can_contract)
+		return dict(**facts, journey=journey, can_contract=can_contract,
+			unit_labels=_unit_labels(facts["batches"], [facts.get("unit")]))
 	batches = progress(**{"receipt" if kind == PR else "invoice": name})
 	for row in batches:
 		row.edit = bool(kind == PR and not row.invoice and row.status in ("Returned", "Unassigned", "Reconcile")
@@ -298,6 +305,7 @@ def overview(kind: str, name: str):
 		if row.invoice and not frappe.has_permission(PI, "read", row.invoice):
 			row.invoice = None
 	from .operations import FINANCE
-	return dict(batches=batches, units=sorted(UNITS) if any(r.edit for r in batches) else [],
+	units = sorted(UNITS) if any(r.edit for r in batches) else []
+	return dict(batches=batches, units=units, unit_labels=_unit_labels(batches, units),
 		can_refresh=kind == PI and doc.docstatus == 0 and doc.has_permission("submit") and
 			(frappe.session.user == "Administrator" or bool(FINANCE.intersection(frappe.get_roles()))))

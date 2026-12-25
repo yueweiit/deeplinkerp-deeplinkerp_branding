@@ -24,9 +24,10 @@
 		const requisition=request && "/desk/procurement-"+(route[request.purchase_type]||"sourcing")+"/"+encodeURIComponent(request.name);
 		const toReview=name=>"/desk/procurement-approvals/"+encodeURIComponent(name);
 		const docs=(type,names)=>names.map(name=>[frappe.utils.get_form_link(type,name),name]);
+		const unitLabel=code=>data.unit_labels?.[code] || code;
 		const links={
 			receipt:docs("Purchase Receipt",receipts),
-			unit:review.map(name=>[toReview(name),data.batches.find(b=>b.name===name)?.unit]),
+			unit:review.map(name=>[toReview(name),unitLabel(data.batches.find(b=>b.name===name)?.unit)]),
 			draft:docs("Purchase Invoice",invoices.map(i=>i.name)),
 			posting:docs("Purchase Invoice",invoices.filter(i=>i.posted).map(i=>i.name)),
 			payment:docs("Payment Entry",payments)
@@ -51,7 +52,7 @@
 		const number=n=>n.toLocaleString(undefined,{maximumFractionDigits:6});
 		if (submitted && units.size) facts.push((service?t("已验收","Aceptado"):t("已入库","Recibido"))+" "+
 			[...units].map(([unit,[received,qty]])=>number(received)+" / "+number(qty)+" "+esc(unit)).join(" · "));
-		if (data.unit) facts.push(t("承担 BU","Unidad responsable")+" "+esc(data.unit));
+		if (data.unit) facts.push(t("承担 BU","Unidad responsable")+" "+esc(unitLabel(data.unit)));
 		if (data.held) facts.push(t("付款前需核对合同","Revisar contrato antes del pago"));
 		if (data.advance>0 && !data.cashier) facts.push(t("已预付","Anticipo")+" "+esc(doc.party_account_currency || doc.currency)+" "+number(Number(data.advance)));
 		if (data.cashier_review) facts.push(t("历史定金待财务复核","Revisar el anticipo con Finanzas"));
@@ -64,7 +65,7 @@
 		}
 		if (review.length) {
 			for (const batch of data.batches.filter(b=>review.includes(b.name))) {
-				facts.push(anchor(toReview(batch.name),t("审批验收","Aprobar recepción")+" · "+batch.unit+" · "+batch.receipt));
+				facts.push(anchor(toReview(batch.name),t("审批验收","Aprobar recepción")+" · "+unitLabel(batch.unit)+" · "+batch.receipt));
 			}
 		} else if (submitted && steps.receipt?.active && !data.batches.length && !data.batches_partial) {
 			if (data.needs_unit && data.can_contract) {

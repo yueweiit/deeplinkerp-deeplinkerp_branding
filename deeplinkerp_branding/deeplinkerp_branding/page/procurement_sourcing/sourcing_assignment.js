@@ -56,6 +56,21 @@ function splitAllocation(row) {
 	return {picks,remaining,error};
 }
 
+// Split in the order unit. Largest remainders win, with a rotating tie-break for odd lots.
+function ratioQuantities(line,weights,turn) {
+	const qty=Number(line.qty), scale=10**(line.split_precision ?? 0);
+	const units=Math.round(qty*scale);
+	if (!Number.isSafeInteger(units) || units/scale!==qty) return null;
+	const shares=weights.map(weight=>BigInt(units)*BigInt(weight));
+	const counts=shares.map(value=>Number(value/10000n));
+	const left=units-counts.reduce((sum,n)=>sum+n,0);
+	const order=counts.map((_,i)=>(i+turn)%counts.length);
+	order.sort((a,b)=>Number(shares[b]%10000n-shares[a]%10000n));
+	for (const i of order.slice(0,left)) counts[i]++;
+	if (counts.includes(0)) return null;
+	return {amounts:counts.map(n=>n/scale),rounded:left>0};
+}
+
 function supplierSheet(doc) {
 	const vendors = new Map();
 	const header = {vendor:""};
@@ -92,7 +107,41 @@ function supplierSheet(doc) {
 		}
 		return skipped;
 	}
-	return {rows,header,vendors,current,payload,assign};
+	function ratioPlan(indices,percentages,replace=false) {
+		const rules=[...percentages].filter(([,p])=>p!==0);
+		const weights=rules.map(([,p])=>Math.round(p*100));
+		if (rules.some(([,p],i)=>!(p>0 && p<=100) || weights[i]/100!==p))
+			return {error:t("比例最多填两位小数，范围为 0 至 100%。","Usa porcentajes entre 0 y 100 con hasta dos decimales.")};
+		if (rules.length<2 || new Set(rules.map(([key])=>vendors.get(key).supplier)).size!==rules.length)
+			return {error:t("请为至少两家供应商填写比例，每家只选一种币种。","Asigna porcentajes a dos o más proveedores, con una moneda por proveedor.")};
+		const total=weights.reduce((sum,p)=>sum+p,0)/100;
+		if (total!==100) return {error:t(`当前合计 ${total}%，请调整到 100%。`,`Total actual: ${total} %. Ajusta al 100 %.`)};
+		const changes=new Map(), skipped=new Map();
+		let rounded=0;
+		for (const index of indices) {
+			const row=rows[index];
+			if (row.quantities && !replace) {
+				skipped.set(index,t("已拆分，保留原分配","Se conserva el reparto anterior"));
+				continue;
+			}
+			const slots=rules.map(([key])=>row.offers.findIndex(o=>vendorKey(o)===key));
+			if (slots.includes(-1)) {
+				skipped.set(index,t("缺有效报价","Falta oferta vigente"));
+				continue;
+			}
+			const split=ratioQuantities(row.line,weights,rounded);
+			if (!split) {
+				skipped.set(index,t("数量或单位精度不足，无法按此比例拆分","Cantidad o precisión insuficiente"));
+				continue;
+			}
+			const quantities=row.offers.map(()=>"");
+			slots.forEach((slot,j)=>quantities[slot]=split.amounts[j]);
+			changes.set(index,quantities);
+			if (split.rounded) rounded++;
+		}
+		return {changes,skipped,rounded};
+	}
+	return {rows,header,vendors,current,payload,assign,ratioPlan};
 }
 
 function assignSuppliers(desk) {
@@ -105,13 +154,17 @@ function assignSuppliers(desk) {
 	const all = t("全选当前结果","Seleccionar resultados");
 	const remaining = t("勾选剩余","Marcar sin asignar");
 	const variants = tradeColumns(desk.doc.purchase_type,desk.doc.lines);
-	function editor({line,offers,id,quantities},i) {
+	function editor({line,offers,id,quantities,expanded},i) {
 		if (!quantities) {
 			const select = bulkSelect(i,supplier+" "+(i+1),[["",t("跟随默认","Predeterminado")],
 				...offers.map(o=>[o.id,o.supplier+" · "+money(o.rate,o.currency,9)])],id);
 			const split = new Set(offers.map(o=>o.supplier)).size>1 ?
 				button("divide",t("拆分数量","Dividir cantidad"),{key:i}) : "";
 			return `<div class="src-assign-choice">${select}${split}</div>`;
+		}
+		if (rows.length>1 && !expanded) {
+			const allocation=offers.map((o,j)=>quantities[j] ? `<div>${esc(o.supplier)} · <b>${number(quantities[j])}</b></div>` : "").join("");
+			return `<div class="src-assign-choice"><div>${allocation}</div>${button("adjust",t("调整","Ajustar"),{key:i})}</div>`;
 		}
 		const fields = offers.map((o,j)=>`<div class="src-share">
 			<label for="share-${i}-${j}">${esc(o.supplier)}<small>${money(o.rate,o.currency,9)}</small></label>
@@ -126,7 +179,7 @@ function assignSuppliers(desk) {
 		const {line}=row;
 		return `<tr>
 		<td><label><input type="checkbox" data-mark="${i}" aria-label="${esc((i+1)+" · "+line.item_code)}">${i+1}</label></td>
-		<td>${itemLabel(line,variants)}</td>${variants?.cells(i) || ""}<td class="src-num">${quantity(line)}</td>
+		<td>${itemLabel(line,variants)}<small class="text-warning" data-reason></small></td>${variants?.cells(i) || ""}<td class="src-num">${quantity(line)}</td>
 		<td data-editor>${editor(row,i)}</td>
 		<td class="src-num" data-total></td></tr>`;
 	});
@@ -134,6 +187,11 @@ function assignSuppliers(desk) {
 		...(variants?.headings || []),{text:t("数量","Cantidad"),numeric:true},
 		supplier,{text:t("未税小计","Subtotal neto"),numeric:true}],lines,"src-assign");
 	const options = Array.from(vendors,([id,o])=>[id,o.supplier+" · "+o.currency]);
+	const ratioLabel=t("按比例分配","Repartir por porcentaje");
+	const ratioFields=options.map(([,name],i)=>`<label><span title="${esc(name)}">${esc(name)}</span>
+		<input type="number" min="0" max="100" step="0.01" inputmode="decimal" class="form-control input-xs src-num"
+			data-percent="${i}" value="${options.length===2 ? 50 : ""}" placeholder="0">%</label>`).join("");
+	const multiple=new Set([...vendors.values()].map(o=>o.supplier)).size>1;
 	const apply = t("应用到勾选行","Asignar a marcadas");
 	step(`<div class="src-assign-head">
 			<input type="search" class="form-control input-sm" data-filter placeholder="${search}" aria-label="${search}">
@@ -145,6 +203,15 @@ function assignSuppliers(desk) {
 			<span data-marked></span>
 			${bulkSelect("batch",apply,[["",t("选择供应商","Elegir proveedor")],...options])}
 			${button("assign",apply)}
+			${button("ratio",ratioLabel,{extra:'aria-expanded="false"'})}
+		</div>
+		<div class="src-ratio" hidden>
+			<div class="src-ratio-fields">${ratioFields}</div>
+			<div class="src-assign-tools">
+				<label><input type="checkbox" data-replace>${t("重新分配已拆分行","Redistribuir partidas ya divididas")}</label>
+				<span data-plan role="status"></span>
+				${button("distribute",t("应用比例","Aplicar reparto"),{primary:true})}
+			</div>
 		</div>
 		<small data-hint role="status"></small>
 		${grid}<div data-split aria-live="polite"></div>`, t("保存选商方案","Guardar selección"),
@@ -157,14 +224,13 @@ function assignSuppliers(desk) {
 				markVisible(i=>!rows[i].quantities && !current(rows[i]));
 			},
 			assign:()=>applyMarked(),
+			ratio:()=>toggleRatio(),
+			distribute:()=>applyRatio(),
+			adjust:i=>editRow(i),
 			divide:i=>{
 				const row=rows[i];
 				row.quantities=row.quantities ? null : row.offers.map(()=>"");
-				const cell=boxes[i].closest("tr").querySelector("[data-editor]");
-				cell.innerHTML=editor(row,i);
-				boxes[i].checked=false;
-				updatePrices();
-				cell.querySelector("input,select").focus();
+				editRow(i);
 			},
 			remainder:key=>{
 				const [i,j]=key.split(":");
@@ -185,6 +251,57 @@ function assignSuppliers(desk) {
 	const terms = rows.map(({line},i)=>bulkMaterial(line,i).toLocaleLowerCase());
 	let visible = boxes.map((_,i)=>i), anchor = null;
 	const marked = ()=>visible.filter(i=>boxes[i].checked);
+	const ratioBox=find(".src-ratio"), ratioButton=find('[data-act="ratio"]');
+	const reasons=[...host.querySelectorAll("[data-reason]")];
+	const percents=[...ratioBox.querySelectorAll("[data-percent]")];
+	const replace=find("[data-replace]"), distribute=find('[data-act="distribute"]');
+	function previewRatio() {
+		const percentages=options.map(([key],j)=>[key,percents[j].validity.badInput ? NaN : Number(percents[j].value)]);
+		const indices=marked();
+		const hasSplit=indices.some(i=>rows[i].quantities);
+		replace.closest("label").hidden=!hasSplit;
+		if (!hasSplit) replace.checked=false;
+		const plan=sheet.ratioPlan(indices,percentages,replace.checked);
+		const count=plan.changes?.size || 0;
+		distribute.disabled=!count;
+		reasons.forEach((el,i)=>{el.textContent=plan.skipped?.get(i) || "";});
+		find("[data-plan]").textContent=plan.error || t(`可分配 ${count} 行 · 保留 ${plan.skipped.size} 行`,`A repartir: ${count} · Sin cambios: ${plan.skipped.size}`);
+		hints.textContent=plan.rounded ? t("不能整除时优先补给小数部分较大的一方，余数相同则轮流补。","Se asignan los sobrantes por mayor residuo. En caso de empate se alternan los proveedores.") :
+			t("每行独立分配，比例合计须为 100%。不参与的供应商可留空。","Cada partida se reparte al 100 %. Deja en blanco los proveedores que no participan.");
+		return plan;
+	}
+	function toggleRatio() {
+		ratioBox.hidden=!ratioBox.hidden;
+		replace.checked=false;
+		batch.hidden=!ratioBox.hidden;
+		find('[data-act="assign"]').hidden=!ratioBox.hidden;
+		ratioButton.textContent=ratioBox.hidden ? ratioLabel : t("收起比例设置","Ocultar porcentajes");
+		ratioButton.setAttribute("aria-expanded",String(!ratioBox.hidden));
+		updatePrices();
+	}
+	function applyRatio() {
+		const {changes,skipped}=previewRatio();
+		if (!changes?.size) return;
+		for (const [i,quantities] of changes) {
+			const row=rows[i];
+			row.quantities=quantities;
+			row.expanded=false;
+			boxes[i].closest("tr").querySelector("[data-editor]").innerHTML=editor(row,i);
+		}
+		markVisible(i=>skipped.has(i));
+		toggleRatio();
+		hints.textContent=t(`已按比例分配 ${changes.size} 行，保留 ${skipped.size} 行。核对后保存选商方案。`,`Repartidas: ${changes.size}. Sin cambios: ${skipped.size}. Revisa y guarda la selección.`);
+		for (const [i,reason] of skipped) reasons[i].textContent=reason;
+	}
+	function editRow(i) {
+		const row=rows[i];
+		row.expanded=true;
+		const tr=boxes[i].closest("tr"), cell=tr.querySelector("[data-editor]");
+		cell.innerHTML=editor(row,i);
+		boxes[i].checked=false;
+		updatePrices();
+		cell.querySelector("input,select").focus();
+	}
 	function updateChecks(message=defaultHint) {
 		const count = marked().length;
 		allBox.disabled = !visible.length;
@@ -193,6 +310,13 @@ function assignSuppliers(desk) {
 		find("[data-marked]").textContent = t(`已勾选 ${count} / ${visible.length} 行`,`Marcadas: ${count} / ${visible.length}`);
 		find('[data-act="assign"]').disabled = !count || !batch.value;
 		hints.textContent = visible.length ? message : t("没有符合条件的明细","Sin coincidencias");
+		ratioButton.disabled=ratioBox.hidden && (!multiple || !count);
+		if (!ratioBox.hidden) previewRatio();
+		else {
+			for (const el of reasons) if (el.textContent) el.textContent="";
+			if (!multiple && count) hints.textContent=t("请先为同一行录入两家供应商的有效报价，再按比例分配。",
+				"Para repartir, registra ofertas vigentes de dos proveedores en la misma partida.");
+		}
 	}
 	function markVisible(checked) {
 		for (const i of visible) boxes[i].checked = checked(i);
@@ -207,11 +331,14 @@ function assignSuppliers(desk) {
 			if (row.quantities) {
 				const result=splitAllocation(row);
 				const balance=tr.querySelector("[data-balance]");
-				balance.textContent=result.error || t("已分配 ","Asignado: ")+number(row.line.qty);
-				balance.className=result.error ? "text-warning" : "text-success";
+				if (balance) {
+					balance.textContent=result.error || t("已分配 ","Asignado: ")+number(row.line.qty);
+					balance.className=result.error ? "text-warning" : "text-success";
+				}
 				for (const [j,btn] of tr.querySelectorAll('[data-act="remainder"]').entries())
 					btn.disabled=result.remaining===0 || result.remaining+Number(row.quantities[j])<=0;
-				total.innerHTML=row.offers.map((o,j)=>`<div>${row.quantities[j]>0 ? money(o.rate*row.quantities[j],o.currency) : "—"}</div>`).join("");
+				total.innerHTML=balance ? row.offers.map((o,j)=>`<div>${row.quantities[j]>0 ? money(o.rate*row.quantities[j],o.currency) : "—"}</div>`).join("") :
+					result.picks.map(p=>money(p.offer.rate*p.line.qty,p.offer.currency)).join("<br>");
 				if (!result.error) {
 					picks.push(...result.picks);
 					complete++;
@@ -230,7 +357,7 @@ function assignSuppliers(desk) {
 		summary.innerHTML = `<b>${count}</b>`+splitPreview(picks,true);
 		rest.disabled = unassigned===0;
 		rest.textContent = remaining+" ("+unassigned+")";
-		enable(complete===rows.length);
+		enable(ratioBox.hidden && complete===rows.length);
 		updateChecks();
 	}
 	function applyMarked() {
@@ -265,12 +392,20 @@ function assignSuppliers(desk) {
 		updateChecks();
 	});
 	host.oninput = ({target})=>{
+		if (target.dataset.percent!=null) {
+			if (percents.length===2) {
+				const rest=100-Number(target.value);
+				percents[1-Number(target.dataset.percent)].value=target.value && rest>=0 && rest<=100 ? Number(rest.toFixed(2)) : "";
+			}
+			return previewRatio();
+		}
 		if (!target.dataset.qtyPart) return;
 		const [i,j]=target.dataset.qtyPart.split(":");
 		rows[i].quantities[j]=target.validity.badInput ? NaN : target.value;
 		updatePrices();
 	};
 	host.onchange = ({target}) => {
+		if (target===replace) return previewRatio();
 		if (target===allBox) return markVisible(()=>target.checked);
 		if (target===batch) return updateChecks();
 		const index = target.dataset.choice;
