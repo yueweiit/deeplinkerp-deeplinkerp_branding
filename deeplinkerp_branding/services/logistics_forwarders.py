@@ -9,6 +9,7 @@ import requests
 from frappe.utils import getdate, now_datetime
 
 from . import logistics_dhl as dhl
+from . import site_cache
 
 _TANG = "唐朝物流"
 _DMC = "大墨仓"
@@ -256,8 +257,10 @@ def daily():
 	for provider, number in sorted(targets):
 		key = _key(provider, number)
 		prior = frappe.cache.get_value(key) or {}
-		attempt = frappe.cache.make_key(f"{key}:attempt:{day}")
-		if prior.get("code") == "delivered" or not frappe.cache.set(attempt, 1, nx=True, ex=dhl._DAY):
+		attempt = f"{key}:attempt:{day}"
+		if prior.get("code") == "delivered" or not site_cache.write(
+			frappe.cache, attempt, 1, nx=True, ex=dhl._DAY
+		):
 			report["skipped"] += 1
 			continue
 		report["calls"] += 1

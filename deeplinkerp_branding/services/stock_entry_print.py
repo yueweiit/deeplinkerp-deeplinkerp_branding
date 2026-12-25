@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.translate import print_language
 from frappe.utils import escape_html
 from frappe.utils.print_format import download_pdf as native_download_pdf
@@ -66,7 +67,7 @@ def download_pdf(
 	doctype: str,
 	name: str,
 	format: str | None = None,
-	doc: str | dict | None = None,
+	doc: str | dict | Document | None = None,
 	no_letterhead: bool | int | str = 0,
 	language: str | None = None,
 	letterhead: str | None = None,

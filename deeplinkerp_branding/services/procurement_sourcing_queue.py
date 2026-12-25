@@ -333,18 +333,28 @@ def order_links(names, *, include_cancelled=True):
 			limit_page_length=0,
 		):
 			linked.setdefault(source, set()).add(order)
-	joins = [
-		"JOIN `tabDLP Sourcing Order` l ON l.parent=r.name JOIN `tabPurchase Order` po ON po.name=l.purchase_order"
+	# Both join paths are independent; an order may be linked through either or both.
+	request = frappe.qb.DocType("DLP Sourcing Request")
+	order_doc = frappe.qb.DocType("Purchase Order")
+	link = frappe.qb.DocType("DLP Sourcing Order")
+	base = frappe.qb.from_(request)
+	paths = [
+		base.join(link)
+		.on(link.parent == request.name)
+		.join(order_doc)
+		.on(order_doc.name == link.purchase_order)
 	]
 	if meta.has_field("custom_sourcing_request"):
-		joins.append("JOIN `tabPurchase Order` po ON po.custom_sourcing_request=r.name")
-	for join in joins:
-		active = "" if include_cancelled else " AND po.docstatus<2"
-		for source, order in frappe.db.sql(
-			f"""SELECT DISTINCT r.source_name, po.name FROM `tabDLP Sourcing Request` r
-			{join} WHERE r.source_type='OA' AND r.source_name IN %(names)s{active}""",
-			{"names": names},
-		):
+		paths.append(base.join(order_doc).on(order_doc.custom_sourcing_request == request.name))
+	for path in paths:
+		query = (
+			path.select(request.source_name, order_doc.name)
+			.distinct()
+			.where((request.source_type == "OA") & request.source_name.isin(names))
+		)
+		if not include_cancelled:
+			query = query.where(order_doc.docstatus < 2)
+		for source, order in query.run():
 			linked.setdefault(source, set()).add(order)
 	return linked
 

@@ -998,19 +998,26 @@ def _label_batches(labels):
 	labels = sorted(labels)
 	for start in range(0, len(labels), 500):
 		batch = labels[start : start + 500]
-		yield " UNION ALL ".join(["SELECT %s AS label"] * len(batch)), batch
+		yield batch
+
+
+def _label_placeholders(count: int) -> str:
+	"""Only the batch size controls query shape; labels are always bound separately."""
+	if not 1 <= count <= 500:
+		raise ValueError("Invalid label batch size")
+	return " UNION ALL ".join(["SELECT %s AS label"] * count)
 
 
 def _item_names(codes):
 	"""Resolve identities before authorization; only a NULL match proves the raw label is not an Item."""
 	names = {}
-	for candidates, batch in _label_batches(codes):
+	for batch in _label_batches(codes):
 		# The empty first arm carries the Item identifier's collation, not the connection's default.
 		names.update(
 			frappe.db.sql(
-				f"""SELECT src.label, item.name
-			FROM (SELECT name AS label FROM `tabItem` WHERE 1=0 UNION ALL {candidates}) src
-			LEFT JOIN `tabItem` item ON item.name = src.label""",
+				"SELECT src.label, item.name FROM (SELECT name AS label FROM `tabItem` WHERE 1=0 UNION ALL "
+				+ _label_placeholders(len(batch))
+				+ ") src LEFT JOIN `tabItem` item ON item.name = src.label",
 				batch,
 			)
 		)
@@ -1020,11 +1027,12 @@ def _item_names(codes):
 def _absent_suppliers(labels):
 	"""Only return input labels matching neither a real ID nor a display name under the database collation."""
 	absent = set()
-	for candidates, batch in _label_batches(labels):
+	for batch in _label_batches(labels):
 		absent.update(
 			frappe.db.sql_list(
-				f"""SELECT src.label FROM ({candidates}) src
-			WHERE NOT EXISTS (SELECT 1 FROM `tabSupplier` s WHERE s.name = src.label OR s.supplier_name = src.label)""",
+				"SELECT src.label FROM ("
+				+ _label_placeholders(len(batch))
+				+ ") src WHERE NOT EXISTS (SELECT 1 FROM `tabSupplier` s WHERE s.name = src.label OR s.supplier_name = src.label)",
 				batch,
 			)
 		)

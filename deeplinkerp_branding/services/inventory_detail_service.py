@@ -1037,7 +1037,9 @@ def _load_bom_usage_statuses(
 		for offset in range(0, len(remaining), BOM_USAGE_BATCH_SIZE):
 			batch = remaining[offset : offset + BOM_USAGE_BATCH_SIZE]
 			rows = frappe.db.sql(
-				f"SELECT DISTINCT component.item_code {_bom_component_relation(company)} AND component.item_code IN %(item_codes)s",
+				"SELECT DISTINCT component.item_code "
+				+ _bom_component_relation(company)
+				+ " AND component.item_code IN %(item_codes)s",
 				{"item_codes": batch, "bom_company": company},
 				as_dict=True,
 			)
@@ -1903,11 +1905,12 @@ def _material_group_options(context: dict[str, Any], filters: dict[str, Any]) ->
 	params = {"warehouses": warehouses, "items": items}
 	bin_filter = _warehouse_bin_filter(context, params)
 	rows = frappe.db.sql(
-		f"""
+		"""
 		SELECT DISTINCT item.item_group
 		FROM `tabBin` bin INNER JOIN `tabItem` item ON item.name = bin.item_code
-		WHERE bin.warehouse IN %(warehouses)s AND bin.item_code IN %(items)s {quantity_filter} {bin_filter}
-	""",
+		WHERE bin.warehouse IN %(warehouses)s AND bin.item_code IN %(items)s """
+		+ quantity_filter
+		+ bin_filter,
 		params,
 		as_dict=True,
 	)
@@ -2217,26 +2220,32 @@ def search_inventory_filter_options(
 	if not context.get("items") or not context["warehouses"]:
 		return []
 	column = _model_column(context) if field == "model" else _item_name_filter_column()
-	if not column:
+	# Only these readable expressions can be selected. Keep filter text in bind parameters.
+	trimmed = {
+		"item.item_name": "TRIM(item.item_name)",
+		"item.custom_specifications": "TRIM(item.custom_specifications)",
+	}.get(column)
+	if not trimmed:
 		return []
 	from_query, where, params = _category_candidate_query(context, scope_filters)
-	condition = "AND" if where else "WHERE"
 	params.update(option_term=_text(txt)[:140], option_value=_text(value))
 	predicate = (
-		"BINARY TRIM({0}) = BINARY %(option_value)s"
+		f"BINARY {trimmed} = BINARY %(option_value)s"
 		if value
-		else ("INSTR(LOWER(TRIM({0})), LOWER(%(option_term)s)) > 0")
+		else f"INSTR(LOWER({trimmed}), LOWER(%(option_term)s)) > 0"
 	)
-	rows = frappe.db.sql(
-		f"""
-		SELECT DISTINCT BINARY TRIM({column}) AS option_value
-		{from_query} {where} {condition} {predicate.format(column)}
-			AND TRIM({column}) <> ''
-		ORDER BY option_value LIMIT 50
-	""",
-		params,
-		as_dict=True,
+	query = " ".join(
+		(
+			f"SELECT DISTINCT BINARY {trimmed} AS option_value",
+			from_query,
+			where,
+			"AND" if where else "WHERE",
+			predicate,
+			f"AND {trimmed} <> ''",
+			"ORDER BY option_value LIMIT 50",
+		)
 	)
+	rows = frappe.db.sql(query, params, as_dict=True)
 	values = [row["option_value"] for row in rows]
 	names = [value.decode() if isinstance(value, bytes) else value for value in values]
 	return [{"value": name, "label": name} for name in names]
@@ -2264,7 +2273,11 @@ def _paged_category_candidates(
 		return [], 0
 	from_query, where, params = _category_candidate_query(context, filters)
 	total = (
-		int(frappe.db.sql(f"SELECT COUNT(*) AS total {from_query} {where}", params, as_dict=True)[0]["total"])
+		int(
+			frappe.db.sql(" ".join(("SELECT COUNT(*) AS total", from_query, where)), params, as_dict=True)[0][
+				"total"
+			]
+		)
 		if known_total is None
 		else known_total
 	)
@@ -2282,10 +2295,32 @@ def _paged_category_candidates(
 	order_prefix = "(ABS(candidate.actual_qty) <= 0.000000001)"
 	category = context.get("category")
 
-	def optional_id(field):
+	# Keep optional identifiers out of the projection unless they are readable.
+	identifiers = {
+		"custom_dpci": ("COALESCE(item.custom_dpci, '')", "dpci"),
+		"custom_external_code": ("COALESCE(item.custom_external_code, '')", "external_code"),
+		"custom_original_identifier_alias": (
+			"COALESCE(item.custom_original_identifier_alias, '')",
+			"original_identifier_alias",
+		),
+	}
+	columns = [
+		"candidate.item_code",
+		"item.item_name",
+		"candidate.warehouse",
+		"candidate.actual_qty",
+		color_value + " AS color",
+		"COALESCE(warehouse.company, '') AS company",
+		"warehouse.warehouse_name",
+		"parent.name AS parent_warehouse",
+		"parent.warehouse_name AS parent_warehouse_name",
+		"item.stock_uom",
+		"item.item_group",
+	]
+	for field, (expression, alias) in identifiers.items():
 		if context.get("frequent_materials") and field not in context["frequent_readable_fields"]:
-			return "''"
-		return f"COALESCE(item.{field}, '')"
+			expression = "''"
+		columns.append(expression + " AS " + alias)
 
 	if category and category != "material":
 		params["product_root"] = get_category_definition(category)["root_item_group"]
@@ -2295,27 +2330,24 @@ def _paged_category_candidates(
 				AND product.lft <= item_branch.lft AND item_branch.rgt <= product.rgt
 		"""
 		order_prefix = f"COALESCE(product.name, item.item_group), LOWER(TRIM(item.item_name)), {color_value}"
-	rows = frappe.db.sql(
-		f"""SELECT candidate.item_code, item.item_name, candidate.warehouse, candidate.actual_qty,
-			{color_value} AS color,
-			COALESCE(warehouse.company, '') AS company,
-			warehouse.warehouse_name, parent.name AS parent_warehouse,
-			parent.warehouse_name AS parent_warehouse_name,
-			item.stock_uom, item.item_group, {optional_id("custom_dpci")} AS dpci,
-			{optional_id("custom_external_code")} AS external_code,
-			{optional_id("custom_original_identifier_alias")} AS original_identifier_alias
-			{from_query}
-			{product_join}
-			LEFT JOIN `tabWarehouse` warehouse ON warehouse.name = candidate.warehouse
-				AND {warehouse_company_clause} AND warehouse.is_group = 0
-			LEFT JOIN `tabWarehouse` parent ON parent.name = warehouse.parent_warehouse
-				AND parent.company = warehouse.company AND parent.is_group = 1
-			{where}
-			ORDER BY {order_prefix}, candidate.item_code, candidate.warehouse
-			LIMIT %(page_length)s OFFSET %(start)s""",
-		params,
-		as_dict=True,
+	query = " ".join(
+		(
+			"SELECT",
+			", ".join(columns),
+			from_query,
+			product_join,
+			"LEFT JOIN `tabWarehouse` warehouse ON warehouse.name = candidate.warehouse AND",
+			warehouse_company_clause,
+			"AND warehouse.is_group = 0",
+			"LEFT JOIN `tabWarehouse` parent ON parent.name = warehouse.parent_warehouse",
+			"AND parent.company = warehouse.company AND parent.is_group = 1",
+			where,
+			"ORDER BY",
+			order_prefix + ", candidate.item_code, candidate.warehouse",
+			"LIMIT %(page_length)s OFFSET %(start)s",
+		)
 	)
+	rows = frappe.db.sql(query, params, as_dict=True)
 	return rows, total
 
 
@@ -2323,9 +2355,9 @@ def _paged_category_snapshots(context: dict[str, Any], pairs: set[tuple[str, str
 	if not pairs or not context["snapshot_key"]:
 		return []
 	rows = frappe.db.sql(
-		f"""SELECT snapshot.snapshot_key, snapshot.snapshot_date, snapshot.item_code,
+		"""SELECT snapshot.snapshot_key, snapshot.snapshot_date, snapshot.item_code,
 			snapshot.warehouse, snapshot.original_location, snapshot.location_qty
-			FROM `tab{SNAPSHOT_DOCTYPE}` snapshot
+			FROM `tabInventory Original Location Snapshot` snapshot
 			WHERE snapshot.company = %(company)s AND snapshot.snapshot_key = %(snapshot_key)s
 			AND (snapshot.item_code, snapshot.warehouse) IN %(pairs)s
 			ORDER BY snapshot.item_code, snapshot.warehouse, snapshot.original_location""",
@@ -2342,17 +2374,17 @@ def _paged_category_snapshots(context: dict[str, Any], pairs: set[tuple[str, str
 def _category_snapshot_summary(context: dict[str, Any]) -> dict[str, Any]:
 	if not context["snapshot_key"] or not context.get("items") or not context["warehouses"]:
 		return {}
-	excluded = "AND item.item_group NOT IN %(excluded_groups)s" if context.get("excluded_groups") else ""
 	rows = frappe.db.sql(
-		f"""SELECT snapshot.snapshot_key, MAX(snapshot.snapshot_date) AS snapshot_date
-			FROM `tab{SNAPSHOT_DOCTYPE}` snapshot
+		"""SELECT snapshot.snapshot_key, MAX(snapshot.snapshot_date) AS snapshot_date
+			FROM `tabInventory Original Location Snapshot` snapshot
 			INNER JOIN `tabItem` item ON item.name = snapshot.item_code
 			INNER JOIN `tabItem Group` item_group ON item_group.name = item.item_group
 			WHERE snapshot.company = %(company)s AND snapshot.snapshot_key = %(snapshot_key)s
 			AND snapshot.warehouse IN %(warehouses)s AND snapshot.item_code IN %(items)s
 			AND item_group.lft >= %(group_lft)s AND item_group.rgt <= %(group_rgt)s
-			{excluded} GROUP BY snapshot.snapshot_key""",
+			AND (%(include_all)s OR item.item_group NOT IN %(excluded_groups)s) GROUP BY snapshot.snapshot_key""",
 		{
+			"include_all": not context.get("excluded_groups"),
 			"company": context["company"],
 			"snapshot_key": context["snapshot_key"],
 			"warehouses": context["warehouses"],

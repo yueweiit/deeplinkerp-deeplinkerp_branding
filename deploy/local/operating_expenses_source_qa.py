@@ -9,9 +9,11 @@ import copy
 import json
 import os
 import tempfile
+from contextlib import ExitStack
 from datetime import UTC, datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 OA_CORP = "qa-corp"
 OA_PROCESS = "PROC-0DC5DE17-A29A-497C-8A1F-1324298A04AA"
@@ -234,7 +236,7 @@ class SyntheticPG:
 		return self
 
 
-def install_oa_source_boundary():
+def install_oa_source_boundary(stack):
 	os.environ["PAYMENT_ERP_EXPORT_ALLOWED_SHEETS"] = json.dumps(["QA运营", OA_SHEET], ensure_ascii=False)
 	os.environ["PAYMENT_ERP_OPERATING_OA_SCOPE"] = json.dumps(
 		{
@@ -261,8 +263,16 @@ def install_oa_source_boundary():
 
 	# Replace only connection/config boundaries; never read a credential file or
 	# replace the source reader, parser, router or payment eligibility decision.
-	external_expenses.source_connection = lambda dbname=None: SyntheticPG()
-	external_expenses.source_database_config = lambda: SimpleNamespace(user_dbname="qa-fake-pg")
+	stack.enter_context(
+		patch.object(external_expenses, "source_connection", side_effect=lambda dbname=None: SyntheticPG())
+	)
+	stack.enter_context(
+		patch.object(
+			external_expenses,
+			"source_database_config",
+			return_value=SimpleNamespace(user_dbname="qa-fake-pg"),
+		)
+	)
 
 
 def seed_oa_cashier_rows(conn, stamp):
@@ -404,6 +414,12 @@ def check_oa_adapter(app):
 
 
 def main():
+	with ExitStack() as stack:
+		stack.enter_context(patch.dict(os.environ))
+		return _run(stack)
+
+
+def _run(stack):
 	parser = argparse.ArgumentParser()
 	parser.add_argument("--data-dir", required=True)
 	parser.add_argument("--port", type=int, default=64244)
@@ -434,7 +450,7 @@ def main():
 	from fastapi import FastAPI
 
 	if args.oa_scenarios or args.check_oa:
-		install_oa_source_boundary()
+		install_oa_source_boundary(stack)
 
 	db.init_db()
 	# A newly built source must be newer than the ERP's prior incremental

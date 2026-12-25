@@ -34,10 +34,11 @@ def _company_scope(user: str) -> str | None:
 	return next(iter(companies)) if len(companies) == 1 and warehouses else ""
 
 
-def _item_condition(company: str) -> str:
+def _item_condition(company: str, *, bind: bool = False):
 	# A shared Item can be present at both factories, but Bin access stays warehouse-scoped.
-	owner = frappe.db.escape(company, percent=False)
-	return f"""(
+	owner = "%(owner)s" if bind else frappe.db.escape(company, percent=False)
+	catalog_sql, params = _catalog_condition(company, bind)
+	condition = f"""(
 		EXISTS (
 			SELECT 1 FROM `tabBin` bin
 			INNER JOIN `tabWarehouse` warehouse ON warehouse.name = bin.warehouse
@@ -48,29 +49,36 @@ def _item_condition(company: str) -> str:
 			SELECT 1 FROM `tabItem Default` item_default
 			WHERE item_default.parent = `tabItem`.name AND item_default.company = {owner}
 				AND item_default.parenttype = 'Item' AND item_default.parentfield = 'item_defaults'
-		) OR {_catalog_condition(company)}
+		) OR {catalog_sql}
 	)"""
+	return condition, {**params, "owner": company}
 
 
 @request_cache
-def _catalog_condition(company: str) -> str:
+def _catalog_condition(company: str, bind: bool):
 	from .mexico_factory import stock_catalog
 
 	# Some ERP sites only have the native inventory tables.
 	catalog = stock_catalog() if frappe.db.exists("DocType", "MES BOM Source Draft") else None
-	return _catalog_item_condition(catalog, company) if catalog else "1 = 0"
+	return _catalog_item_condition(catalog, company, bind) if catalog else ("1 = 0", {})
 
 
-def _catalog_item_condition(catalog, company: str) -> str:
+def _catalog_item_condition(catalog, company: str, bind: bool):
+	params = {}
+
 	def literals(values):
-		return ", ".join(frappe.db.escape(value, percent=False) for value in sorted(values))
+		if bind:
+			key = f"labels_{len(params)}"
+			params[key] = tuple(sorted(values))
+			return f"%({key})s"
+		return "(" + ", ".join(frappe.db.escape(value, percent=False) for value in sorted(values)) + ")"
 
 	exact = {code for code in catalog.molds if catalog.assign(code).company == company} | {
 		code
 		for code, products in catalog.components.items()
 		if any(catalog.products.get(product) == company for product in products)
 	}
-	terms = [f"`tabItem`.name IN ({literals(exact)})"] if exact else []
+	terms = [f"`tabItem`.name IN {literals(exact)}"] if exact else []
 	prefixes = [(code, catalog.assign(code).company == company) for code in catalog.stages]
 	branches = []
 	for length in catalog.stage_lengths:
@@ -79,11 +87,11 @@ def _catalog_item_condition(catalog, company: str) -> str:
 			codes = [code for code, owns in prefixes if len(code) == length and owns == allowed]
 			if codes:
 				branches.append(
-					f"WHEN SUBSTR(`tabItem`.name, 1, {length}) IN ({literals(codes)}) THEN {int(allowed)}"
+					f"WHEN SUBSTR(`tabItem`.name, 1, {int(length)}) IN {literals(codes)} THEN {int(allowed)}"
 				)
 	if branches:
 		terms.append("(CASE " + " ".join(branches) + " ELSE 0 END = 1)")
-	return "(" + " OR ".join(terms) + ")" if terms else "1 = 0"
+	return ("(" + " OR ".join(terms) + ")" if terms else "1 = 0"), params
 
 
 def item_query_conditions(user: str | None = None) -> str:
@@ -91,20 +99,24 @@ def item_query_conditions(user: str | None = None) -> str:
 	company = _company_scope(user or frappe.session.user)
 	if company is None:
 		return ""
-	return _item_condition(company) if company else "1 = 0"
+	return _item_condition(company)[0] if company else "1 = 0"
 
 
 def has_item_permission(doc, user=None, ptype=None) -> bool:
 	"""Narrow native permissions without granting extra document actions."""
-	condition = item_query_conditions(user)
-	if not condition:
+	company = _company_scope(user or frappe.session.user)
+	if company is None:
 		return True
+	if not company:
+		return False
 	if ptype == "create" and doc.is_new():
-		return condition != "1 = 0"
+		return True
+	# Desk hooks require an escaped SQL predicate, but a direct lookup can bind every value.
+	condition, params = _item_condition(company, bind=True)
 	return bool(
 		frappe.db.sql(
-			f"SELECT 1 FROM `tabItem` WHERE name = %s AND {condition} LIMIT 1",
-			(doc.name,),
+			"SELECT 1 FROM `tabItem` WHERE name = %(item)s AND " + condition + " LIMIT 1",
+			{**params, "item": doc.name},
 		)
 	)
 
@@ -193,6 +205,7 @@ def latest_stock_qty(item_code: str, warehouse: str | None = None):
 
 @frappe.whitelist()
 def stock_entry_warehouse_details(args: str | dict):
+	"""Keep the native get_warehouse_details(args) contract used by ERPNext's Stock Entry form."""
 	from erpnext.stock.doctype.stock_entry.stock_entry import get_warehouse_details
 
 	company = _company_scope(frappe.session.user)

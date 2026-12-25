@@ -69,80 +69,110 @@ def open_warehouse_links(codes=(), *, lock_codes=False):
 		not codes or frappe.db.sql("SELECT @@tx_isolation")[0][0] not in ("REPEATABLE-READ", "SERIALIZABLE")
 	):
 		raise ValueError("The shared stock transfer requires locking reads for a specific set of items")
+	from frappe.query_builder.functions import Coalesce
+
+	def draft(p, i):
+		return p.docstatus == 0
+
+	def outstanding(p, i):
+		return (p.docstatus == 1) & p.status.notin(["Closed", "Completed"])
+
 	definitions = (
 		(
 			"Material Request",
 			"Material Request Item",
-			(
-				"i.warehouse",
-				"i.from_warehouse",
-				"i.custom_verified_pick_warehouse",
-				"p.set_from_warehouse",
-				"p.set_warehouse",
+			lambda p, i: (
+				i.warehouse,
+				i.from_warehouse,
+				i.custom_verified_pick_warehouse,
+				p.set_from_warehouse,
+				p.set_warehouse,
 			),
-			"p.docstatus=0 OR (p.docstatus=1 AND p.status NOT IN ('Stopped','Cancelled') AND i.stock_qty>i.ordered_qty)",
+			lambda p, i: draft(p, i)
+			| ((p.docstatus == 1) & p.status.notin(["Stopped", "Cancelled"]) & (i.stock_qty > i.ordered_qty)),
 		),
 		(
 			"Sales Order",
 			"Sales Order Item",
-			("i.warehouse", "p.set_warehouse"),
-			"p.docstatus=0 OR (p.docstatus=1 AND p.status NOT IN ('Closed','Completed') AND COALESCE(p.custom_delegated_fulfilment,0)=0 AND i.qty>i.delivered_qty)",
+			lambda p, i: (i.warehouse, p.set_warehouse),
+			lambda p, i: draft(p, i)
+			| (
+				outstanding(p, i)
+				& (Coalesce(p.custom_delegated_fulfilment, 0) == 0)
+				& (i.qty > i.delivered_qty)
+			),
 		),
 		(
 			"Stock Entry",
 			"Stock Entry Detail",
-			("i.s_warehouse", "i.t_warehouse", "p.from_warehouse", "p.to_warehouse"),
-			"p.docstatus=0",
+			lambda p, i: (i.s_warehouse, i.t_warehouse, p.from_warehouse, p.to_warehouse),
+			draft,
 		),
-		("Delivery Note", "Delivery Note Item", ("i.warehouse", "i.target_warehouse"), "p.docstatus=0"),
+		("Delivery Note", "Delivery Note Item", lambda p, i: (i.warehouse, i.target_warehouse), draft),
 		(
 			"Purchase Order",
 			"Purchase Order Item",
-			("i.warehouse", "i.from_warehouse"),
-			"p.docstatus=0 OR (p.docstatus=1 AND p.status NOT IN ('Closed','Completed') AND i.qty>i.received_qty)",
+			lambda p, i: (i.warehouse, i.from_warehouse),
+			lambda p, i: draft(p, i) | (outstanding(p, i) & (i.qty > i.received_qty)),
 		),
 		(
 			"Purchase Receipt",
 			"Purchase Receipt Item",
-			("i.warehouse", "i.rejected_warehouse", "i.from_warehouse"),
-			"p.docstatus=0",
+			lambda p, i: (i.warehouse, i.rejected_warehouse, i.from_warehouse),
+			draft,
 		),
 		(
 			"Pick List",
 			"Pick List Item",
-			("i.warehouse",),
-			"p.docstatus=0 OR (p.docstatus=1 AND p.status NOT IN ('Completed','Cancelled'))",
+			lambda p, i: (i.warehouse,),
+			lambda p, i: draft(p, i) | ((p.docstatus == 1) & p.status.notin(["Completed", "Cancelled"])),
 		),
 		(
 			"Work Order",
 			"Work Order Item",
-			("i.source_warehouse", "p.wip_warehouse"),
-			"p.docstatus IN (0,1) AND p.status NOT IN ('Completed','Closed','Stopped','Cancelled')",
+			lambda p, i: (i.source_warehouse, p.wip_warehouse),
+			lambda p, i: p.docstatus.isin([0, 1])
+			& p.status.notin(["Completed", "Closed", "Stopped", "Cancelled"]),
 		),
 	)
 	links = defaultdict(set)
-	for parent, child, fields, cond in definitions:
+	item_codes = sorted(set(codes))
+	for parent, child, fields, condition in definitions:
+		p, i = frappe.qb.DocType(parent), frappe.qb.DocType(child)
 		if lock_codes:
 			# Lock the indexed SKU ranges (including gaps) and their original headers
 			# before checking outstanding work. A new request cannot enter mid-transfer.
-			documents = frappe.db.sql(
-				f"""SELECT parent FROM `tab{child}` WHERE item_code IN %s
-				ORDER BY item_code,name FOR UPDATE""",
-				(tuple(sorted(set(codes))),),
+			documents = (
+				frappe.qb.from_(i)
+				.select(i.parent)
+				.where(i.item_code.isin(item_codes))
+				.orderby(i.item_code, i.name)
+				.for_update()
+				.run()
 			)
 			parents = sorted({r[0] for r in documents})
 			for start in range(0, len(parents), 500):
-				frappe.db.sql(
-					f"SELECT name FROM `tab{parent}` WHERE name IN %s ORDER BY name FOR UPDATE",
-					(tuple(parents[start : start + 500]),),
+				(
+					frappe.qb.from_(p)
+					.select(p.name)
+					.where(p.name.isin(parents[start : start + 500]))
+					.orderby(p.name)
+					.for_update()
+					.run()
 				)
-		filter_codes = "AND i.item_code IN %(codes)s" if codes else ""
-		rows = frappe.db.sql(
-			f"""SELECT p.name, i.item_code, {", ".join(fields)}
-			FROM `tab{parent}` p JOIN `tab{child}` i ON i.parent=p.name
-			WHERE p.company IN %(companies)s AND ({cond}) {filter_codes} {"FOR UPDATE" if lock_codes else ""}""",
-			{"companies": tuple(SUFFIX), "codes": tuple(codes)},
+		query = (
+			frappe.qb.from_(p)
+			.join(i)
+			.on(i.parent == p.name)
+			.select(p.name, i.item_code, *fields(p, i))
+			.where(p.company.isin(list(SUFFIX)))
+			.where(condition(p, i))
 		)
+		if item_codes:
+			query = query.where(i.item_code.isin(item_codes))
+		if lock_codes:
+			query = query.for_update()
+		rows = query.run()
 		for doc, code, *warehouses in rows:
 			for wh in set(value for value in warehouses if value):
 				links[wh, code].add(doc)

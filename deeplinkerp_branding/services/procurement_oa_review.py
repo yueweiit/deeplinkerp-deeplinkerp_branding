@@ -9,6 +9,7 @@ from . import procurement_group_dingtalk as ding
 from . import procurement_group_routes as routes
 from . import procurement_sourcing_terms as terms
 from . import purchase_source_service as sources
+from . import site_cache
 from .operating_expense_contract import digest
 
 # Quote entry, execution, cashier and warehouse tasks require other actions in the original form.
@@ -101,11 +102,11 @@ def _task(snapshot, actor, originator, verified=None):
 
 
 def _task_key(ref):
-	return frappe.cache.make_key("procurement:oa:" + sources.contract.oa.application_id(ref))
+	return "procurement:oa:" + sources.contract.oa.application_id(ref)
 
 
 def _sent_key(ref, task):
-	return _task_key(ref) + b":sent:" + task["task_id"].encode()
+	return _task_key(ref) + ":sent:" + task["task_id"]
 
 
 def _batch(corp, refs):
@@ -115,7 +116,7 @@ def _batch(corp, refs):
 	keys = {ref["process_instance_id"]: _task_key(ref) for ref in refs if ref["corp_id"] == corp}
 	if not keys:
 		return {}
-	cached = frappe.cache.mget(list(keys.values()))
+	cached = site_cache.read_many(frappe.cache, keys.values())
 	states = {i: json.loads(v) for i, v in zip(keys, cached, strict=True) if v}
 	missing = list(keys.keys() - states.keys())
 	if missing:
@@ -142,8 +143,8 @@ def _batch(corp, refs):
 					),
 				)
 				# A live decision may have finished while the archive query was running.
-				if not frappe.cache.set(keys[instance], json.dumps(state), ex=45, nx=True):
-					state = json.loads(frappe.cache.get(keys[instance]) or "null")
+				if not site_cache.write(frappe.cache, keys[instance], json.dumps(state), ex=45, nx=True):
+					state = json.loads(site_cache.read(frappe.cache, keys[instance]) or "null")
 				if state:
 					states[instance] = state
 	return states
@@ -165,7 +166,7 @@ def annotate(running):
 		if state["active"]:
 			row["oa_node"] = state["active"][0]["node_name"]
 		if task := _task(state, actor, row["originator"], verified):
-			if frappe.cache.get(_sent_key(ref, task)):
+			if site_cache.read(frappe.cache, _sent_key(ref, task)):
 				row["oa_checking"] = True
 				continue
 			row["oa_task"] = digest([row["name"], task])
@@ -191,7 +192,7 @@ def _current(name, actor):
 	if not _matches(detail, source):
 		return None
 	state = _snapshot(instance, detail)
-	frappe.cache.set(_task_key(ref), json.dumps(state), ex=45)
+	site_cache.write(frappe.cache, _task_key(ref), json.dumps(state), ex=45)
 	task = _task(state, actor, source["originator_user_id"])
 	if not task or digest([name, task]) != row["oa_task"]:
 		return None
@@ -480,13 +481,13 @@ def _execute(client, source, task, decision, reason, source_name):
 			terms.fail("请缩短代审批原因")
 	# Two browser tabs can both pass the last live read. Never retry a write with an uncertain response.
 	sent = _sent_key(ref, task)
-	if not frappe.cache.set(sent, "1", ex=900, nx=True):
+	if not site_cache.write(frappe.cache, sent, "1", ex=900, nx=True):
 		return {"state": "checking"}
 	if proxy:
 		try:
 			record = _record_proxy(source_name, source, task, decision, reason)
 		except Exception:
-			frappe.cache.delete(sent)
+			site_cache.remove(frappe.cache, sent)
 			raise
 	outcome = _send(client, source, task, decision, reason)
 	if proxy:
@@ -519,7 +520,7 @@ def _send(client, source, task, decision, reason):
 		)
 		accepted = response.get("success") is True and response.get("result") is True
 	except ding.Rejected:
-		frappe.cache.delete(_sent_key(ref, task))
+		site_cache.remove(frappe.cache, _sent_key(ref, task))
 		return {"state": "rejected"}
 	except ding.DingError:
 		accepted = False
@@ -542,7 +543,7 @@ def _receipt(client, source, task, decision, remark_digest):
 		detail = None
 	if _matches(detail, source):
 		state = _snapshot(ref["process_instance_id"], detail)
-		frappe.cache.set(_task_key(ref), json.dumps(state), ex=60)
+		site_cache.write(frappe.cache, _task_key(ref), json.dumps(state), ex=60)
 		finished = any(
 			str(t.get("taskId")) == task["task_id"]
 			and t.get("userId") == task["user_id"]
