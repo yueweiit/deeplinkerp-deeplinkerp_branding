@@ -270,7 +270,7 @@ def reject_archived_references(company, rows, field, payment=None):
 	if payment:
 		sources.add(("Payment Entry", payment))
 	if any(archived_test_block(company, dt, dn) for dt, dn in sources):
-		frappe.throw("历史测试单，禁止付款。 / Documento de prueba. Pago bloqueado.")
+		frappe.throw(frappe._("历史测试单，禁止付款。 / Documento de prueba. Pago bloqueado."))
 
 
 def invoice_payment_eligible(doc):
@@ -754,17 +754,17 @@ def summarize(invoices):
 
 @frappe.whitelist()
 def get_purchase_payables(
-	company=None,
-	supplier=None,
-	search=None,
-	from_date=None,
-	to_date=None,
-	start=0,
-	page_length=100,
-	export_format=None,
-	columns=None,
-	order_by=None,
-	purchase_type=None,
+	company: str | None = None,
+	supplier: str | None = None,
+	search: str | None = None,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	start: int | str = 0,
+	page_length: int | str = 100,
+	export_format: str | None = None,
+	columns: list | str | None = None,
+	order_by: str | dict | list | None = None,
+	purchase_type: str | None = None,
 ):
 	if not frappe.has_permission("Payment Entry", "read"):
 		frappe.throw(
@@ -980,7 +980,7 @@ def _get_purchase_payables(
 					invoice["can_pay"]
 					and not warnings
 					and frappe.has_permission("Payment Entry", "read")
-					and frappe.has_permission("Payment Entry", "create")
+					and frappe.has_permission("Payment Entry", "create", throw=False)
 				),
 			}
 		)
@@ -1182,22 +1182,22 @@ def _payment_row(doc):
 
 @frappe.whitelist()
 def get_payment_records(
-	company=None,
-	supplier=None,
-	purchase_order=None,
-	purchase_receipt=None,
-	search=None,
-	start=0,
-	page_length=100,
-	from_date=None,
-	to_date=None,
-	status=None,
-	native_filters=None,
-	or_filters=None,
-	order_by=None,
-	export_format=None,
-	columns=None,
-	purchase_type=None,
+	company: str | None = None,
+	supplier: str | None = None,
+	purchase_order: str | None = None,
+	purchase_receipt: str | None = None,
+	search: str | None = None,
+	start: int | str = 0,
+	page_length: int | str = 100,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	status: str | None = None,
+	native_filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	export_format: str | None = None,
+	columns: list | str | None = None,
+	purchase_type: str | None = None,
 	record_scope: str | None = None,
 	review_region: str | None = None,
 ):
@@ -1449,7 +1449,7 @@ def _order_progress(names, warnings):
 
 
 @frappe.whitelist()
-def get_purchase_chain(source_doctype, source_name, include_payments=True):
+def get_purchase_chain(source_doctype: str, source_name: str, include_payments: bool | int | str = True):
 	from .procurement_source_kind import GENERAL_SERVICE
 
 	doc = _source(source_doctype, source_name)
@@ -1488,7 +1488,9 @@ def get_purchase_chain(source_doctype, source_name, include_payments=True):
 			page_length=100,
 		)["rows"]
 	can_create = bool(
-		doc.docstatus == 1 and not doc.get("is_return") and frappe.has_permission("Payment Entry", "create")
+		doc.docstatus == 1
+		and not doc.get("is_return")
+		and frappe.has_permission("Payment Entry", "create", throw=False)
 	)
 	reason = "" if can_create else "来源未提交、已退货，或没有创建付款权限"
 	eligible = [row for row in invoices if row["can_pay"]]
@@ -1539,7 +1541,7 @@ def get_purchase_chain(source_doctype, source_name, include_payments=True):
 		and not doc.get("is_return")
 		and not drafts
 		and frappe.has_permission("Purchase Invoice", "read")
-		and frappe.has_permission("Purchase Invoice", "create")
+		and frappe.has_permission("Purchase Invoice", "create", throw=False)
 	)
 	invoice_reason = (
 		LINK_WARNING
@@ -1618,15 +1620,15 @@ def get_purchase_chain(source_doctype, source_name, include_payments=True):
 
 @frappe.whitelist()
 def get_receipt_list(
-	filters=None,
-	start=0,
-	page_length=100,
-	native_filters=None,
-	or_filters=None,
-	order_by=None,
-	search=None,
-	export_format=None,
-	columns=None,
+	filters: str | dict | list | None = None,
+	start: int | str = 0,
+	page_length: int | str = 100,
+	native_filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	search: str | None = None,
+	export_format: str | None = None,
+	columns: list | str | None = None,
 	**unused,
 ):
 	token = _record_reader.set(_RecordReader())
@@ -1821,18 +1823,18 @@ def _attach_receipt_materials(rows, reader):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 def create_payment_draft(
-	source_doctype,
-	source_name,
-	purchase_invoice=None,
-	amount_to_pay=None,
-	bank_account=None,
-	posting_date=None,
-	remarks=None,
-	request_id=None,
-	reference_no=None,
-	sources=None,
-	allocations=None,
-	worklist=0,
+	source_doctype: str,
+	source_name: str,
+	purchase_invoice: str | None = None,
+	amount_to_pay: str | int | float | None = None,
+	bank_account: str | None = None,
+	posting_date: str | None = None,
+	remarks: str | None = None,
+	request_id: str | None = None,
+	reference_no: str | None = None,
+	sources: list | str | None = None,
+	allocations: str | dict | list | None = None,
+	worklist: str | dict | list = 0,
 ):
 	"""Save exactly a native draft. Never bypass create/read/write or approval permissions."""
 	worklist = worklist in (1, True, "1")
@@ -2048,7 +2050,12 @@ def _payment_batch_targets(source_doctype, sources, check_versions=False, workli
 
 @frappe.whitelist()
 @procurement_entry
-def preview_payment_batch(source_doctype, sources, worklist=0, existing_only=0):
+def preview_payment_batch(
+	source_doctype: str,
+	sources: list | str,
+	worklist: str | dict | list = 0,
+	existing_only: bool | int | str = 0,
+):
 	worklist = worklist in (1, True, "1")
 	if existing_only in (1, True, "1"):
 		from .procurement_payables import payment_targets

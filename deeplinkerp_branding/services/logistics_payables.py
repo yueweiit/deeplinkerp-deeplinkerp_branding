@@ -708,7 +708,7 @@ def _files(row):
 				"File", filters={"file_url": ["in", list(urls)], "is_private": 1}, pluck="file_url", limit=0
 			)
 		)
-		if urls and frappe.has_permission("File", "read")
+		if urls and frappe.has_permission("File", "read", throw=False)
 		else set()
 	)
 	return [
@@ -1977,7 +1977,9 @@ def bind_payment(doc, freight, previous=None):
 			row[0] = 10
 			row[2] = " · ".join(
 				dict.fromkeys(
-					filter(None, (line.get("batch_no") or line["name"], line["tracking"], line["label"]))
+					value
+					for value in (line.get("batch_no") or line["name"], line["tracking"], line["label"])
+					if value
 				)
 			)[:100]
 	doc["freight"] = dict(
@@ -2236,7 +2238,7 @@ def register(
 		lines=selected,
 		owners=sorted({d.owner for d in docs.values()}),
 	)
-	title = _("物流") + _(MODES[mode]) + " · " + reference[:110]
+	title = _("{0}{1} · {2}").format(_("物流"), _(MODES[mode]), reference[:110])
 	items = [f"{r['name']} {r['tracking'] or ''} {r['label']} {r['amount']} {currency}" for r in selected]
 	details = [f"{supplier} · {currency} {total} · " + _("约定预付") + " " + advance, *items]
 	first = next(iter(docs.values()))

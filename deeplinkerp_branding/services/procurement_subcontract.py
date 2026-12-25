@@ -151,7 +151,9 @@ def _routes(source, articles, article):
 					source=s["id"],
 					route=f"{s['route']} / {s['bom']} v{s['version']}",
 					step=step["id"],
-					operation=" / ".join(dict.fromkeys(filter(None, [step.get("es"), step.get("zh")])))
+					operation=" / ".join(
+						dict.fromkeys(value for value in [step.get("es"), step.get("zh")] if value)
+					)
 					or step["operation"],
 				)
 
@@ -220,7 +222,14 @@ def _choices(po, request, article):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def subcontract_outputs(doctype, txt, searchfield, start, page_len, filters=None):
+def subcontract_outputs(
+	doctype: str,
+	txt: str,
+	searchfield: str,
+	start: int | str,
+	page_len: int | str,
+	filters: str | dict | list | None = None,
+):
 	"""The native picker requires a global default, which would be wrong for factory-specific BOMs."""
 	company = (frappe.parse_json(filters) or {}).get("company")
 	if doctype != "Item" or company not in FACTORIES.values():
@@ -245,7 +254,14 @@ def subcontract_outputs(doctype, txt, searchfield, start, page_len, filters=None
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def production_requests(doctype, txt, searchfield, start, page_len, filters=None):
+def production_requests(
+	doctype: str,
+	txt: str,
+	searchfield: str,
+	start: int | str,
+	page_len: int | str,
+	filters: str | dict | list | None = None,
+):
 	stages.access()
 	fields = requests._fields(requests.MR)
 	if doctype != requests.MR or not requests.IDENTITY <= fields or not requests._can_read_articles(fields):
@@ -661,7 +677,7 @@ def worklist(
 	can = _caps()
 	missing_bom = (
 		(can["prepare"] or can["purchase"])
-		and frappe.has_permission("BOM", "read")
+		and frappe.has_permission("BOM", "read", throw=False)
 		and not frappe.get_list(
 			"BOM", filters=control.stage_filters(plain(company)), pluck="name", limit_page_length=1
 		)

@@ -24,14 +24,12 @@ def clearing_account(company):
 	name = label + SUFFIX[company]
 	if not frappe.db.exists("Account", name):
 		doc = frappe.get_doc(
-			dict(
-				doctype="Account",
-				company=company,
-				account_name=label,
-				parent_account=parent,
-				is_group=0,
-				account_currency="MXN",
-			)
+			doctype="Account",
+			company=company,
+			account_name=label,
+			parent_account=parent,
+			is_group=0,
+			account_currency="MXN",
 		)
 		doc.insert()
 		if doc.name != name:
@@ -142,15 +140,13 @@ def book_confirmed_collections():
 			]
 			if not frappe.db.exists("Journal Entry", name):
 				journal = frappe.get_doc(
-					dict(
-						doctype="Journal Entry",
-						voucher_type="Inter Company Journal Entry",
-						posting_date=getdate(),
-						company=company,
-						accounts=entries,
-						inter_company_journal_entry_reference=None if source else journals[0],
-						user_remark=f"Cobro por cuenta de YW MOLDES · {receipt} · {order_id} · {order.custom_crm_order_no or ''}",
-					)
+					doctype="Journal Entry",
+					voucher_type="Inter Company Journal Entry",
+					posting_date=getdate(),
+					company=company,
+					accounts=entries,
+					inter_company_journal_entry_reference=None if source else journals[0],
+					user_remark=f"Cobro por cuenta de YW MOLDES · {receipt} · {order_id} · {order.custom_crm_order_no or ''}",
 				)
 				journal.insert(set_name=name)
 				journal.submit()

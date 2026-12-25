@@ -117,7 +117,9 @@ def _event(event):
 	address = (event.get("location") or {}).get("address") or {}
 	return {
 		"time": event.get("timestamp") or "",
-		"place": ", ".join(filter(None, [address.get("addressLocality"), address.get("countryCode")])),
+		"place": ", ".join(
+			value for value in [address.get("addressLocality"), address.get("countryCode")] if value
+		),
 		"text": event.get("description") or event.get("status") or "",
 	}
 

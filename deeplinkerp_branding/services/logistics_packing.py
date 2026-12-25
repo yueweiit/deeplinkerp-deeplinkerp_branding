@@ -135,7 +135,7 @@ def _stored(kind, name):
 def working_rows(file, original):
 	"""Caller has already checked the workbook's read permission. Never change cached source rows."""
 	installed = available()
-	editable = file.has_permission("write") and frappe.has_permission(SHIPMENT, "write")
+	editable = file.has_permission("write") and frappe.has_permission(SHIPMENT, "write", throw=False)
 	saved = _stored("File", file.name) if installed else {}
 	for raw in original:
 		label = f"{raw['sheet']} · {raw['row']}"
@@ -292,7 +292,10 @@ def _pack(rows, original, native):
 	summary = (
 		{}
 		if unpacked
-		else {"boxes": str(len(weights)), "gross_kg": format(sum(map(Decimal, weights.values())), "f")}
+		else {
+			"boxes": str(len(weights)),
+			"gross_kg": format(sum(Decimal(value) for value in weights.values()), "f"),
+		}
 	)
 	return goods, summary
 
@@ -410,7 +413,9 @@ def download(name: str, modified: str):
 			"solid", fgColor="244260" if header else ("EEF3F7" if col in (1, 8) else "FFFFFF")
 		)
 
-	addresses = " →\n".join(filter(None, map(display_address, (doc.origin, doc.destination))))
+	addresses = " →\n".join(
+		value for value in (display_address(part) for part in (doc.origin, doc.destination)) if value
+	)
 	for row, text in enumerate((ws.title + " · " + name, addresses), 1):
 		ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=8)
 		put(row, 1, text, row == 1)

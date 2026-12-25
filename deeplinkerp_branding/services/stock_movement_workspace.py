@@ -89,7 +89,7 @@ def _headers(filters, start=0, size=0, *, notes=False):
 def _masters(dt, names, fields):
 	if not names or not frappe.has_permission(dt, "read"):
 		return {}
-	names = sorted(set(filter(None, names)))
+	names = sorted(set(value for value in names if value))
 	fields = _readable(dt, {"name", *fields})
 	result = {}
 	for i in range(0, len(names), 500):
@@ -373,17 +373,17 @@ def _line_page(headers, status, start, size):
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_page(
-	mode="docs",
-	status="",
-	kind="",
-	search="",
-	warehouse="",
-	origin="",
-	start_date="",
-	end_date="",
-	company="",
-	start=0,
-	page_length=25,
+	mode: str = "docs",
+	status: str = "",
+	kind: str = "",
+	search: str = "",
+	warehouse: str = "",
+	origin: str = "",
+	start_date: str = "",
+	end_date: str = "",
+	company: str = "",
+	start: int | str = 0,
+	page_length: int | str = 25,
 ):
 	frappe.has_permission(ENTRY, "read", throw=True)
 	status = "" if status is None else str(status)

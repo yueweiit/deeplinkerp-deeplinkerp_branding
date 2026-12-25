@@ -298,7 +298,10 @@ def get_sync_settings():
 
 @frappe.whitelist(methods=["POST"])
 def save_sync_settings(
-	company_mappings, api_token=None, approval_templates=None, expected_config_version=None
+	company_mappings: str | dict | list,
+	api_token: str | None = None,
+	approval_templates: str | dict | list | None = None,
+	expected_config_version: int | str | None = None,
 ):
 	_manager()
 	values = frappe.parse_json(company_mappings)
@@ -640,7 +643,7 @@ def _sync_preview_fingerprint(settings, result):
 
 
 @frappe.whitelist(methods=["POST"])
-def enable_sync(preview_fingerprint):
+def enable_sync(preview_fingerprint: str):
 	_manager()
 	settings, result = _prepare_sync_preview()
 	expected = _sync_preview_fingerprint(settings, result)
@@ -1090,7 +1093,7 @@ def _balanced(rows):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_mapping(source_id, mapping, expected_source_version):
+def save_mapping(source_id: str, mapping: str | dict | list, expected_source_version: str):
 	_finance()
 	doc = _source(source_id, write=True)
 	item = _fresh(doc)
@@ -1383,7 +1386,7 @@ def _preview(doc, item, mapping, payment_id=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview_voucher(source_id, payment_source_id=None):
+def preview_voucher(source_id: str, payment_source_id: str | None = None):
 	_finance()
 	doc = _source(source_id)
 	item = _fresh(doc)
@@ -1534,7 +1537,7 @@ def _create_voucher_draft(source_id, expected_fingerprint, payment_source_id=Non
 
 
 @frappe.whitelist(methods=["POST"])
-def create_voucher_draft(source_id, expected_fingerprint, payment_source_id=None):
+def create_voucher_draft(source_id: str, expected_fingerprint: str, payment_source_id: str | None = None):
 	# MariaDB snapshot isolation can reject a locking read after another request
 	# inserts the event. Restart this isolated RPC's transaction, then repeat all
 	# permission, source freshness, mapping and financial checks. Never commit.
@@ -1548,7 +1551,7 @@ def create_voucher_draft(source_id, expected_fingerprint, payment_source_id=None
 
 
 @frappe.whitelist(methods=["POST"])
-def link_existing(source_id, journal_entry, expected_fingerprint):
+def link_existing(source_id: str, journal_entry: str, expected_fingerprint: str):
 	_finance()
 	doc = _source(source_id, write=True)
 	item, mapping = _fresh(doc), _mapping(doc)
@@ -1745,7 +1748,7 @@ def _save_source_company(source_id, company, expected_source_version):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_source_company(source_id, company, expected_source_version):
+def save_source_company(source_id: str, company: str, expected_source_version: str):
 	"""One RPC transaction: settings first, source second; no intermediate commit."""
 	response_before = dict(frappe.response)
 	messages_before = list(frappe.message_log)
@@ -2039,7 +2042,12 @@ def _list_source_scope():
 
 
 @frappe.whitelist()
-def get_operating_expenses(filters=None, order_by="request_date desc", page_length=100, start=0):
+def get_operating_expenses(
+	filters: str | dict | list | None = None,
+	order_by: str | dict | list = "request_date desc",
+	page_length: int | str = 100,
+	start: int | str = 0,
+):
 	page_length, start = int(page_length), int(start)
 	if page_length not in {20, 100, 500, 2500} or start < 0:
 		frappe.throw(_i18n("分页参数无效"))
@@ -2062,7 +2070,7 @@ def get_operating_expenses(filters=None, order_by="request_date desc", page_leng
 
 
 @frappe.whitelist()
-def get_operating_expense_analysis(filters=None):
+def get_operating_expense_analysis(filters: str | dict | list | None = None):
 	# The same native permissions, current company mapping and ERP payment
 	# overlay as the worklist/export. Never aggregate the raw cache directly.
 	from .operating_expense_analysis import summarize
@@ -2137,7 +2145,7 @@ def _enrich_page(rows):
 
 
 @frappe.whitelist()
-def get_operating_expense_detail(source_id):
+def get_operating_expense_detail(source_id: str):
 	doc = _source(source_id)
 	raw = json.loads(doc.source_json)
 	mapped_company = _mapped_company(raw, _maps(_settings()))
@@ -2376,7 +2384,11 @@ def _readable_source_numbers(rows):
 
 
 @frappe.whitelist()
-def export_operating_expenses(filters=None, order_by="request_date desc", columns=None):
+def export_operating_expenses(
+	filters: str | dict | list | None = None,
+	order_by: str | dict | list = "request_date desc",
+	columns: list | str | None = None,
+):
 	report_meta = {}
 	rows = _list_rows(filters, order_by, report_meta=report_meta)
 	if report_meta.get("cashier_pending_sync"):
@@ -2434,7 +2446,7 @@ def export_operating_expenses(filters=None, order_by="request_date desc", column
 
 
 @frappe.whitelist()
-def download_operating_expense_attachment(source_id, attachment_source_id):
+def download_operating_expense_attachment(source_id: str, attachment_source_id: str):
 	doc = _source(source_id)
 	cached = json.loads(doc.source_json)
 	persisted = next(

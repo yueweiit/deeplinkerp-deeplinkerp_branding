@@ -1947,7 +1947,7 @@ def _write_scope(before, after):
 					"insert into "
 					+ _quote("tab" + dt)
 					+ " ("
-					+ ",".join(map(_quote, keys))
+					+ ",".join(_quote(value) for value in keys)
 					+ ") values ("
 					+ ",".join(["%s"] * len(keys))
 					+ ")",

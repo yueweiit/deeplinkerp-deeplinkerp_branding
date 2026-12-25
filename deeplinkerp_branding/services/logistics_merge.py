@@ -152,7 +152,9 @@ def _working_waybills(batches, rows, sources=None):
 			archive = frappe.parse_json(s.sheet_data)
 			if not archive["reference_only"]:
 				rows[s.source_name]["purchase_archive"] = " / ".join(archive["orders"])
-	editable = frappe.has_permission(logistics_packing.SHIPMENT, "write") and costs.can_access("write")
+	editable = frappe.has_permission(logistics_packing.SHIPMENT, "write", throw=False) and costs.can_access(
+		"write"
+	)
 	for name, version in versions.items():
 		if name not in rows:
 			continue
@@ -1180,13 +1182,12 @@ def _prepare(row, today, *, following=False):
 	if row["detail"]:
 		first = row["detail"][0]
 		row["summary"] = " ".join(
-			filter(
-				None,
-				(
-					first.get("description") or first.get("spanish") or first.get("item"),
-					first.get("spec"),
-				),
+			value
+			for value in (
+				first.get("description") or first.get("spanish") or first.get("item"),
+				first.get("spec"),
 			)
+			if value
 		)
 		if len(row["detail"]) == 1:
 			row["qty"] = first.get("qty")
@@ -1208,14 +1209,13 @@ def _prepare(row, today, *, following=False):
 		or " / ".join(dict.fromkeys(g["order_ref"] for g in row["detail"] if g.get("order_ref")))
 	)
 	row["origin_label"] = " + ".join(
-		filter(
-			None,
-			(
-				row.get("source") or "ERP",
-				"钉钉" if not row.get("source") and row.get("oa_link") else "",
-				"Excel" if row.get("joined") else "",
-			),
+		value
+		for value in (
+			row.get("source") or "ERP",
+			"钉钉" if not row.get("source") and row.get("oa_link") else "",
+			"Excel" if row.get("joined") else "",
 		)
+		if value
 	)
 	row.pop("source_key", None)
 

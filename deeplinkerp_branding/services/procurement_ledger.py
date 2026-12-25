@@ -456,7 +456,9 @@ def _signed_maquila(name):
 					item_name=line.get("es" if (frappe.lang or "").startswith("es") else "zh")
 					or line.get("product"),
 					item_code=line.get("odt"),
-					specification=" · ".join(filter(None, [line.get("step"), line.get("work")])),
+					specification=" · ".join(
+						value for value in [line.get("step"), line.get("work")] if value
+					),
 					qty=line["qty"],
 					uom=sub.HOUR if application.get("pds") == "hour" else "个：pieza",
 					rate=line.get("rate"),

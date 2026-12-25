@@ -409,7 +409,9 @@ def can_read_settlement(doc, user=None):
 	def may_read(doctype, name):
 		key = (doctype, name)
 		if key not in cache:
-			cache[key] = bool(name and frappe.has_permission(doctype, "read", doc=name, user=user))
+			cache[key] = bool(
+				name and frappe.has_permission(doctype, "read", doc=name, user=user, throw=False)
+			)
 		return cache[key]
 
 	return may_read("Company", doc.company) and all(

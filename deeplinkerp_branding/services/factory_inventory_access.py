@@ -132,13 +132,13 @@ def validate_inventory_share(doc, method=None):
 
 @frappe.whitelist()
 def stock_balance(
-	item_code,
-	warehouse,
-	posting_date=None,
-	posting_time=None,
-	with_valuation_rate=False,
-	with_serial_no=False,
-	inventory_dimensions_dict=None,
+	item_code: str,
+	warehouse: str,
+	posting_date: str | None = None,
+	posting_time: str | None = None,
+	with_valuation_rate: bool | int | str = False,
+	with_serial_no: bool | int | str = False,
+	inventory_dimensions_dict: str | dict | None = None,
 ):
 	from erpnext.stock.utils import get_stock_balance
 
@@ -162,7 +162,7 @@ def stock_balance(
 
 
 @frappe.whitelist()
-def latest_stock_qty(item_code, warehouse=None):
+def latest_stock_qty(item_code: str, warehouse: str | None = None):
 	from erpnext.stock.utils import get_latest_stock_qty
 
 	company = _company_scope(frappe.session.user)
@@ -192,7 +192,7 @@ def latest_stock_qty(item_code, warehouse=None):
 
 
 @frappe.whitelist()
-def stock_entry_warehouse_details(args):
+def stock_entry_warehouse_details(args: str | dict):
 	from erpnext.stock.doctype.stock_entry.stock_entry import get_warehouse_details
 
 	company = _company_scope(frappe.session.user)
@@ -256,14 +256,14 @@ def _scope_report_filters(report_name, filters):
 @frappe.read_only()
 def run_stock_report(
 	report_name: str,
-	filters=None,
-	user=None,
-	ignore_prepared_report=False,
-	custom_columns=None,
-	is_tree=False,
-	parent_field=None,
-	are_default_filters=True,
-	js_filters=None,
+	filters: str | dict | list | None = None,
+	user: str | None = None,
+	ignore_prepared_report: bool | int | str = False,
+	custom_columns: list | str | None = None,
+	is_tree: bool | int | str = False,
+	parent_field: str | None = None,
+	are_default_filters: bool | int | str = True,
+	js_filters: str | dict | list | None = None,
 ):
 	from frappe.desk.query_report import run
 
@@ -284,7 +284,7 @@ def run_stock_report(
 
 
 @frappe.whitelist()
-def prepare_stock_report(report_name, filters=None):
+def prepare_stock_report(report_name: str, filters: str | dict | list | None = None):
 	from frappe.core.doctype.prepared_report.prepared_report import make_prepared_report
 
 	scoped = _scope_report_filters(report_name, filters)

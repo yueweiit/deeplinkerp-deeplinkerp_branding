@@ -38,7 +38,8 @@ def reconcile(dry_run=True, expected_digest=None):
 			frappe.db.rollback()
 			raise frappe.ValidationError("Shipment evidence changed. Preview again.")
 		if not dry_run:
-			frappe.db.commit()
+			# Persist only a verified reconciliation batch, never a preview.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		return result
 
 
@@ -71,13 +72,11 @@ def refresh(rows, dry_run):
 	changed = not previous or previous.data != metadata
 	if not dry_run and (changed or frappe.utils.date_diff(frappe.utils.today(), previous.creation) >= 14):
 		frappe.get_doc(
-			dict(
-				doctype="Integration Request",
-				integration_request_service=SERVICE,
-				status="Completed",
-				data=metadata,
-				output=json.dumps(content, ensure_ascii=False, separators=(",", ":")),
-			)
+			doctype="Integration Request",
+			integration_request_service=SERVICE,
+			status="Completed",
+			data=metadata,
+			output=json.dumps(content, ensure_ascii=False, separators=(",", ":")),
 		).insert(ignore_permissions=True)
 	return dict(**tally, changed=changed, digest=digest)
 

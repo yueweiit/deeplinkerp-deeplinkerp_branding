@@ -107,6 +107,7 @@ def _load(name, *, lock=True):
 		],
 		as_dict=True,
 		for_update=lock,
+		limit=2,
 	)
 	if len(rows) != 1 or rows[0].integration_request_service != operation.SERVICE:
 		_reject()
@@ -367,7 +368,7 @@ def public(context, progress):
 
 @frappe.whitelist()
 @boundary.procurement_entry
-def get_progress(doctype, name):
+def get_progress(doctype: str, name: str):
 	if doctype not in boundary.PENDING_TYPES:
 		_reject("purchase_reversal_source_invalid")
 	source = frappe.get_doc(doctype, name, for_update=False)

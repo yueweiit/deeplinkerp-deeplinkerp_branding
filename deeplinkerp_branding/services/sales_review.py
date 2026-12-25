@@ -208,7 +208,7 @@ def authorize_later(sales_order: str, follow: str):
 			"CRM Integration Log", release.AUDIT_EVENT, [doc.name], ["name", "user", "status"]
 		)[0]
 		if audit.user != user or audit.status != "Pending":
-			frappe.throw("未能核实放行记录 / No se pudo validar la autorización.")
+			frappe.throw(frappe._("未能核实放行记录 / No se pudo validar la autorización."))
 		doc.add_comment("Info", PREFIX + DEFER + when.isoformat() + " · " + audit.name)
 	return {"orders": [dict(result, name=doc.name, state="processing")]}
 
@@ -219,7 +219,7 @@ def future_date(value):
 	except (TypeError, ValueError):
 		when = None
 	if not when or when <= datetime.now(ZONE).date():
-		frappe.throw("请选择未来的跟进日期 / Elige una fecha futura.")
+		frappe.throw(frappe._("请选择未来的跟进日期 / Elige una fecha futura."))
 	return when
 
 
@@ -232,7 +232,7 @@ def proof_extension(content):
 	):
 		if content and content.startswith(signature) and (extension != "webp" or content[8:12] == b"WEBP"):
 			return extension
-	frappe.throw("请上传 PDF、JPG、PNG 或 WebP / Sube un PDF, JPG, PNG o WebP.")
+	frappe.throw(frappe._("请上传 PDF、JPG、PNG 或 WebP / Sube un PDF, JPG, PNG o WebP."))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -250,7 +250,7 @@ def submit_proof():
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 	row = history([sales_order], user).get(sales_order, {})
 	if not needs_proof(row):
-		frappe.throw("没有待补凭证 / No hay comprobante pendiente.")
+		frappe.throw(frappe._("没有待补凭证 / No hay comprobante pendiente."))
 	content = frappe.local.uploaded_file
 	extension = proof_extension(content)
 	name = "proof-" + row["attempt"] + "." + extension
@@ -271,7 +271,7 @@ def submit_proof():
 		and file.file_url.startswith("/private/files/")
 		and file.file_size
 	):
-		frappe.throw("请上传本单的私有凭证 / Adjunta un comprobante privado a este pedido.")
+		frappe.throw(frappe._("请上传本单的私有凭证 / Adjunta un comprobante privado a este pedido."))
 	doc.add_comment("Info", PREFIX + FILED + file.name)
 	return file
 
@@ -338,7 +338,7 @@ def inspect_order(sales_order: str, action: str = "read", reason: str = "", foll
 	elif action == "follow":
 		when = future_date(follow)
 		if reason not in WAIT:
-			frappe.throw("请选择原因和未来的跟进日期 / Elige el motivo y una fecha futura.")
+			frappe.throw(frappe._("请选择原因和未来的跟进日期 / Elige el motivo y una fecha futura."))
 		if (row.get("follow"), row.get("reason")) != (when.isoformat(), reason):
 			note = doc.add_comment("Info", f"{PREFIX}{when.isoformat()} · {WAIT[reason]}")
 			row.update(follow=when.isoformat(), reason=reason, scheduled=note.creation)

@@ -277,7 +277,7 @@ def _change(unit, line, move, event, receiving=False):
 		"Moneda distinta a la del saldo del artículo",
 	)
 	_check(account["uom"] == line["uom"], "单位已变更，需先核对", "La unidad de medida cambió. Revísala.")
-	on_hand, held, q = map(Decimal, (account["qty"], account["held"], line["qty"]))
+	on_hand, held, q = (Decimal(value) for value in (account["qty"], account["held"], line["qty"]))
 	reversal = bool(move.get("original"))
 	kind = move["kind"]
 	_check(

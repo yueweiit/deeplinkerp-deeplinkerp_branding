@@ -88,7 +88,7 @@ def _scan(shipment, updated):
 		events.append(
 			{
 				"type": code,
-				"time": " ".join(filter(None, [event.get("date"), event.get("time")])),
+				"time": " ".join(value for value in [event.get("date"), event.get("time")] if value),
 				"place": place,
 				"text": "Delivered" if code == "OK" else event.get("description") or code,
 			}

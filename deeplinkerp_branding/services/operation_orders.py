@@ -337,7 +337,7 @@ def _matches(filters, query):
 @frappe.whitelist(methods=["POST"])
 def choices(search: str = "", offset: int = 0, operation: str = ""):
 	scope = op._scope()
-	op._allow(scope.companies and frappe.has_permission(PO, "read"))
+	op._allow(scope.companies and frappe.has_permission(PO, "read", throw=False))
 	if operation:
 		doc = op._record(operation)
 		op._allow(doc.get("orders") and op.payment.can_correct(doc, scope))
@@ -399,7 +399,7 @@ def bind(doc, orders, scope, *, paying=False):
 	for selected in orders:
 		name = selected["name"]
 		if not paying:
-			op._allow(scope and frappe.has_permission(PO, "read", name))
+			op._allow(scope and frappe.has_permission(PO, "read", name, throw=False))
 		row = _read(name, held[name], True)
 		op._check(not row["blocked"], row["blocked"], row["blocked"])
 		op._check(

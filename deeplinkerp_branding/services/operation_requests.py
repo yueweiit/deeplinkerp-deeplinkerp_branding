@@ -195,7 +195,7 @@ def _hourly(doc, data):
 	for row, line in zip(hours, doc["lines"], strict=True):
 		op._check(isinstance(row, list) and len(row) == 2 and line[0] == 14)
 		# Hundredths of an hour times the hourly price in minor units, rounded per line.
-		duration, rate = map(op._positive, row)
+		duration, rate = (op._positive(value) for value in row)
 		op._check(
 			(duration * rate + 50) // 100 == line[3],
 			"工时与时薪计算的金额不符，请重新核对",

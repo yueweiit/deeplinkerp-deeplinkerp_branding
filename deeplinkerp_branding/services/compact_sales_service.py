@@ -138,7 +138,7 @@ def _product_companies(docs, fields):
 
 
 @frappe.whitelist()
-def get_sales_display_details(sales_orders):
+def get_sales_display_details(sales_orders: list | str):
 	names = _names(sales_orders)
 	reader = _RecordReader()
 	token = _record_reader.set(reader)
@@ -226,7 +226,7 @@ def get_posted_shipment(sales_order: str, with_details: int = 0):
 
 
 @frappe.whitelist()
-def get_sales_order_details(sales_order):
+def get_sales_order_details(sales_order: str):
 	doc = _read("Sales Order", sales_order, {"company"})
 	fields = set(get_permitted_fields("Sales Order", permission_type="read"))
 	header = {field: doc.get(field) for field in HEADER_FIELDS & fields}

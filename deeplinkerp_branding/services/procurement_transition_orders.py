@@ -174,7 +174,7 @@ def _insert(doc, source, evidence, plan):
 		or order.supplier != plan["supplier"]
 		or order.custom_oa_purchase_expense != doc.name
 	):
-		frappe.throw("Unexpected purchase draft identity")
+		frappe.throw(frappe._("Unexpected purchase draft identity"))
 	service._check_automatic_amounts(order, service._adapted_source(source, plan))
 	service._bind(doc, order, source, evidence, adaptation=dict(plan, verify_amounts_on_submit=True))
 	return order.name

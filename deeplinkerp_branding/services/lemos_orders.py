@@ -336,7 +336,7 @@ def _make_factory_order(master, factory, lines, allocations, reference):
 	values = {k: master.get(k) for k in keep}
 	values.pop("company_address", None)
 	doc = frappe.get_doc(
-		dict(
+		**dict(
 			values,
 			doctype="Sales Order",
 			company=factory,

@@ -331,7 +331,10 @@ def _accounts(scope, *, funding=None, ordinary=False):
 		key = _digest(bank.name + "|" + bank.account)[:20]
 		digits = re.sub(r"\D", "", bank.get("bank_account_no") or "")
 		label = bank.account_name if re.fullmatch(r"MXBK[A-Z]{2,4}\d{3}", bank.account_name or "") else ""
-		label = " · ".join(filter(None, [label, "••••" + digits[-4:] if len(digits) > 4 else ""])) or key[:6]
+		label = (
+			" · ".join(value for value in [label, "••••" + digits[-4:] if len(digits) > 4 else ""] if value)
+			or key[:6]
+		)
 		result.append(
 			dict(
 				co=codes[bank.company],
@@ -1747,7 +1750,7 @@ def groups(co: str):
 def create_group(co: str, action: str, user: str):
 	scope = _scope()
 	_allow(scope.admin and co in scope.companies and action in _group_keys(co))
-	_allow(frappe.has_permission("User Group", "create"))
+	_allow(frappe.has_permission("User Group", "create", throw=False))
 	_check(
 		frappe.db.exists("User", {"name": user, "enabled": 1, "user_type": "System User"})
 		and (

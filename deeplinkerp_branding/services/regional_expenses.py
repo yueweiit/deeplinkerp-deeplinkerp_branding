@@ -353,7 +353,7 @@ def list_allocations():
 
 
 @frappe.whitelist()
-def get_editor(origin=None, key=None, allocation=None):
+def get_editor(origin: str | None = None, key: str | None = None, allocation: str | dict | None = None):
 	companies = require_manager()
 	from . import mexico_expenses as mx
 
@@ -406,15 +406,15 @@ def get_editor(origin=None, key=None, allocation=None):
 
 @frappe.whitelist(methods=["POST"])
 def save_allocation(
-	origin,
-	key,
-	allocations,
-	note,
-	expected_revision,
-	expected_fingerprint,
-	allocation=None,
-	finance_activity_ids="",
-	finance_node_names="",
+	origin: str,
+	key: str,
+	allocations: str | dict | list,
+	note: str,
+	expected_revision: int | str,
+	expected_fingerprint: str,
+	allocation: str | dict | None = None,
+	finance_activity_ids: list | str = "",
+	finance_node_names: list | str = "",
 ):
 	companies = require_manager()
 	from . import mexico_expenses as mx

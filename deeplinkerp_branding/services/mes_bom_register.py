@@ -131,7 +131,7 @@ def product_bom(product: str = "", route: str = "", article: str = "", with_prod
 	if len({s["draft_key"] for s in matching}) > 1:
 		if str(frappe.local.lang or "").startswith("es"):
 			frappe.throw(
-				"Hay varias listas publicadas. Actualiza la página y selecciona una lista de materiales."
+				_("Hay varias listas publicadas. Actualiza la página y selecciona una lista de materiales.")
 			)
 		frappe.throw(_("有多份已发布清单。请刷新页面，再选择一份物料清单。"))
 	return dict(
@@ -236,7 +236,7 @@ def catalog():
 
 
 @frappe.whitelist()
-def articles(source):
+def articles(source: str):
 	access()
 	s = source_for(source)
 	records = {
@@ -269,7 +269,7 @@ def articles(source):
 
 
 @frappe.whitelist()
-def files(search="", start=0):
+def files(search: str = "", start: int | str = 0):
 	access()
 	start = max(0, frappe.utils.cint(start))
 	pattern = "%" + str(search or "")[:120] + "%"
@@ -343,7 +343,7 @@ def registration(key, lock=False):
 
 
 @frappe.whitelist()
-def detail(source, article, picks=None):
+def detail(source: str, article: str, picks: str | dict | None = None):
 	access()
 	s = source_for(source, article)
 	picks, codes = picks_for(s, article, picks)
@@ -381,7 +381,7 @@ def assert_published(s, article, data):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_draft(source, article, preview, picks=None):
+def create_draft(source: str, article: str, preview: str | dict | list, picks: str | dict | None = None):
 	access("create")
 	frappe.db.get_value(SOURCE, source.split(".", 1)[0], "name", for_update=True)
 	s = source_for(source, article)
@@ -417,19 +417,17 @@ def insert_draft(s, article, data, picks, *, company=COMPANY):
 	token = register_action.set(data["key"])
 	try:
 		record = frappe.get_doc(
-			dict(
-				doctype=REGISTER,
-				scope_key=data["key"],
-				company=company,
-				product=s["product"],
-				source_bom=s["bom"],
-				mes_version=s["version"],
-				article=article,
-				route_code=s["route"],
-				target_item=data["parent"],
-				mapping=json.dumps(picks, ensure_ascii=False),
-				approved_recipe=json.dumps(data, ensure_ascii=False),
-			)
+			doctype=REGISTER,
+			scope_key=data["key"],
+			company=company,
+			product=s["product"],
+			source_bom=s["bom"],
+			mes_version=s["version"],
+			article=article,
+			route_code=s["route"],
+			target_item=data["parent"],
+			mapping=json.dumps(picks, ensure_ascii=False),
+			approved_recipe=json.dumps(data, ensure_ascii=False),
 		)
 		record.insert()
 		doc = frappe.new_doc("BOM")
@@ -500,8 +498,8 @@ def impact_for(doc):
 	old = item.default_bom or ""
 	base = dict(
 		can_switch=bool(doc.has_permission("submit") and item.has_permission("write") and safe_owner(item)),
-		orders_visible=bool(frappe.has_permission("Work Order", "read")),
-		plans_visible=bool(frappe.has_permission("Production Plan", "read")),
+		orders_visible=bool(frappe.has_permission("Work Order", "read", throw=False)),
+		plans_visible=bool(frappe.has_permission("Production Plan", "read", throw=False)),
 	)
 	if not old:
 		return dict(base, old="", parents=[], open_orders=[], history=0, plans=[])
@@ -539,7 +537,7 @@ def impact_for(doc):
 			pluck="name",
 			limit_page_length=0,
 		)
-		if plans and frappe.has_permission("Production Plan", "read")
+		if plans and frappe.has_permission("Production Plan", "read", throw=False)
 		else []
 	)
 	return dict(
@@ -553,7 +551,7 @@ def impact_for(doc):
 
 
 @frappe.whitelist()
-def impact(source, article):
+def impact(source: str, article: str):
 	data = detail(source, article)
 	if not data["doc"]:
 		return None
@@ -578,7 +576,7 @@ def _visible_refs(refs):
 
 
 @frappe.whitelist(methods=["POST"])
-def review_refs(source, article, old, selection):
+def review_refs(source: str, article: str, old: str, selection: str | dict | list):
 	access("write")
 	data = detail(source, article)
 	if not data["doc"]:
@@ -607,7 +605,9 @@ def review_refs(source, article, old, selection):
 
 
 @frappe.whitelist(methods=["POST"])
-def activate(source, article, expected_old, expected_doc, preview):
+def activate(
+	source: str, article: str, expected_old: str | dict, expected_doc: str | dict, preview: str | dict | list
+):
 	access("submit")
 	data = detail(source, article)
 	if not data["doc"] or data["doc"] != expected_doc or data["issues"] or data["preview"] != preview:

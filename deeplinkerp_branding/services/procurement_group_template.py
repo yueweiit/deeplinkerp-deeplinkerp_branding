@@ -33,7 +33,8 @@ def configure_template(process: str | None = None, create: int = 0, coordinator:
 		client = ding.Client()
 		form = ding.form_definition()
 		frappe.db.set_single_value("Buying Settings", TEMPLATE_FIELD, "CREATING")
-		frappe.db.commit()
+		# Persist CREATING before the remote request to prevent duplicate templates.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		try:
 			response = client.api("POST", "/workflow/processCentres/schemas", json=form)
 		except ding.Rejected:

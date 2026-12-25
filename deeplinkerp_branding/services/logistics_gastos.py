@@ -572,19 +572,17 @@ def _attach(item, batch, version, mode, rule, doc, raw, ext, existing):
 	if not rule:
 		meta.update(excluded=True, cost_source_allowed=False, exclusion_reason="保证金仅留档")
 	row = frappe.get_doc(
-		dict(
-			doctype=ATTACHMENT,
-			batch=batch,
-			version=version,
-			source_type="Manual",
-			source_doc_no=item.business_id,
-			oa_attachment_origin="Comment" if doc["attachment_origin"] == "comment" else "Form",
-			attachment_type="Other",
-			file_name=doc["file_name"][:140],
-			parse_status="Draft",
-			parse_result_json=json.dumps(meta, ensure_ascii=False),
-			remark=note,
-		)
+		doctype=ATTACHMENT,
+		batch=batch,
+		version=version,
+		source_type="Manual",
+		source_doc_no=item.business_id,
+		oa_attachment_origin="Comment" if doc["attachment_origin"] == "comment" else "Form",
+		attachment_type="Other",
+		file_name=doc["file_name"][:140],
+		parse_status="Draft",
+		parse_result_json=json.dumps(meta, ensure_ascii=False),
+		remark=note,
 	).insert()
 	file = (
 		existing.create_attachment_copy(ATTACHMENT, row.name, attached_to_field="file_url")
@@ -943,7 +941,8 @@ def _pool(item, parts, index, duplicates, url, dry_run):
 			else:
 				result = _guide_charge(item, p, row, url, dry_run)
 				if not dry_run and result.get("batch"):
-					frappe.db.commit()
+					# Keep one reconciled shipment independent of failures on later rows.
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		except Review as exc:
 			review = True
 			result = dict(status="review", reason=str(exc))
@@ -1264,7 +1263,7 @@ def associate(number: str, stamp: str, key: str, identity: str, category: str = 
 			frappe.db.rollback()
 			return dict(status="review", reason=str(exc))
 		# Release the shared scheduler lock only after the next reader can see the audit marker.
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		return result
 
 
@@ -1323,7 +1322,8 @@ def daily(originator, dry_run=True):
 				else:
 					result = _process(item, index, url, item.originator_user_id, dry_run, ledger=ledger)
 				if not dry_run and result.get("batch"):
-					frappe.db.commit()
+					# Each successfully matched batch is a separate recovery boundary.
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit
 			except Review as exc:
 				result = dict(status="review", reason=str(exc))
 			except Exception as exc:
@@ -1350,15 +1350,14 @@ def daily(originator, dry_run=True):
 		)
 		if not dry_run:
 			frappe.get_doc(
-				dict(
-					doctype="Integration Request",
-					integration_request_service=SERVICE,
-					status="Failed" if tally["failed"] else "Completed",
-					data=json.dumps(report),
-					output=json.dumps(details, ensure_ascii=False, indent=2),
-				)
+				doctype="Integration Request",
+				integration_request_service=SERVICE,
+				status="Failed" if tally["failed"] else "Completed",
+				data=json.dumps(report),
+				output=json.dumps(details, ensure_ascii=False, indent=2),
 			).insert(ignore_permissions=True)
-			frappe.db.commit()
+			# Save the completed run report before releasing the processing lock.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		else:
 			report["details"] = details
 		return report

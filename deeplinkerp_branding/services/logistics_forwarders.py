@@ -86,7 +86,7 @@ def _occurred_on(text, stamp):
 		text,
 	) or re.match(r"^货物已于(\d{1,2})/(\d{1,2})号?签收", text)
 	if match:
-		month, day = map(int, match.groups())
+		month, day = (int(value) for value in match.groups())
 		try:
 			when = stamp.date().replace(
 				year=stamp.year - int(stamp.month == 1 and month == 12), month=month, day=day
@@ -124,7 +124,7 @@ def register_fields(scan, today):
 			fields.setdefault("picked_on", day)
 		# Updates come newest first. The planned vessel ETA is a port date, never a factory ETA.
 		if match := re.search(r"(?:预计到港时间|\bETA)[：:]\s*(\d{1,2})/(\d{1,2})(?![\d/])", text):
-			month, expected = map(int, match.groups())
+			month, expected = (int(value) for value in match.groups())
 			try:
 				recorded = getdate(stamp)
 				year = recorded.year + int(recorded.month >= 10 and month <= 3)

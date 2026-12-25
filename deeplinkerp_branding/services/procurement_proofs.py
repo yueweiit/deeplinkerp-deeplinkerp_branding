@@ -95,14 +95,12 @@ def upload():
 	if not _access(kind, name) or not frappe.local.uploaded_file or not frappe.local.uploaded_filename:
 		denied()
 	file = frappe.get_doc(
-		dict(
-			doctype="File",
-			file_name=frappe.local.uploaded_filename,
-			content=frappe.local.uploaded_file,
-			is_private=1,
-			attached_to_doctype=kind,
-			attached_to_name=name,
-		)
+		doctype="File",
+		file_name=frappe.local.uploaded_filename,
+		content=frappe.local.uploaded_file,
+		is_private=1,
+		attached_to_doctype=kind,
+		attached_to_name=name,
 	)
 	file.insert(ignore_permissions=kind == rec.REQUEST)
 	return {"name": file.name, "file_name": file.file_name, "is_private": file.is_private}

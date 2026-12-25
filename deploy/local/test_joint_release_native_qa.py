@@ -41,7 +41,8 @@ def planned_ddl_boundaries(before, contract):
 		count += int("custom_purchase_source_id" not in before["oa"]["schema"]["indexes"])
 	for name, table in before.get("native_tables", {}).items():
 		count += sum(
-			map(len, release._native_schema_additions(table, contract["native_reversal"], name).values())
+			len(value)
+			for value in release._native_schema_additions(table, contract["native_reversal"], name).values()
 		)
 	return count
 
@@ -97,7 +98,7 @@ class JointNativeRehearsal(unittest.TestCase):
 							"insert into "
 							+ release._quote("tab" + dt)
 							+ " ("
-							+ ",".join(map(release._quote, keys))
+							+ ",".join(release._quote(value) for value in keys)
 							+ ") values ("
 							+ ",".join(["%s"] * len(keys))
 							+ ")",
@@ -504,7 +505,7 @@ class JointNativeRehearsal(unittest.TestCase):
 		keys = sorted(job)
 		frappe.db.sql(
 			"insert into `tabScheduled Job Type` ("
-			+ ",".join(map(release._quote, keys))
+			+ ",".join(release._quote(value) for value in keys)
 			+ ") values ("
 			+ ",".join(["%s"] * len(keys))
 			+ ")",
@@ -651,7 +652,7 @@ class JointNativeRehearsal(unittest.TestCase):
 					keys = sorted(job)
 					frappe.db.sql(
 						"insert into `tabScheduled Job Type` ("
-						+ ",".join(map(release._quote, keys))
+						+ ",".join(release._quote(value) for value in keys)
 						+ ") values ("
 						+ ",".join(["%s"] * len(keys))
 						+ ")",
@@ -796,7 +797,7 @@ class JointNativeRehearsal(unittest.TestCase):
 					"insert into "
 					+ release._quote("tab" + doctype)
 					+ " ("
-					+ ",".join(map(release._quote, keys))
+					+ ",".join(release._quote(value) for value in keys)
 					+ ") values ("
 					+ ",".join(["%s"] * len(keys))
 					+ ")",
@@ -916,7 +917,7 @@ class JointNativeRehearsal(unittest.TestCase):
 						"insert into "
 						+ release._quote("tab" + dt)
 						+ " ("
-						+ ",".join(map(release._quote, keys))
+						+ ",".join(release._quote(value) for value in keys)
 						+ ") values ("
 						+ ",".join(["%s"] * len(keys))
 						+ ")",

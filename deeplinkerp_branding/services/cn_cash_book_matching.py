@@ -117,7 +117,7 @@ def _auto_match_entries():
 			frappe.db.rollback()
 			continue
 		# Clear source and journal locks between independent matches.
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return {"linked": linked}
 
 

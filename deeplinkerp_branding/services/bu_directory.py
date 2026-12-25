@@ -110,7 +110,7 @@ def unit_caption(code, reg):
 	owners = reg["owners"] if code in UNITS else reg.get("group_finance", {}).get("owners", {})
 	owner = owners.get(code, "")
 	owner = re.sub(r"(?<=[\u4e00-\u9fff])(?=[A-Za-z])", " ", owner.strip())
-	return " · ".join(filter(None, (unit_name(code), owner)))
+	return " · ".join(value for value in (unit_name(code), owner) if value)
 
 
 def unit_labels(reg, units=UNITS):

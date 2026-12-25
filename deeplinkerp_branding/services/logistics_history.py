@@ -78,7 +78,7 @@ def parse_date(value):
 		return from_excel(value).date().isoformat()
 	if isinstance(value, str) and re.fullmatch(r"20\d\d[-/.]\d{1,2}[-/.]\d{1,2}", value.strip()):
 		try:
-			return date(*map(int, re.split("[-/.]", value.strip()))).isoformat()
+			return date(*(int(value) for value in re.split("[-/.]", value.strip()))).isoformat()
 		except ValueError:
 			pass
 
@@ -197,7 +197,7 @@ def split_goods(text):
 				or (not re.search(r"[\u4e00-\u9fff]", line) and re.search(r"[\u4e00-\u9fff]", last["name"]))
 				or (not row.get("qty") and not _AMOUNT.search(line))
 			):
-				last["memo"] = "\n".join(filter(None, [last.get("memo"), line]))
+				last["memo"] = "\n".join(value for value in [last.get("memo"), line] if value)
 				continue
 		if prefix:
 			row["memo"] = prefix
@@ -214,7 +214,7 @@ def _template_goods(book):
 	sheet = book[GOODS_SHEET]
 	sheet.reset_dimensions()
 	lines = sheet.iter_rows(min_row=3, max_col=len(GOODS_FIELDS), values_only=True)
-	if tuple(map(clean, next(lines, ()))) != tuple(GOODS_FIELDS.values()):
+	if tuple(clean(value) for value in next(lines, ())) != tuple(GOODS_FIELDS.values()):
 		raise ValueError(f"{GOODS_SHEET} · 3")
 	next(lines, None)
 	groups = {}
@@ -256,7 +256,7 @@ def read_register(content, *, show_cells=False):
 			)
 			mode_index = 3 if year == 2025 else 4
 			if not match:
-				if tuple(map(clean, header)) != tuple(TEMPLATE_FIELDS.values()):
+				if tuple(clean(value) for value in header) != tuple(TEMPLATE_FIELDS.values()):
 					raise ValueError(f"{sheet.title} · {header_row}")
 			elif not header or (
 				(

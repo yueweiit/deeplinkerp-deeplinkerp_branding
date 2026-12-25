@@ -162,7 +162,7 @@ def commit_and_record(frappe, path, site, summary, verify_durable):
 	return result
 
 
-def run(args):
+def run(options):
 	import frappe
 
 	try:
@@ -170,18 +170,25 @@ def run(args):
 	except ImportError:  # Direct operational invocation, with both scripts in the same directory.
 		import audit_unified_purchase as audit
 
-	frappe.init(site=args.site, sites_path=str(BENCH / "sites"))
+	frappe.init(site=options.site, sites_path=str(BENCH / "sites"))
 	frappe.connect()
 	outcome = None
 	try:
-		verify_execution(args.site, args.mode, args.expected_count, bool(frappe.conf.get("maintenance_mode")))
-		frappe.set_user(args.actor)
+		verify_execution(
+			options.site, options.mode, options.expected_count, bool(frappe.conf.get("maintenance_mode"))
+		)
+		frappe.set_user(options.actor)
 		frappe.get_doc("Company", COMPANY).check_permission("read")
 		if not frappe.get_meta(DOCTYPE).track_changes:
 			raise ValueError("Standard Version tracking is required")
-		locking = " for update" if args.mode != "preview" else ""
+		locking = " for update" if options.mode != "preview" else ""
 		before_rows = frappe.db.sql(
-			f"select * from `tabOA Purchase Request` order by name{locking}", as_dict=True
+			(
+				"select * from `tabOA Purchase Request` order by name for update"
+				if locking
+				else "select * from `tabOA Purchase Request` order by name"
+			),
+			as_dict=True,
 		)
 		if not frappe.get_meta("Purchase Order").has_field("custom_oa_purchase_expense"):
 			raise ValueError("Reverse OA-to-order linkage must be available for eligibility verification")
@@ -194,9 +201,9 @@ def run(args):
 		for row in selected:
 			frappe.get_doc(DOCTYPE, row["name"]).check_permission("write")
 		digest = manifest_digest(selected)
-		if args.mode == "preview":
+		if options.mode == "preview":
 			return {
-				"site": args.site,
+				"site": options.site,
 				"count": len(selected),
 				"company": COMPANY,
 				"cutoff_exclusive": str(CUTOFF),
@@ -208,17 +215,17 @@ def run(args):
 					(str(r.get("apply_date") or r["creation"])[:10] for r in selected), default=None
 				),
 			}
-		verify_manifest(selected, args.expected_count, args.expected_manifest)
-		if not args.report:
+		verify_manifest(selected, options.expected_count, options.expected_manifest)
+		if not options.report:
 			raise ValueError("A private report path is required")
-		report_destination(args.report, args.site)
-		if args.mode == "apply":
-			report_destination(args.report + ".committed", args.site)
+		report_destination(options.report, options.site)
+		if options.mode == "apply":
+			report_destination(options.report + ".committed", options.site)
 		before_audit = audit.capture_audit()
 		version_count = frappe.db.count("Version")
 		versions = apply_company_changes(frappe, selected)
 		after_rows = frappe.db.sql("select * from `tabOA Purchase Request` order by name", as_dict=True)
-		verify_rows(before_rows, after_rows, {r["name"] for r in selected}, args.actor)
+		verify_rows(before_rows, after_rows, {r["name"] for r in selected}, options.actor)
 		after_audit = audit.capture_audit()
 		protected_before, protected_after = copy.deepcopy(before_audit), copy.deepcopy(after_audit)
 		protected_before["tables"].pop(DOCTYPE)
@@ -226,9 +233,9 @@ def run(args):
 		if protected_before != protected_after or frappe.db.count("Version") != version_count + len(selected):
 			raise ValueError("Protected data/source audit changed or Version count mismatch")
 		report = {
-			"mode": args.mode,
-			"site": args.site,
-			"actor": args.actor,
+			"mode": options.mode,
+			"site": options.site,
+			"actor": options.actor,
 			"count": len(selected),
 			"company": COMPANY,
 			"cutoff_exclusive": str(CUTOFF),
@@ -240,21 +247,21 @@ def run(args):
 				{k: r.get(k) for k in ("name", "target_company", "modified", "modified_by")} for r in selected
 			],
 		}
-		if args.mode == "dry-run":
+		if options.mode == "dry-run":
 			frappe.db.rollback()
 			if audit.capture_audit() != before_audit or frappe.db.count("Version") != version_count:
 				raise ValueError("Dry-run rollback verification failed")
 			report["status"] = "rolled_back_verified"
 		else:
 			report["status"] = "verified_pending_commit"
-		write_private_report(args.report, report, args.site)
+		write_private_report(options.report, report, options.site)
 		summary = {
-			"mode": args.mode,
+			"mode": options.mode,
 			"count": len(selected),
 			"manifest_sha256": digest,
-			"report": args.report,
+			"report": options.report,
 		}
-		if args.mode == "apply":
+		if options.mode == "apply":
 
 			def verify_durable():
 				frappe.db.close()
@@ -263,7 +270,7 @@ def run(args):
 				durable_rows = frappe.db.sql(
 					"select * from `tabOA Purchase Request` order by name", as_dict=True
 				)
-				verify_rows(before_rows, durable_rows, {r["name"] for r in selected}, args.actor)
+				verify_rows(before_rows, durable_rows, {r["name"] for r in selected}, options.actor)
 				if audit.capture_audit() != after_audit or frappe.db.count("Version") != version_count + len(
 					selected
 				):
@@ -276,7 +283,7 @@ def run(args):
 						raise ValueError("Durable Version identity mismatch")
 					verify_version(json.loads(stored.data))
 
-			outcome = commit_and_record(frappe, args.report, args.site, summary, verify_durable)
+			outcome = commit_and_record(frappe, options.report, options.site, summary, verify_durable)
 			return outcome
 		return {**summary, "status": "rolled_back_verified"}
 	finally:

@@ -208,7 +208,7 @@ def bind(move, event):
 	if kind == "opening" or (kind == "transfer" and mode == "keep"):
 		_check(not move["voucher"] and not move.get("arrival"))
 		if kind == "opening":
-			_allow(frappe.has_permission("Bin", "read"))
+			_allow(frappe.has_permission("Bin", "read", throw=False))
 		return
 	if kind == "transfer":
 		_bind(move, "move" if mode == "move" else "out", recheck=event == "accept")

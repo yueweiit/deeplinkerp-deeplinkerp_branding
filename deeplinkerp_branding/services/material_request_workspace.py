@@ -4,6 +4,7 @@ from collections import defaultdict
 
 import frappe
 from frappe.model import get_permitted_fields
+from frappe.model.document import Document
 from frappe.utils import cint, flt
 
 from .inventory_mes_client import MesCatalogUnavailable, read_projection
@@ -79,15 +80,15 @@ PICK_HINTS = {
 @frappe.whitelist()
 @frappe.read_only()
 def get_list_page(
-	doctype,
-	fields,
-	filters=None,
-	or_filters=None,
-	order_by=None,
-	group_by=None,
-	start=0,
-	page_length=100,
-	with_comment_count=0,
+	doctype: str,
+	fields: list | str,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	group_by: str | None = None,
+	start: int | str = 0,
+	page_length: int | str = 100,
+	with_comment_count: bool | int | str = 0,
 ):
 	"""Return native list rows and their picking summaries in one response."""
 	from frappe.desk.reportview import compress, execute, validate_args
@@ -349,7 +350,7 @@ def _issue_row(group):
 		name=group[0]["name"],
 		docs=group,
 		progress=progress,
-		review=sum(map(_needs_check, lines)),
+		review=sum(_needs_check(value) for value in lines),
 		requests=len(group),
 		line_count=len(lines),
 		company=group[0].get("company"),
@@ -361,18 +362,18 @@ def _issue_row(group):
 @frappe.whitelist()
 @frappe.read_only()
 def get_issue_page(
-	filters=None,
-	or_filters=None,
-	order_by=None,
-	layout="forms",
-	view="all",
-	start=0,
-	page_length=100,
-	search="",
-	warehouse="",
-	review_only=0,
-	stage="",
-	with_batches=0,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	layout: str | dict | list = "forms",
+	view: str = "all",
+	start: int | str = 0,
+	page_length: int | str = 100,
+	search: str = "",
+	warehouse: str = "",
+	review_only: bool | int | str = 0,
+	stage: str = "",
+	with_batches: bool | int | str = 0,
 ):
 	"""Filter before pagination. The counting unit is a request, a company/ODT, or a physical line."""
 	from frappe.desk.reportview import validate_args
@@ -450,14 +451,14 @@ def get_issue_page(
 @frappe.whitelist()
 @frappe.read_only()
 def get_order_page(
-	filters=None,
-	or_filters=None,
-	view="all",
-	start=0,
-	page_length=100,
-	order_by=None,
-	match_names=None,
-	with_batches=False,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	view: str = "all",
+	start: int | str = 0,
+	page_length: int | str = 100,
+	order_by: str | dict | list | None = None,
+	match_names: list | str | None = None,
+	with_batches: bool | int | str = False,
 ):
 	from frappe.desk.reportview import validate_args
 
@@ -567,7 +568,7 @@ def get_order_page(
 				materials=list(dict.fromkeys(l.item_name for l in pending if l.get("item_name"))),
 				requests=len(group),
 				unfinished=sum(_issue_view(h) == "mes_pending" for h in group),
-				review=sum(map(_needs_check, pending)),
+				review=sum(_needs_check(value) for value in pending),
 				progress=("partial" if any(flt(l.get("issued")) > 0 for l in lines) else "pending")
 				if pending
 				else ("issued" if all(_issue_view(h) == "mes_issued" for h in group) else None),
@@ -1304,7 +1305,14 @@ def _other_stock_locations(lines, headers, detail=False):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def pick_warehouse_query(doctype, txt, searchfield, start, page_len, filters):
+def pick_warehouse_query(
+	doctype: str,
+	txt: str,
+	searchfield: str,
+	start: int | str,
+	page_len: int | str,
+	filters: str | dict | list,
+):
 	from custom_filters.warehouse_query import warehouse_query
 
 	from .inventory_quick_lookup import legacy_issue_warehouses
@@ -1316,7 +1324,7 @@ def pick_warehouse_query(doctype, txt, searchfield, start, page_len, filters):
 
 
 @frappe.whitelist()
-def make_stock_entry(source_name, target_doc=None):
+def make_stock_entry(source_name: str, target_doc: str | dict | Document | None = None):
 	from erpnext.stock.doctype.material_request.material_request import make_stock_entry as native_mapper
 
 	target = native_mapper(source_name, target_doc)
@@ -1375,7 +1383,7 @@ def clear_unassigned_sources(target, source=None):
 				limit_page_length=0,
 			)
 		)
-		if names and frappe.has_permission("Warehouse", "read")
+		if names and frappe.has_permission("Warehouse", "read", throw=False)
 		else set()
 	)
 	if target.from_warehouse not in allowed:

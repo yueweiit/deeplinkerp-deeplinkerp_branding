@@ -64,7 +64,13 @@ def _readable(doctype, names):
 
 def _linked_lines(parent_doctype, child, parents, line_names, fields):
 	"""Child rows of readable parents only; an unreadable source yields no figures, never a guess."""
-	if not line_names or not fields <= _permitted(child, parent_doctype):
+	from .purchase_payment_service import can_read_fields
+
+	if (
+		not line_names
+		or not can_read_fields(parent_doctype, {"items"})
+		or not fields <= _permitted(child, parent_doctype)
+	):
 		return {}
 	parents = _readable(parent_doctype, parents)
 	if not parents:
@@ -106,7 +112,7 @@ def _invoice_line(row, receipts):
 
 
 @frappe.whitelist()
-def get_material_lines(doctype, names):
+def get_material_lines(doctype: str, names: list | str):
 	names = frappe.parse_json(names) if isinstance(names, str) else names
 	if doctype not in LINES:
 		frappe.throw(_("不支持读取该单据的物料"))
@@ -115,7 +121,10 @@ def get_material_lines(doctype, names):
 	if not frappe.has_permission(doctype, "read"):
 		frappe.throw(_("没有单据读取权限"), frappe.PermissionError)
 	child, wanted = LINES[doctype]
-	if "items" not in _permitted(doctype):
+	# Frappe excludes Table fields from get_permitted_fields. Include native permlevels.
+	from .purchase_payment_service import can_read_fields
+
+	if not can_read_fields(doctype, {"items"}):
 		return {"restricted": True, "fields": [], "documents": {}}
 	permitted = _permitted(child, doctype)
 	fields = [field for field in wanted if field in permitted]

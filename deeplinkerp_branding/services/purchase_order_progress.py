@@ -852,7 +852,7 @@ def _get_order_progress_batch(names, include_items=False, *, tolerate_restricted
 
 
 @frappe.whitelist()
-def get_order_progress(purchase_orders, include_items=False):
+def get_order_progress(purchase_orders: list | str, include_items: bool | int | str = False):
 	names = json.loads(purchase_orders) if isinstance(purchase_orders, str) else purchase_orders
 	if (
 		not isinstance(names, list)

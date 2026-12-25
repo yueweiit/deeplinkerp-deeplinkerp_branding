@@ -313,7 +313,7 @@ def save_receiving_fees(batch, version, revision, amounts, *, origin="", verifie
 				payload.update(allocation_basis="goods_value", basis_field="goods_value")
 			if origin:
 				previous = payload.get("remark") if verified else None
-				payload["remark"] = "\n".join(filter(None, (previous, origin)))
+				payload["remark"] = "\n".join(value for value in (previous, origin) if value)
 			result = fees.save_fee(batch, version, payload, token, str(modified), commit=False)
 			modified = result["batch_modified"]
 		# Save covered components under the same lease as the combined amount.
@@ -346,7 +346,7 @@ def open_workspace(batch_name: str, page: int = 1, page_length: int = 200):
 	version = frappe.db.get_value(costs.BATCH, batch, "current_version")
 	changes = prepare_fees(batch, version)
 	# Release settlement locks before the native snapshot builder starts its own transaction.
-	frappe.db.commit()
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	read = workspace.refresh_snapshot if changes["created"] or changes["linked"] else workspace.get_snapshot
 	snapshot = read(batch, version, page, page_length)
 	return {

@@ -501,7 +501,7 @@ def get_context():
 
 
 @frappe.whitelist()
-def get_unmapped_entities(start=0):
+def get_unmapped_entities(start: int | str = 0):
 	"""Bounded, permission-scoped groups for the administrator's alias editor."""
 	settings = _settings()
 	_require_settings_access(settings)
@@ -559,13 +559,13 @@ def get_unmapped_entities(start=0):
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(
-	company_mappings,
-	business_timezone,
-	enabled,
-	expected_config_version="",
-	approval_templates=None,
+	company_mappings: str | dict | list,
+	business_timezone: str,
+	enabled: bool | int | str,
+	expected_config_version: int | str = "",
+	approval_templates: str | dict | list | None = None,
 	*,
-	management=False,
+	management: bool | int | str = False,
 ):
 	_require_manager()
 	if management not in (0, 1, "0", "1", False, True):
@@ -782,7 +782,7 @@ def reproject_cache(projection_version, start=0):
 
 
 @frappe.whitelist(methods=["POST"])
-def enqueue_sync(retry_failed=False):
+def enqueue_sync(retry_failed: bool | int | str = False):
 	_require_settings_access(_settings())
 	_connection()
 	if retry_failed not in (False, True, 0, 1, "0", "1"):
@@ -1144,7 +1144,7 @@ def _preview_template(template, business_timezone, *, management=False):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview_template(template, business_timezone="America/Mexico_City"):
+def preview_template(template: str, business_timezone: str = "America/Mexico_City"):
 	_require_settings_access(_settings())
 	try:
 		ZoneInfo(business_timezone)
@@ -1444,7 +1444,7 @@ def _review_by_company(values):
 
 
 @frappe.whitelist()
-def get_management_overview(filters=None):
+def get_management_overview(filters: str | dict | list | None = None):
 	"""Month-first management view; every amount and drilldown uses the shared query."""
 	_finance()
 	values = _filters(filters)
@@ -1746,7 +1746,12 @@ def _public_line(row, mapping_version, period_version):
 
 
 @frappe.whitelist()
-def get_lines(filters=None, start=0, page_length=25, review=False):
+def get_lines(
+	filters: str | dict | list | None = None,
+	start: int | str = 0,
+	page_length: int | str = 25,
+	review: str | dict | list = False,
+):
 	_finance()
 	values = _filters(filters)
 	try:
@@ -1778,7 +1783,7 @@ def get_lines(filters=None, start=0, page_length=25, review=False):
 
 
 @frappe.whitelist()
-def get_overview(filters=None):
+def get_overview(filters: str | dict | list | None = None):
 	_finance()
 	values = {**_filters(filters), "expense_scope": "mx"}
 	conversion = fx.Conversion(values["reporting_currency"]) if values.get("reporting_currency") else None
@@ -1914,13 +1919,13 @@ def report_data(filters=None, kind="company", *, serialize=False):
 
 
 @frappe.whitelist()
-def get_report(filters=None, kind="company"):
+def get_report(filters: str | dict | list | None = None, kind: str = "company"):
 	columns, data = report_data(filters, kind, serialize=True)
 	return {"columns": [{**c, "label": _(c["label"])} for c in columns], "rows": data}
 
 
 @frappe.whitelist()
-def get_report_insights(filters=None, kind="company"):
+def get_report_insights(filters: str | dict | list | None = None, kind: str = "company"):
 	_finance()
 	if not isinstance(kind, str) or kind not in {"company", "payroll", "trend"}:
 		frappe.throw(_("Invalid expense report"))
@@ -2012,7 +2017,7 @@ def get_report_insights(filters=None, kind="company"):
 
 
 @frappe.whitelist()
-def export_report(filters=None, kind="company"):
+def export_report(filters: str | dict | list | None = None, kind: str = "company"):
 	_finance()
 	if not frappe.permissions.can_export(LINE):
 		frappe.throw(_("Not permitted to export Mexico expenses"), frappe.PermissionError)
@@ -2232,7 +2237,7 @@ def _detail_amount(rows, amount_field):
 
 
 @frappe.whitelist()
-def get_detail(line_key, reporting_currency=None):
+def get_detail(line_key: str, reporting_currency: str | None = None):
 	_finance()
 	if reporting_currency is not None and (
 		not isinstance(reporting_currency, str) or reporting_currency not in fx.CURRENCIES
@@ -2292,16 +2297,16 @@ def get_detail(line_key, reporting_currency=None):
 
 @frappe.whitelist(methods=["POST"])
 def review_line(
-	line_key,
-	expected_source_version,
-	expected_modified,
-	month=None,
-	period_start=None,
-	period_end=None,
-	period_kind=None,
-	company=None,
-	note=None,
-	expense_scope=None,
+	line_key: str,
+	expected_source_version: str,
+	expected_modified: str,
+	month: str | None = None,
+	period_start: str | None = None,
+	period_end: str | None = None,
+	period_kind: str | None = None,
+	company: str | None = None,
+	note: str | None = None,
+	expense_scope: str | None = None,
 ):
 	_finance()
 	if not _manager() and "Accounts Manager" not in frappe.get_roles():
@@ -2416,7 +2421,7 @@ def _attachment_source(line_key):
 
 
 @frappe.whitelist()
-def get_attachments(line_key):
+def get_attachments(line_key: str):
 	url, source = _attachment_source(line_key)
 	manifests = http.attachment_manifests(
 		url,
@@ -2436,7 +2441,7 @@ def get_attachments(line_key):
 
 
 @frappe.whitelist()
-def download_attachment(line_key, file_id):
+def download_attachment(line_key: str, file_id: str):
 	url, source = _attachment_source(line_key)
 	if not isinstance(file_id, str) or len(file_id) > 200:
 		frappe.throw(_("Invalid attachment identity"))

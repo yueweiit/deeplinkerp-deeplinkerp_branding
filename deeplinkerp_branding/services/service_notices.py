@@ -297,7 +297,7 @@ def _scan(dry_run):
 			if due(user, receipt.creation) and _eligible(doc, state, task, user):
 				pending[user].append((doc.name, task["revision"]))
 	pending = {u: batch for u, batch in pending.items() if not _reminded_today(u)}
-	results = {"due": sum(map(len, pending.values())), "messages": len(pending), "failed": 0}
+	results = {"due": sum(len(value) for value in pending.values()), "messages": len(pending), "failed": 0}
 	if not dry_run:
 		for user, batch in pending.items():
 			frappe.db.rollback()

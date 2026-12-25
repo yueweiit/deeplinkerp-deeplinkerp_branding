@@ -280,16 +280,16 @@ def detail(order: str):
 	active = po.docstatus == 1 and po.status not in ("Closed", "Completed", "On Hold", "Cancelled")
 	can = dict(
 		finance=active and not po.get(DECISION) and _finance(),
-		step=active and data["next_step"] and frappe.has_permission(PR, "submit"),
+		step=active and data["next_step"] and frappe.has_permission(PR, "submit", throw=False),
 		accept=active
 		and po.get(KIND) in CONTROLLED
 		and po.get(DECISION)
 		and not data["next_step"]
-		and frappe.has_permission(PR, "create"),
-		invoice=active and po.get(KIND) in CONTROLLED and frappe.has_permission(PI, "create"),
+		and frappe.has_permission(PR, "create", throw=False),
+		invoice=active and po.get(KIND) in CONTROLLED and frappe.has_permission(PI, "create", throw=False),
 		asset=po.docstatus == 1
 		and po.get(DECISION) == "Capitalize"
-		and frappe.has_permission("Asset", "create"),
+		and frappe.has_permission("Asset", "create", throw=False),
 	)
 	return dict(
 		order=data, lines=lines, receipts=receipts, invoices=bills, assets=assets, payments=transfers, can=can

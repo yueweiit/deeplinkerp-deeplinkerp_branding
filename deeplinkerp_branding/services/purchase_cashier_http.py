@@ -23,7 +23,7 @@ def get_settings():
 
 
 @frappe.whitelist(methods=["POST"])
-def save_settings(api_token):
+def save_settings(api_token: str):
 	"""Procurement owns credential rotation; operating settings own OA mappings."""
 	from . import operating_expenses as expenses
 

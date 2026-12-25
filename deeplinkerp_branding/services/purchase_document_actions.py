@@ -637,7 +637,9 @@ def _limit_native(doc, maximum, source):
 
 
 @frappe.whitelist()
-def preview_document(source_doctype, source_name, target_doctype, target_name=None):
+def preview_document(
+	source_doctype: str, source_name: str, target_doctype: str, target_name: str | None = None
+):
 	if (source_doctype, target_doctype) not in TARGETS:
 		frappe.throw(_i18n("不支持此来源和目标单据"))
 	source, chain = _source(source_doctype, source_name)
@@ -744,15 +746,15 @@ def _edit_document(doc, changes, maximum, source=None, *, allow_partial_draft=Fa
 
 @frappe.whitelist(methods=["POST"])
 def save_document_draft(
-	source_doctype,
-	source_name,
-	target_doctype,
-	changes,
-	request_id,
-	target_name=None,
-	expected_modified=None,
-	allow_another_draft=0,
-	expected_source_modified=None,
+	source_doctype: str,
+	source_name: str,
+	target_doctype: str,
+	changes: str | dict | list,
+	request_id: str,
+	target_name: str | None = None,
+	expected_modified: str | None = None,
+	allow_another_draft: bool | int | str = 0,
+	expected_source_modified: str | None = None,
 ):
 	changes = _changes(changes)
 	if not re.fullmatch(r"[a-zA-Z0-9-]{16,80}", str(request_id or "")):
@@ -829,7 +831,7 @@ def _save_document_draft(
 	if shipment_reference:
 		reference = _shipment_reference("shipment", shipment_reference)
 		_check_shipment_not_received([source], reference)
-		doc.remarks = "\n".join(filter(None, [doc.get("remarks"), SHIPMENT_PREFIX + reference]))
+		doc.remarks = "\n".join(value for value in [doc.get("remarks"), SHIPMENT_PREFIX + reference] if value)
 	_edit_document(doc, changes, maximum, source, allow_partial_draft=bool(shipment_reference))
 	doc.save() if target_name else doc.insert()
 	if doc.docstatus != 0 or (target_doctype == "Purchase Invoice" and doc.update_stock):
@@ -937,7 +939,7 @@ def _payment_editable(doc):
 
 
 @frappe.whitelist()
-def preview_payment(name):
+def preview_payment(name: str):
 	return _payment(service._read("Payment Entry", name))
 
 
@@ -1003,7 +1005,7 @@ def _payment_balance(doc, validate_allocations=True):
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def update_payment_draft(name, changes, expected_modified):
+def update_payment_draft(name: str, changes: str | dict | list, expected_modified: str):
 	changes = _changes(changes)
 	allowed = {"posting_date", "reference_no", "remarks", "amount", "bank_account"}
 	if set(changes) - allowed:
@@ -1350,11 +1352,11 @@ def _batch_native(originals, target_doctype, locked_orders):
 @frappe.whitelist()
 @procurement_entry
 def preview_document_batch(
-	sources,
-	source_doctype="Purchase Order",
-	target_doctype="Purchase Receipt",
-	merge=0,
-	shipment_reference=None,
+	sources: list | str,
+	source_doctype: str = "Purchase Order",
+	target_doctype: str = "Purchase Receipt",
+	merge: bool | int | str = 0,
+	shipment_reference: str | None = None,
 ):
 	sources = _batch_sources(sources)
 	merge = _batch_merge_mode(merge)
@@ -1382,16 +1384,16 @@ def preview_document_batch(
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 def record_document_batch(
-	sources,
-	changes,
-	request_id,
-	source_doctype="Purchase Order",
-	target_doctype="Purchase Receipt",
-	merge=0,
-	confirm=0,
-	workflow_action=None,
-	documents=None,
-	shipment_reference=None,
+	sources: list | str,
+	changes: str | dict | list,
+	request_id: str,
+	source_doctype: str = "Purchase Order",
+	target_doctype: str = "Purchase Receipt",
+	merge: bool | int | str = 0,
+	confirm: bool | int | str = 0,
+	workflow_action: str | None = None,
+	documents: list | str | None = None,
+	shipment_reference: str | None = None,
 ):
 	sources = _batch_sources(sources)
 	changes = frappe.parse_json(changes) if isinstance(changes, str) else changes
@@ -1479,14 +1481,14 @@ def _payment_request(request_id, payload, operation):
 
 @frappe.whitelist(methods=["POST"])
 def record_receipt(
-	source_name,
-	changes,
-	request_id,
-	target_name=None,
-	expected_modified=None,
-	confirm=1,
-	workflow_action=None,
-	allow_another_draft=0,
+	source_name: str,
+	changes: str | dict | list,
+	request_id: str,
+	target_name: str | None = None,
+	expected_modified: str | None = None,
+	confirm: bool | int | str = 1,
+	workflow_action: str | None = None,
+	allow_another_draft: bool | int | str = 0,
 ):
 	"""One explicit PO receipt operation, reusing draft mapping and native submission."""
 	confirm = confirm in (True, 1, "1", "true")
@@ -1526,14 +1528,14 @@ def _confirm_payment(doc, workflow_action=None):
 
 @frappe.whitelist(methods=["POST"])
 def complete_payment(
-	name,
-	changes,
-	expected_modified,
-	request_id,
-	workflow_action=None,
-	attachment_session=None,
-	attachments=None,
-	selection=None,
+	name: str,
+	changes: str | dict | list,
+	expected_modified: str,
+	request_id: str,
+	workflow_action: str | None = None,
+	attachment_session: str | None = None,
+	attachments: list | str | None = None,
+	selection: str | dict | list | None = None,
 ):
 	changes = _changes(changes)
 	selection = frappe.parse_json(selection) if isinstance(selection, str) else selection
@@ -1572,21 +1574,21 @@ def complete_payment(
 
 @frappe.whitelist(methods=["POST"])
 def record_payment(
-	source_doctype,
-	source_name,
-	purchase_invoice=None,
-	amount_to_pay=None,
-	bank_account=None,
-	request_id=None,
-	posting_date=None,
-	remarks=None,
-	reference_no=None,
-	confirm=1,
-	attachment_session=None,
-	attachments=None,
-	sources=None,
-	allocations=None,
-	worklist=0,
+	source_doctype: str,
+	source_name: str,
+	purchase_invoice: str | None = None,
+	amount_to_pay: str | int | float | None = None,
+	bank_account: str | None = None,
+	request_id: str | None = None,
+	posting_date: str | None = None,
+	remarks: str | None = None,
+	reference_no: str | None = None,
+	confirm: bool | int | str = 1,
+	attachment_session: str | None = None,
+	attachments: list | str | None = None,
+	sources: list | str | None = None,
+	allocations: str | dict | list | None = None,
+	worklist: str | dict | list = 0,
 ):
 	"""Save/submit the existing native PE flow; a discovered draft requires review first."""
 	args = dict(
@@ -1679,7 +1681,13 @@ def record_payment(
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def submit_document(doctype, name, expected_modified, workflow_action=None, request_id=None):
+def submit_document(
+	doctype: str,
+	name: str,
+	expected_modified: str,
+	workflow_action: str | None = None,
+	request_id: str | None = None,
+):
 	if request_id or doctype == "Purchase Receipt":
 		return _native_request(
 			request_id,
@@ -1760,7 +1768,7 @@ def _submit_document(doctype, name, expected_modified, workflow_action=None):
 
 
 @frappe.whitelist()
-def get_voucher_detail(name):
+def get_voucher_detail(name: str):
 	fields = {
 		"company",
 		"posting_date",

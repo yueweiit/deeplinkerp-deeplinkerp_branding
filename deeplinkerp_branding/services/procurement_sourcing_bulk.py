@@ -517,7 +517,7 @@ def _managed_matches(identities=None):
 	for (identity, _), group in groups.items():
 		group["conflict"] = len(choices[identity]) > 1
 		refs = group.pop("refs")
-		group["companies"] = sorted(filter(None, group["companies"]))
+		group["companies"] = sorted(value for value in group["companies"] if value)
 		group["editable"] = len(refs)
 		group["token"] = hashlib.sha256(rec.encode(refs).encode()).hexdigest() if refs else None
 		yield identity, group, refs
@@ -898,7 +898,7 @@ def _new_material(line, row):
 	extra = terms.plain(row.get("extra_spec"))
 	if not extra:
 		return line
-	spec = " / ".join(filter(None, (line["specification"], extra)))
+	spec = " / ".join(value for value in (line["specification"], extra) if value)
 	return dict(line, specification=terms.plain(spec, required=True))
 
 
@@ -958,7 +958,7 @@ def code_preview(view, pasted=None, changes=None):
 		frappe.get_list(
 			"Item Group", filters={"is_group": 0, "name": ["like", "FL %"]}, pluck="name", limit_page_length=2
 		)
-		if generate and frappe.has_permission("Item Group", "read")
+		if generate and frappe.has_permission("Item Group", "read", throw=False)
 		else []
 	)
 	first = goods._next_number() if generate else None

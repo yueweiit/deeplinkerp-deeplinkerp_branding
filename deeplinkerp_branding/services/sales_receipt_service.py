@@ -381,15 +381,15 @@ def _apply(doc, order, values):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 def save_receipt_draft(
-	sales_order,
-	values,
-	request_id,
-	payment_entry=None,
-	expected_modified=None,
-	order_modified=None,
-	new_receipt=0,
-	attachment_session=None,
-	attachments=None,
+	sales_order: str,
+	values: str | dict | list,
+	request_id: str,
+	payment_entry: str | None = None,
+	expected_modified: str | None = None,
+	order_modified: str | None = None,
+	new_receipt: bool | int | str = 0,
+	attachment_session: str | None = None,
+	attachments: list | str | None = None,
 ):
 	try:
 		values = _values(values)
@@ -455,7 +455,9 @@ def save_receipt_draft(
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def submit_receipt(sales_order, payment_entry, expected_modified, order_modified, request_id):
+def submit_receipt(
+	sales_order: str, payment_entry: str, expected_modified: str, order_modified: str, request_id: str
+):
 	"""Submit only an existing, reviewed draft through native financial controllers."""
 	payload = {
 		"action": "submit_sales_order_receipt",

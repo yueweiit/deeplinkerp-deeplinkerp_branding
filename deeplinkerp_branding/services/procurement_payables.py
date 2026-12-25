@@ -63,18 +63,18 @@ STAGES = {
 
 @frappe.whitelist()
 def worklist(
-	scope="todo",
-	company=None,
-	supplier=None,
-	search=None,
-	from_date=None,
-	to_date=None,
-	start=0,
-	page_length=100,
-	order_by=None,
-	export_format=None,
-	columns=None,
-	purchase_type=None,
+	scope: str = "todo",
+	company: str | None = None,
+	supplier: str | None = None,
+	search: str | None = None,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	start: int | str = 0,
+	page_length: int | str = 100,
+	order_by: str | dict | list | None = None,
+	export_format: str | None = None,
+	columns: list | str | None = None,
+	purchase_type: str | None = None,
 ):
 	if not frappe.has_permission("Payment Entry", "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -361,7 +361,7 @@ def _trade_stage(base, plan, held, scope):
 def _order_rows(filters, invoices):
 	draft_orders = {n for r in invoices if r["docstatus"] == 0 for n in r["orders"]}
 	can_pay = (
-		frappe.has_permission("Payment Entry", "create")
+		frappe.has_permission("Payment Entry", "create", throw=False)
 		and service.can_read_fields(
 			ORDER, {"terms", "items", "payment_schedule", "base_grand_total", "base_rounded_total"}
 		)

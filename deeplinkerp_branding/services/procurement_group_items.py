@@ -24,7 +24,9 @@ def _catalogue_query(goods_type, fields):
 	item = frappe.qb.DocType("Item")
 	# A requisitioner without Item desk access may look up these identification fields.
 	# Keep the same document and item-group restrictions that apply to native links.
-	native_access = frappe.has_permission("Item", "select") or frappe.has_permission("Item", "read")
+	native_access = frappe.has_permission("Item", "select", throw=False) or frappe.has_permission(
+		"Item", "read", throw=False
+	)
 	engine = Engine()
 	query = engine.get_query(
 		"Item",
@@ -115,7 +117,9 @@ def search_goods(txt: str, goods_type: str = "Material", exact_field: str | None
 			"stock_uom": r.stock_uom,
 			"specification": r.get("custom_specifications"),
 			**_purchase_hint(r.get("item_group"), r.item_name, goods_type == "Mould"),
-			"description": escape(" · ".join(filter(None, [r.item_name, r.get("custom_specifications")]))),
+			"description": escape(
+				" · ".join(value for value in [r.item_name, r.get("custom_specifications")] if value)
+			),
 		}
 		for r in rows
 	]

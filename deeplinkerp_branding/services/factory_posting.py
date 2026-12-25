@@ -4,6 +4,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 
 from .lemos_orders import _line_warehouse, company_account, single_order_producer
 
@@ -212,7 +213,9 @@ def set_item_tax_company(row, factory):
 
 
 @frappe.whitelist()
-def make_delivery_note(source_name: str, target_doc=None, kwargs=None):
+def make_delivery_note(
+	source_name: str, target_doc: str | dict | Document | None = None, kwargs: str | dict | None = None
+):
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note as native
 
 	order = frappe.get_doc("Sales Order", source_name)
@@ -221,7 +224,9 @@ def make_delivery_note(source_name: str, target_doc=None, kwargs=None):
 
 
 @frappe.whitelist()
-def make_sales_invoice(source_name: str, target_doc=None, args=None):
+def make_sales_invoice(
+	source_name: str, target_doc: str | dict | Document | None = None, args: str | dict | None = None
+):
 	from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice as native
 
 	order = frappe.get_doc("Sales Order", source_name)

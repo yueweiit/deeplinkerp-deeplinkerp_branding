@@ -395,24 +395,24 @@ def _current_allocations(external_order, internal_order):
 @frappe.whitelist(methods=["POST"])
 @_read_once
 def save_link(
-	external_order,
-	external_item,
-	purchasing_company,
-	beneficiary_company,
-	flow_kind,
-	allocated_qty,
-	expected_modified,
-	internal_order=None,
-	internal_item=None,
-	expected_internal_modified=None,
-	seller_order=None,
-	seller_item=None,
-	expected_seller_modified=None,
-	cost_batch=None,
-	custody_company=None,
-	custody_warehouse=None,
-	name=None,
-	expected_link_modified=None,
+	external_order: str,
+	external_item: str,
+	purchasing_company: str,
+	beneficiary_company: str,
+	flow_kind: str,
+	allocated_qty: str | int | float,
+	expected_modified: str,
+	internal_order: str | None = None,
+	internal_item: str | None = None,
+	expected_internal_modified: str | None = None,
+	seller_order: str | None = None,
+	seller_item: str | None = None,
+	expected_seller_modified: str | None = None,
+	cost_batch: str | None = None,
+	custody_company: str | None = None,
+	custody_warehouse: str | None = None,
+	name: str | None = None,
+	expected_link_modified: str | None = None,
 ):
 	"""Explicit native IDs only. No fuzzy matching or price/currency allocation."""
 	required = {
@@ -574,7 +574,11 @@ def save_link(
 @frappe.whitelist(methods=["POST"])
 @_read_once
 def confirm_native_price(
-	name, expected_modified, expected_internal_modified, expected_link_modified, expected_seller_modified=None
+	name: str,
+	expected_modified: str,
+	expected_internal_modified: str,
+	expected_link_modified: str,
+	expected_seller_modified: str | None = None,
 ):
 	doc, external, internal, seller = _locked_link(name, expected_link_modified)
 	_check_version(external, expected_modified, "外部采购订单")
@@ -615,7 +619,7 @@ def confirm_native_price(
 
 @frappe.whitelist(methods=["POST"])
 @_read_once
-def disable_link(name, expected_link_modified, reason):
+def disable_link(name: str, expected_link_modified: str, reason: str):
 	doc, _, _, _ = _locked_link(name, expected_link_modified, include_inactive=True)
 	if not str(reason or "").strip():
 		frappe.throw(_i18n("请填写停用原因"))
@@ -626,7 +630,14 @@ def disable_link(name, expected_link_modified, reason):
 
 @frappe.whitelist(methods=["POST"])
 @_read_once
-def set_manual_node(name, expected_link_modified, node, note, qty=None, uom=None):
+def set_manual_node(
+	name: str,
+	expected_link_modified: str,
+	node: str,
+	note: str,
+	qty: str | int | float | None = None,
+	uom: str | None = None,
+):
 	doc, _, _, _ = _locked_link(name, expected_link_modified)
 	if node not in {
 		"domestic_dispatch",
@@ -663,7 +674,7 @@ def set_manual_node(name, expected_link_modified, node, note, qty=None, uom=None
 
 @frappe.whitelist(methods=["POST"])
 @_read_once
-def add_evidence(name, expected_link_modified, note, file=None):
+def add_evidence(name: str, expected_link_modified: str, note: str, file: str | dict | None = None):
 	# Attachments stay native File references and require native read, never raw URLs.
 	if file:
 		attachment = _read("File", file, {"attached_to_doctype", "attached_to_name"})
@@ -680,7 +691,7 @@ def add_evidence(name, expected_link_modified, note, file=None):
 
 @frappe.whitelist(methods=["POST"])
 @_read_once
-def refresh_logistics(name, expected_link_modified):
+def refresh_logistics(name: str, expected_link_modified: str):
 	doc, _, _, _ = _locked_link(name, expected_link_modified)
 	from .purchase_fulfilment_logistics import CAPABILITY_WARNING, refresh_source, unavailable_snapshot
 
@@ -903,7 +914,7 @@ def load_associations(orders, reader):
 
 @frappe.whitelist()
 @_read_once
-def get_link_detail(name):
+def get_link_detail(name: str):
 	doc = frappe.get_doc(DOCTYPE, name)
 	external, internal, seller = _authorize(doc)
 	_require_fields(DOCTYPE, PUBLIC_FIELDS)
@@ -927,7 +938,10 @@ def get_link_detail(name):
 @frappe.whitelist()
 @_read_once
 def get_link_candidates(
-	external_order, beneficiary_company, flow_kind="external_internal", custody_company=None
+	external_order: str,
+	beneficiary_company: str,
+	flow_kind: str = "external_internal",
+	custody_company: str | None = None,
 ):
 	external = _order(external_order)
 	_company(beneficiary_company)

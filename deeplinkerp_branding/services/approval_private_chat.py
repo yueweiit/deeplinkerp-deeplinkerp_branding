@@ -34,7 +34,7 @@ def message(name, notice, language):
 	if notice.reason:
 		lines.append(("Motivo: " if es else "原因：") + plain(notice.reason))
 	lines.append(f"[{notice.link[es]}](https://deeplinkerp.com/desk/{notice.route})")
-	return title, "\n\n".join(filter(None, lines))
+	return title, "\n\n".join(value for value in lines if value)
 
 
 def receipt_ok(result):
@@ -153,7 +153,8 @@ def _send(name, notice, codes):
 				"dingtalk_error": problem,
 			},
 		)
-	frappe.db.commit()
+	# Persist the external delivery result before attempting the next recipient.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return status
 
 

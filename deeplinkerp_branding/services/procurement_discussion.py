@@ -433,7 +433,7 @@ def post(kind: str, name: str, step: str, text: str = "", revision: str = ""):
 			if (frappe.local.lang or "").startswith("es")
 			else "只能在当前节点评论，请刷新单据确认进度。"
 		)
-		frappe.throw(message, frappe.PermissionError)
+		frappe.throw(frappe._(message), frappe.PermissionError)
 	body = plain(text, limit=6000) or ""
 	uploads = frappe.request.files.getlist("files")
 	if not body and not uploads:
@@ -447,25 +447,23 @@ def post(kind: str, name: str, step: str, text: str = "", revision: str = ""):
 		if not content or not filename or any(ord(ch) < 32 for ch in filename):
 			frappe.throw(frappe._("Invalid attachment."))
 		try:
-			file = frappe.get_doc(
-				dict(doctype="File", file_name=filename, content=content, is_private=1)
-			).insert(ignore_permissions=True)
+			file = frappe.get_doc(doctype="File", file_name=filename, content=content, is_private=1).insert(
+				ignore_permissions=True
+			)
 		except PdfReadError:
 			frappe.throw(frappe._("Invalid PDF file."))
 		files.append(dict(id=file.name, name=file.file_name))
 	key = frappe.generate_hash(length=16)
 	payload = dict(ref=[doc.doctype, doc.name, frappe.session.user, key], step=step, files=files, text=body)
 	comment = frappe.get_doc(
-		dict(
-			doctype="Comment",
-			comment_type="Comment",
-			reference_doctype=doc.doctype,
-			reference_name=doc.name,
-			subject=PREFIX + encrypt(json.dumps(payload, ensure_ascii=False)),
-			comment_by=frappe.utils.get_fullname(),
-			comment_email=frappe.session.user,
-			content="采购流程 · " + LABELS[step] + " · 评论与附件",
-		)
+		doctype="Comment",
+		comment_type="Comment",
+		reference_doctype=doc.doctype,
+		reference_name=doc.name,
+		subject=PREFIX + encrypt(json.dumps(payload, ensure_ascii=False)),
+		comment_by=frappe.utils.get_fullname(),
+		comment_email=frappe.session.user,
+		content="采购流程 · " + LABELS[step] + " · 评论与附件",
 	).insert(ignore_permissions=True, set_name=key)
 	return _serialize(comment)
 

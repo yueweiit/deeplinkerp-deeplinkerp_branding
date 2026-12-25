@@ -244,12 +244,10 @@ def shipment(payload, *, execute):
 			results.append(dict(result, factory_company=order.company))
 		if not record:
 			doc = frappe.get_doc(
-				dict(
-					doctype="Agency Shipment Route",
-					sales_order=master.name,
-					source_key=source,
-					documents=frappe.as_json(dict(preview=token, documents=[r.get("name") for r in results])),
-				)
+				doctype="Agency Shipment Route",
+				sales_order=master.name,
+				source_key=source,
+				documents=frappe.as_json(dict(preview=token, documents=[r.get("name") for r in results])),
 			)
 			doc.insert(set_name=key, ignore_permissions=True)
 		all_posted = all(r.get("docstatus") == 1 for r in results)

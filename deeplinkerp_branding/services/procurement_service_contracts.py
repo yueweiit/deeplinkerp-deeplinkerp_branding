@@ -116,13 +116,17 @@ def _schedule(signed, raw, count, basis):
 			terms.fail("Check the service references, dates and units. Periods cannot overlap.")
 		periods[key] = [start, end]
 		units[key] = qty
-	if sum(map(_amount, units.values())) != _amount(count):
+	if sum(_amount(value) for value in units.values()) != _amount(count):
 		terms.fail("The scheduled quantity must equal the requested quantity.")
 	return periods, units, None
 
 
 def _quantity(plan):
-	return sum(map(_amount, plan.get("units", {}).values())) if plan.get("units") else len(plan["months"])
+	return (
+		sum(_amount(value) for value in plan.get("units", {}).values())
+		if plan.get("units")
+		else len(plan["months"])
+	)
 
 
 def validate_period(plan, key, qty, as_of):

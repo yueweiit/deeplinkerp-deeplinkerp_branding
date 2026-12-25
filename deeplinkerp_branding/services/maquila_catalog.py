@@ -101,7 +101,7 @@ def _project(order, sales):
 		issue = "factory"
 	if not order["sales"] or len(order["sales"]) != order["source_sales_order_count"]:
 		issue = "link"
-	for name in sorted(filter(None, order["sales"])):
+	for name in sorted(value for value in order["sales"] if value):
 		s = sales.get(name)
 		if not s or s.docstatus != 1 or (s.get("custom_odt") and s.custom_odt.strip() != order["odt"]):
 			issue = "link"

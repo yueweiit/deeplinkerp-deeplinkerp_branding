@@ -15,7 +15,7 @@ def install(*, schema_only=False):
 
 	def ensure(name, fields, **kwargs):
 		if not frappe.db.exists("DocType", name):
-			frappe.get_doc(dict(common, doctype="DocType", name=name, fields=fields, **kwargs)).insert()
+			frappe.get_doc(**dict(common, doctype="DocType", name=name, fields=fields, **kwargs)).insert()
 		missing = [f["fieldname"] for f in fields if not frappe.get_meta(name).has_field(f["fieldname"])]
 		if missing:
 			raise ValueError(f"Missing columns in {name}: {missing}")

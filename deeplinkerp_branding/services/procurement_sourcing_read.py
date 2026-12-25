@@ -718,7 +718,7 @@ class _Prices:
 			if all(r.item_code in self.items for r in q.get("items"))
 		}
 		self.unmapped = (
-			frappe.has_permission("Item", "read")
+			frappe.has_permission("Item", "read", throw=False)
 			and scope.allowed("Item", None)
 			and scope.allowed("Item Group", None)
 		)
@@ -741,7 +741,7 @@ class _Prices:
 		)
 		self.quote_fields = (
 			self.price_fields
-			and frappe.has_permission(SQ, "read")
+			and frappe.has_permission(SQ, "read", throw=False)
 			and {"supplier", "company", "currency", "items", "valid_till", "status"} <= scope.fields(SQ)
 			and {"item_code", "rate", "qty", "uom"} <= scope.fields(SQ + " Item", SQ)
 		)

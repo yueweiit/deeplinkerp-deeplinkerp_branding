@@ -84,7 +84,8 @@ def _update(row, values):
 		frappe.db.rollback()
 		return False
 	frappe.db.set_value(rec.ORDER_LINK, row.name, {**values, "checked_at": now()}, update_modified=False)
-	frappe.db.commit()
+	# Make the dispatch state visible before the next external action.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return True
 
 

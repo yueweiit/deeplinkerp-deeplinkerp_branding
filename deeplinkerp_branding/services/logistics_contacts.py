@@ -67,12 +67,16 @@ def _addresses(search="", disabled=None):
 			continue
 		# Addresses linked to other business documents stay in the native address manager.
 		r.can_edit = bool(
-			maintainer and counts[r.name] == 1 and frappe.has_permission("Address", "write", doc=r.name)
+			maintainer
+			and counts[r.name] == 1
+			and frappe.has_permission("Address", "write", doc=r.name, throw=False)
 		)
 		r.can_manage = r.can_edit and not (r.is_primary_address or r.is_shipping_address)
 		if r.disabled and not r.can_manage:
 			continue
-		r.can_delete = bool(r.can_manage and frappe.has_permission("Address", "delete", doc=r.name))
+		r.can_delete = bool(
+			r.can_manage and frappe.has_permission("Address", "delete", doc=r.name, throw=False)
+		)
 		# The shipment stores this exact label, not an Address link.
 		r.snapshot = " · ".join(r[k] for k in ADDRESS_FIELDS if r[k])
 		result.append(r)

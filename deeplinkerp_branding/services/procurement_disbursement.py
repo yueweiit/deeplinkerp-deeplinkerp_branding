@@ -55,7 +55,7 @@ def targets(doc, order, amount, pending=0):
 	from .procurement_project_control import retained
 
 	op._check(not open_advance(po), "请先在应付中核销订单预付。", "Aplica el anticipo antes de pagar.")
-	for name in dict.fromkeys(filter(None, records)):
+	for name in dict.fromkeys(value for value in records if value):
 		invoice = frappe.get_doc(PI, name, for_update=True)
 		if invoice.docstatus != 1 or invoice.on_hold or invoice.is_return or invoice.outstanding_amount <= 0:
 			continue

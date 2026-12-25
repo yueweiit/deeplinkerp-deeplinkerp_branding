@@ -169,17 +169,17 @@ def _issue_export_values(row, lang):
 
 @frappe.whitelist()
 def export_issue_page(
-	columns,
-	filters=None,
-	or_filters=None,
-	order_by=None,
-	layout="forms",
-	view="all",
-	search="",
-	warehouse="",
-	review_only=0,
-	stage="",
-	with_batches=0,
+	columns: list | str,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	layout: str | dict | list = "forms",
+	view: str = "all",
+	search: str = "",
+	warehouse: str = "",
+	review_only: bool | int | str = 0,
+	stage: str = "",
+	with_batches: bool | int | str = 0,
 ):
 	from .material_request_workspace import get_issue_page
 
@@ -223,7 +223,14 @@ def export_issue_page(
 
 
 @frappe.whitelist()
-def export_orders(columns, filters=None, or_filters=None, view="all", order_by=None, match_names=None):
+def export_orders(
+	columns: list | str,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	view: str = "all",
+	order_by: str | dict | list | None = None,
+	match_names: list | str | None = None,
+):
 	from .material_request_workspace import get_order_page
 
 	labels = dict(
@@ -269,7 +276,13 @@ def export_orders(columns, filters=None, or_filters=None, view="all", order_by=N
 
 
 @frappe.whitelist()
-def export_rows(columns, filters=None, or_filters=None, order_by=None, group_by=None):
+def export_rows(
+	columns: list | str,
+	filters: str | dict | list | None = None,
+	or_filters: str | dict | list | None = None,
+	order_by: str | dict | list | None = None,
+	group_by: str | None = None,
+):
 	from frappe.utils.xlsxutils import get_default_xlsx_styles
 
 	keys = frappe.parse_json(columns)

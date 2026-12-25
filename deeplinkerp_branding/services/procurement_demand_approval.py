@@ -732,7 +732,7 @@ def _review_details(doc, state):
 	source = (
 		{"source_name": doc.source_name}
 		if doc.source_type == "Material Request"
-		and frappe.has_permission("Material Request", "read", doc.source_name)
+		and frappe.has_permission("Material Request", "read", doc.source_name, throw=False)
 		else {}
 	)
 	if doc.source_type == "OA" and isinstance(ref, dict):

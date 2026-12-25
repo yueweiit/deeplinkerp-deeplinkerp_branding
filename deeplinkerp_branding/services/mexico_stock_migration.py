@@ -144,7 +144,7 @@ def open_warehouse_links(codes=(), *, lock_codes=False):
 			{"companies": tuple(SUFFIX), "codes": tuple(codes)},
 		)
 		for doc, code, *warehouses in rows:
-			for wh in set(filter(None, warehouses)):
+			for wh in set(value for value in warehouses if value):
 				links[wh, code].add(doc)
 	return links
 
@@ -241,13 +241,11 @@ def ensure_warehouse(name, company, parent, group):
 		return
 	label = name.removesuffix(SUFFIX[company])
 	doc = frappe.get_doc(
-		dict(
-			doctype="Warehouse",
-			company=company,
-			warehouse_name=label,
-			parent_warehouse=parent,
-			is_group=int(group),
-		)
+		doctype="Warehouse",
+		company=company,
+		warehouse_name=label,
+		parent_warehouse=parent,
+		is_group=int(group),
 	)
 	doc.insert()
 	if doc.name != name:
@@ -321,15 +319,13 @@ def _voucher(name, company, expected, posting):
 			)
 		)
 	doc = frappe.get_doc(
-		dict(
-			doctype="Stock Reconciliation",
-			company=company,
-			purpose="Stock Reconciliation",
-			posting_date=posting.date(),
-			posting_time=posting.time(),
-			set_posting_time=1,
-			items=items,
-		)
+		doctype="Stock Reconciliation",
+		company=company,
+		purpose="Stock Reconciliation",
+		posting_date=posting.date(),
+		posting_time=posting.time(),
+		set_posting_time=1,
+		items=items,
 	)
 	doc.insert(set_name=name)
 	doc.submit()

@@ -17,7 +17,7 @@ FIELDS = {"name", "warehouse_name", "company", "parent_warehouse", "is_group", "
 
 def locations(companies: set, names: set | None = None) -> dict:
 	"""Only active physical slots visible for stock entries, indexed by full warehouse name."""
-	companies = sorted(filter(None, companies))
+	companies = sorted(value for value in companies if value)
 	if not companies or names == set() or not FIELDS <= requests._fields("Warehouse"):
 		return {}
 	filters = {"company": ["in", companies], "is_group": 0, "disabled": 0}
@@ -105,7 +105,7 @@ def _context(request: str, line_id: str, *, lock=False):
 		and "custom_verified_pick_warehouse" in requests._fields(requests.ITEM, requests.MR)
 		and doc.has_permission("write")
 		and doc.has_permission("submit")
-		and frappe.has_permission("Stock Entry", "create")
+		and frappe.has_permission("Stock Entry", "create", throw=False)
 	)
 	access = dict(
 		pick=bool(can_pick),
@@ -114,10 +114,10 @@ def _context(request: str, line_id: str, *, lock=False):
 			and can_pick
 			and line.get("unassigned")
 			and flt(line.get("stock")) > 0
-			and frappe.has_permission("Stock Entry", "submit")
+			and frappe.has_permission("Stock Entry", "submit", throw=False)
 		),
-		count=bool(simple and frappe.has_permission(RECONCILIATION, "create")),
-		submit=bool(frappe.has_permission(RECONCILIATION, "submit")),
+		count=bool(simple and frappe.has_permission(RECONCILIATION, "create", throw=False)),
+		submit=bool(frappe.has_permission(RECONCILIATION, "submit", throw=False)),
 	)
 	return doc, line, item, slots, access
 

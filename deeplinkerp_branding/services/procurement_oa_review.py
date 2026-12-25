@@ -445,18 +445,16 @@ def _record_proxy(source_name, source, task, decision, remark):
 	)
 	text = " · ".join((remark, task["node_name"], task["proxy_account"]))
 	record = frappe.get_doc(
-		dict(
-			doctype="Comment",
-			reference_doctype=sources.DOCTYPE,
-			reference_name=source_name,
-			comment_type="Workflow",
-			subject=PROXY_LOG + " " + json.dumps(meta),
-			comment_by=frappe.session.user,
-			content=frappe.utils.escape_html(RECEIPT["checking"] + " · " + text),
-		)
+		doctype="Comment",
+		reference_doctype=sources.DOCTYPE,
+		reference_name=source_name,
+		comment_type="Workflow",
+		subject=PROXY_LOG + " " + json.dumps(meta),
+		comment_by=frappe.session.user,
+		content=frappe.utils.escape_html(RECEIPT["checking"] + " · " + text),
 	).insert()
 	# A lost HTTP response cannot roll back a DingTalk decision. Persist the intent before sending it.
-	frappe.db.commit()
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return record
 
 

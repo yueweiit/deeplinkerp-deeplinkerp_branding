@@ -204,7 +204,7 @@ def handoff(pi, pay, clerk):
 			"Ya hay un permiso individual. Verifica el acceso.",
 		)
 		add(doctype, name, user=clerk, read=1, write=int(submit), submit=int(submit), notify=0)
-		_allow(frappe.has_permission(doctype, permission, doc=name, user=clerk))
+		_allow(frappe.has_permission(doctype, permission, doc=name, user=clerk, throw=False))
 
 	if pi.company == pay["payer"]:
 		grant(PI, pi.name)

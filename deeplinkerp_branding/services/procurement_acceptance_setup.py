@@ -35,7 +35,7 @@ def fingerprint():
 def configure(pin, *, verify=False):
 	"""Never add someone to an occupied group, or keep synchronizing on later upgrades."""
 	if not pin or fingerprint() != pin:
-		frappe.throw("The list of BU operators has changed.")
+		frappe.throw(frappe._("The list of BU operators has changed."))
 	for dt in (ACCEPTANCE, CONTRACT):
 		op._check(frappe.db.exists("DocType", dt) and not frappe.get_meta(dt).permissions)
 	approved = approved_assignments()

@@ -464,7 +464,7 @@ def _fresh_base(doc):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview_takeover(source_id, zero_history_confirmed=False):
+def preview_takeover(source_id: str, zero_history_confirmed: bool | int | str = False):
 	expenses._finance()
 	doc = expenses._source(source_id)
 	if _takeover(doc):
@@ -474,12 +474,12 @@ def preview_takeover(source_id, zero_history_confirmed=False):
 
 @frappe.whitelist(methods=["POST"])
 def claim_takeover(
-	source_id,
-	expected_source_version,
-	expected_history_version,
-	request_id,
-	zero_history_confirmed=False,
-	expected_eligibility_fingerprint=None,
+	source_id: str,
+	expected_source_version: str,
+	expected_history_version: str,
+	request_id: str,
+	zero_history_confirmed: bool | int | str = False,
+	expected_eligibility_fingerprint: str | None = None,
 ):
 	expenses._finance()
 	doc = expenses._source(source_id, write=True)
@@ -621,7 +621,9 @@ def _register_payment(source_id, values, expected_source_version, request_id):
 
 
 @frappe.whitelist(methods=["POST"])
-def register_payment(source_id, values, expected_source_version, request_id):
+def register_payment(
+	source_id: str, values: str | dict | list, expected_source_version: str, request_id: str
+):
 	# Like native voucher creation, a MariaDB changed-record/deadlock must
 	# restart this isolated RPC and repeat authorization/freshness/balance.
 	# Never commit here or retry a business validation error.
@@ -635,13 +637,20 @@ def register_payment(source_id, values, expected_source_version, request_id):
 
 
 def _confirmation(value):
+	# Keep floats distinct at the RPC boundary so 1.0 cannot be coerced to approval.
 	if type(value) not in (bool, int, str) or value not in (True, False, 1, 0, "true", "false", "1", "0"):
 		frappe.throw(_i18n("确认值无效"))
 	return value in (True, 1, "true", "1")
 
 
 @frappe.whitelist(methods=["POST"])
-def reverse_payment(source_id, payment_id, reason, request_id, discard_drafts=False):
+def reverse_payment(
+	source_id: str,
+	payment_id: str,
+	reason: str,
+	request_id: str,
+	discard_drafts: bool | int | float | str = False,
+):
 	expenses._finance()
 	doc = expenses._source(source_id, write=True)
 	payment = expenses._read(PAYMENT, identifier(payment_id), set(PAYMENT_FIELDS), for_update=True)
@@ -704,7 +713,7 @@ def reverse_payment(source_id, payment_id, reason, request_id, discard_drafts=Fa
 
 
 @frappe.whitelist()
-def get_approval_timeline(source_id):
+def get_approval_timeline(source_id: str):
 	from . import operating_oa_http as http
 	from .operating_oa_workflow import workflow
 
@@ -733,7 +742,7 @@ def get_approval_timeline(source_id):
 
 
 @frappe.whitelist()
-def get_payment_accounts(source_id):
+def get_payment_accounts(source_id: str):
 	expenses._finance()
 	doc = expenses._source(source_id)
 	_require_fields(
@@ -786,7 +795,7 @@ def _save_proof(filename, content, payment_id):
 
 
 @frappe.whitelist(methods=["POST"])
-def upload_payment_proof(source_id=None, payment_id=None):
+def upload_payment_proof(source_id: str | None = None, payment_id: str | None = None):
 	expenses._finance()
 	# Native FileUploader calls method() and passes identity through docname.
 	# Omit its generic doctype-write gate: controlled payment rows are read-only.
@@ -838,7 +847,7 @@ def validate_payment_file(file, method=None):
 
 
 @frappe.whitelist()
-def download_payment_proof(source_id, payment_id, file_id):
+def download_payment_proof(source_id: str, payment_id: str, file_id: str):
 	doc = expenses._source(source_id)
 	payment = expenses._read(PAYMENT, identifier(payment_id), {"source", "company"})
 	file = expenses._read(

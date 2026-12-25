@@ -464,7 +464,7 @@ def overview(kind: str, name: str):
 			kind == PR
 			and not row.invoice
 			and row.status in ("Returned", "Unassigned", "Reconcile")
-			and frappe.has_permission(PO, "write", row.purchase_order)
+			and frappe.has_permission(PO, "write", row.purchase_order, throw=False)
 		)
 		if row.invoice and not frappe.has_permission(PI, "read", row.invoice):
 			row.invoice = None

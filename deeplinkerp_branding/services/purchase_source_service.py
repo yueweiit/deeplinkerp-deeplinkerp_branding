@@ -380,9 +380,9 @@ def _select_roles(doc, source, company, beneficiary_company=None, project=None):
 	):
 		if explicit is not None and not isinstance(explicit, str):
 			frappe.throw(
-				"请明确选择已有受益公司"
+				frappe._("请明确选择已有受益公司")
 				if key == "beneficiary_company"
-				else "请明确选择已有项目或用空白字符串留空"
+				else frappe._("请明确选择已有项目或用空白字符串留空")
 			)
 		explicit = explicit.strip() if explicit is not None else None
 		# Existing verified values survive a newer raw source snapshot.
@@ -401,9 +401,9 @@ def _select_roles(doc, source, company, beneficiary_company=None, project=None):
 			key == "beneficiary_company" and candidate["status"] not in ("unique", "missing")
 		):
 			frappe.throw(
-				"请明确选择已有受益公司"
+				frappe._("请明确选择已有受益公司")
 				if key == "beneficiary_company"
-				else "项目来源不唯一，请明确选择已有项目或留空"
+				else frappe._("项目来源不唯一，请明确选择已有项目或留空")
 			)
 		values[key] = candidate["value"]
 	return values["beneficiary_company"], values["project"]
@@ -770,17 +770,17 @@ def _has_other_purchase_order(doc, purchase_order=None):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 def create_purchase_order_from_source(
-	name,
-	expected_version,
-	company,
-	supplier,
-	currency,
-	schedule_date,
-	items,
-	correction_reason="",
-	beneficiary_company=None,
-	project=None,
-	working_revision=None,
+	name: str,
+	expected_version: str,
+	company: str,
+	supplier: str,
+	currency: str,
+	schedule_date: str,
+	items: list | str,
+	correction_reason: str = "",
+	beneficiary_company: str | None = None,
+	project: str | None = None,
+	working_revision: int | str | None = None,
 ):
 	doc = _source(name, write=True)
 	if doc.get("purchase_order"):
@@ -914,13 +914,13 @@ def _check_automatic_amounts(order, source, *, expected_status=0):
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 def associate_purchase_order(
-	name,
-	purchase_order,
-	expected_version,
-	correction_reason="",
-	beneficiary_company=None,
-	project=None,
-	working_revision=None,
+	name: str,
+	purchase_order: str,
+	expected_version: str,
+	correction_reason: str = "",
+	beneficiary_company: str | None = None,
+	project: str | None = None,
+	working_revision: int | str | None = None,
 ):
 	doc = _source(name, write=True)
 	if doc.get("purchase_order") and doc.purchase_order != purchase_order:
@@ -1162,7 +1162,7 @@ def _list_source_items(doc, source, access):
 
 
 @frappe.whitelist()
-def get_purchase_source_detail(name: str, fresh=0, items_only: int = 0):
+def get_purchase_source_detail(name: str, fresh: bool | int | str = 0, items_only: int = 0):
 	if items_only:
 		access = list_item_access()
 		doc = _source(name, item_access=access)
@@ -1283,7 +1283,10 @@ def get_purchase_source_detail(name: str, fresh=0, items_only: int = 0):
 
 @frappe.whitelist()
 def preview_purchase_source_adaptation(
-	name=None, rule=None, from_date=contract.HISTORICAL_DRAFT_START, to_date=None
+	name: str | None = None,
+	rule: str | dict | list | None = None,
+	from_date: str = contract.HISTORICAL_DRAFT_START,
+	to_date: str | None = None,
 ):
 	"""Read current evidence and native master states without a receipt or cache write."""
 	from .operating_expenses import _manager
@@ -1348,7 +1351,7 @@ def preview_purchase_source_adaptation(
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def confirm_purchase_source_rule(name, rule, expected_preview_fingerprint):
+def confirm_purchase_source_rule(name: str, rule: str | dict | list, expected_preview_fingerprint: str):
 	from .operating_expenses import _manager
 
 	_manager()
@@ -1365,7 +1368,7 @@ def confirm_purchase_source_rule(name, rule, expected_preview_fingerprint):
 
 
 @frappe.whitelist()
-def download_source_attachment(name, attachment_id, version):
+def download_source_attachment(name: str, attachment_id: str, version: int | str):
 	from .operating_expenses import _finance
 	from .purchase_cashier_http import _request
 
@@ -1652,7 +1655,7 @@ def _approval_pending_reason(source):
 
 
 @frappe.whitelist(methods=["POST"])
-def sync_purchase_sources(request_id=None):
+def sync_purchase_sources(request_id: str | None = None):
 	return _sync_purchase_sources(request_id)
 
 
@@ -1883,7 +1886,7 @@ def _verify_reconciliation(doc, evidence, names):
 
 
 @frappe.whitelist(methods=["POST"])
-def confirm_historical_payments(name, expected_version, payment_entries):
+def confirm_historical_payments(name: str, expected_version: str, payment_entries: list | str):
 	from .operating_expenses import _finance
 
 	_finance()
@@ -2036,7 +2039,7 @@ def has_permission(doc, user=None, ptype=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def legacy_create_purchase_order(docname, supplier_name=None, **kwargs):
+def legacy_create_purchase_order(docname: str, supplier_name: str | None = None, **kwargs):
 	# Preserve old public URL but close its unsafe guessed-company/qty1 bypass.
 	frappe.throw(_i18n("请在采购需求选定供应商并由采购经理审批，再生成采购订单草稿。"))
 

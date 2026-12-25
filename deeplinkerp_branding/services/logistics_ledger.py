@@ -464,7 +464,7 @@ def register(
 						"purpose": transport.get("purpose"),
 						"containers": d.containers,
 						"supplier": " / ".join(dict.fromkeys(x.supplier for x in d.cargo if x.supplier)),
-						"memo": " · ".join(filter(None, [d.remarks, shipping.get("memo")])),
+						"memo": " · ".join(value for value in [d.remarks, shipping.get("memo")] if value),
 						"can_dispatch": dispatchable,
 						"waybill_revision": str(d.modified)
 						if (
