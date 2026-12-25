@@ -635,7 +635,7 @@ def register_payment(source_id, values, expected_source_version, request_id):
 
 
 def _confirmation(value):
-	if value not in (True, False, 1, 0, "true", "false", "1", "0"):
+	if type(value) not in (bool, int, str) or value not in (True, False, 1, 0, "true", "false", "1", "0"):
 		frappe.throw(_i18n("确认值无效"))
 	return value in (True, 1, "true", "1")
 

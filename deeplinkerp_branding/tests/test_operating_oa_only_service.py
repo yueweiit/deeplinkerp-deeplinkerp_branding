@@ -25,6 +25,15 @@ from tests.test_operating_oa_source import approval
 
 
 class OAOnlyServiceTests(unittest.TestCase):
+	def test_discard_drafts_confirmation_rejects_non_boolean_values(self):
+		for value in (True, 1, "true", "1"):
+			self.assertIs(payments._confirmation(value), True)
+		for value in (False, 0, "false", "0"):
+			self.assertIs(payments._confirmation(value), False)
+		for value in (None, 1.0, 0.0, "yes", 2, [], {}):
+			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
+				payments._confirmation(value)
+
 	def setUp(self):
 		install_native_throw(self)
 		self.stack = ExitStack()

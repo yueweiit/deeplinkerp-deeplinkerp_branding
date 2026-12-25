@@ -36,7 +36,6 @@ repos:
       - id: prettier
         entry: python3 tests/check_desk_assets.py prettier
         args: ['--write']
-        pass_filenames: false
         types_or: [javascript, vue, scss]
         # Ignore any files that might contain jinja / bundles
         exclude: |

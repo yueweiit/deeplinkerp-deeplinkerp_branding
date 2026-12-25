@@ -14,12 +14,18 @@ VTABLE_SHA256 = "e3b22d2f6b36ab06b6079c16935a917a057c2e9432fc60c98d157c9a6e3ffb6
 
 def main():
 	tool, *args = sys.argv[1:]
-	files = subprocess.check_output(["git", "ls-files", "-z", "*.js", "*.mjs", "*.cjs", "*.vue", "*.scss"])
-	assets = {name: Path(name).read_text() for name in files.decode().split("\0") if name}
+	if tool == "prettier":
+		args, files = args[:1], args[1:]
+	else:
+		tracked = subprocess.check_output(["git", "ls-files", "-z", "*.js", "*.mjs", "*.cjs"])
+		files = tracked.decode().split("\0")
+	assets = {name: Path(name).read_text() for name in files if name}
 	# This is an upstream minified distribution, not application source.
-	if hashlib.sha256(assets.pop(VTABLE).encode()).hexdigest() != VTABLE_SHA256:
-		sys.exit("Verify the upstream VTable version and its checksum before upgrading.")
-	subprocess.run(["node", "--check", VTABLE], check=True)
+	if VTABLE in assets:
+		del assets[VTABLE]
+		if hashlib.sha256(Path(VTABLE).read_bytes()).hexdigest() != VTABLE_SHA256:
+			sys.exit("Verify the upstream VTable version and its checksum before upgrading.")
+		subprocess.run(["node", "--check", VTABLE], check=True)
 	if tool == "prettier":
 		return format_sources(assets, args)
 	return lint_sources(assets, args)
@@ -28,7 +34,8 @@ def main():
 def format_sources(assets, args):
 	# Protect bare include lines from the JS parser. Format their targets separately.
 	templates = {path for path, source in assets.items() if RAW.search(source)}
-	status = subprocess.call(["prettier", *args, *sorted(assets.keys() - templates)])
+	plain = sorted(assets.keys() - templates)
+	status = subprocess.call(["prettier", *args, *plain]) if plain else 0
 	for path in sorted(templates):
 		marked = RAW.sub(r"\1// DESK_INCLUDE \2", assets[path])
 		formatted = subprocess.check_output(["prettier", "--stdin-filepath", path], text=True, input=marked)
@@ -46,7 +53,9 @@ def lint_sources(assets, args):
 	parents = {name for name, source in scripts.items() if INCLUDE.search(source)}
 	included = {child for name in parents for child in INCLUDE.findall(scripts[name])}
 	roots = parents - included
-	standalone = sorted(scripts.keys() - parents - included)
+	# Public assets may also be loaded directly by frappe.require outside their parent Page.
+	public = {name for name in included if name.startswith("deeplinkerp_branding/public/js/")}
+	standalone = sorted((scripts.keys() - parents - included) | public)
 	status = subprocess.call(["eslint", *args, *standalone])
 	visited = set(standalone)
 	for path in sorted(roots):
@@ -67,7 +76,8 @@ def lint_sources(assets, args):
 		if INCLUDE.search(source):
 			sys.exit(f"Too many include levels: {path}")
 		code = subprocess.run(["eslint", *args, "--stdin", "--stdin-filename", path], text=True, input=source)
-		status = max(status, code.returncode)
+		if code.returncode:
+			status = 1
 	if missing := scripts.keys() - visited:
 		sys.exit(f"Unreachable Desk includes: {sorted(missing)}")
 	return status

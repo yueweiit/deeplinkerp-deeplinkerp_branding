@@ -1893,9 +1893,10 @@
 			};
 		}
 		function listHeader() {
-			const payables = env.payables
-				? btn(t("物流应付", "Pagos de logística"), "freightBills")
-				: "";
+			const payables =
+				env.payables && api.openPayables
+					? btn(t("物流应付", "Pagos de logística"), "freightBills")
+					: "";
 			if (inbox === "approvals")
 				return bar(
 					tr("物流审批"),
@@ -7074,6 +7075,7 @@
 						ticketActions +
 						(!preview &&
 						env.payables &&
+						api.openPayables &&
 						d.approval === "已通过" &&
 						!d.archive &&
 						d.stage !== "已作废"
@@ -7613,9 +7615,7 @@
 					dirty = true;
 					return paint();
 				case "freightBills":
-					return openLogisticsPayables(id || "", (batch) =>
-						wrapper.logisticsPanels.select("cost", batch)
-					);
+					return api.openPayables?.(id || "");
 				case "expenseReview":
 					return reviewExpenses();
 				case "purchaseHistory":
@@ -8029,19 +8029,15 @@
 						id === "approve" &&
 						d?.name === name &&
 						d.approval === "已通过" &&
-						d.can_request_freight
+						d.can_request_freight &&
+						api.openPayables
 					) {
 						frappe.confirm(
 							t(
 								"报价已通过。现在申请运费付款吗？暂不申请的费用可在「物流应付」中勾选月结。",
 								"Cotización aprobada. ¿Solicitar el pago ahora? Puedes agruparlo después en Pagos de logística."
 							),
-							() =>
-								openLogisticsPayables(
-									name,
-									(batch) => wrapper.logisticsPanels.select("cost", batch),
-									true
-								),
+							() => api.openPayables(name, true),
 							null,
 							t("发起付款申请", "Solicitar pago"),
 							t("暂不申请", "Ahora no")

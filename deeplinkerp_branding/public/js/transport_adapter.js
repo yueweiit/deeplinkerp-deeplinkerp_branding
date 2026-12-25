@@ -1,4 +1,4 @@
-/* global frappe, $ */
+/* Also expanded after a line-comment include by the logistics Desk page. */
 window.DLPShipmentSubmit = async function (action, body) {
 	const t = (zh, sp) => (frappe.boot.lang?.startsWith("es") ? sp : zh);
 	const res = await fetch(
@@ -25,7 +25,7 @@ window.DLPShipmentSubmit = async function (action, body) {
 	throw Error(message);
 };
 
-window.mountInternationalDesk = function (wrapper, images = {}) {
+window.mountInternationalDesk = function (wrapper, images = {}, openPayables) {
 	const es = frappe.boot.lang?.startsWith("es");
 	const t = (cn, sp) => (es ? sp : cn);
 	const page = frappe.ui.make_app_page({
@@ -112,6 +112,10 @@ window.mountInternationalDesk = function (wrapper, images = {}) {
 		user: frappe.session?.user,
 		excelLink: new URL(location.href).searchParams.get("view") === "excel",
 		photos: images.viewImages,
+		openPayables:
+			openPayables &&
+			((shipment, apply = false) =>
+				openPayables(shipment, (batch) => navigation.select("cost", batch), apply)),
 		submitShipment: window.DLPShipmentSubmit,
 		thumbnail: (ids, index) =>
 			images

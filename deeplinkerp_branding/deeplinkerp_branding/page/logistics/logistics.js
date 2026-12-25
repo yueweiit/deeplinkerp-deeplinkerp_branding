@@ -72,7 +72,11 @@ frappe.pages.logistics.on_page_load = function (wrapper) {
 					"/assets/deeplinkerp_branding/js/logistics_workspace.js?v=1988cba0d0b4&ext=.js",
 			  ]);
 		const loaded = ready.then(() =>
-			window.mountInternationalDesk(wrapper, { imageURL, viewImages, thumbnails })
+			window.mountInternationalDesk(
+				wrapper,
+				{ imageURL, viewImages, thumbnails },
+				openLogisticsPayables
+			)
 		);
 		wrapper.refresh_logistics = () => loaded.then((desk) => desk.refresh());
 		return;

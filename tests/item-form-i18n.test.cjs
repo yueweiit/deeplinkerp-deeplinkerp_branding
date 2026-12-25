@@ -37,6 +37,8 @@ const untouched = { nodeType: 3, textContent: "Other information" };
 const df = { description: source, show_description_on_click: 1 };
 const frm = {
   doctype: "Item",
+  doc: {},
+  is_new: () => false,
   fields_dict: {
     end_of_life: {
       df,
@@ -60,7 +62,7 @@ assert.equal(link.href, "/docs/item");
 assert.equal(link.textContent, "Documentation");
 assert.equal(untouched.textContent, "Other information");
 assert.equal(df.description, source);
-refresh({ fields_dict: {} });
+refresh({ ...frm, fields_dict: {} });
 df.show_description_on_click = 0;
 refresh(frm);
 console.log(

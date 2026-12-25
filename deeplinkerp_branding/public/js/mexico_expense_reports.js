@@ -5,7 +5,7 @@ frappe.deeplinkerp.mexico_expense_report = function (kind) {
 	return {
 		formatter(value, row, column, data, defaultFormatter) {
 			if (column.fieldtype === "Currency" && data?.currency) {
-				return DeepLinkERPMexicoExpenseMoney.format(value, data.currency);
+				return globalThis.DeepLinkERPMexicoExpenseMoney.format(value, data.currency);
 			}
 			return defaultFormatter(value, row, column, data);
 		},
