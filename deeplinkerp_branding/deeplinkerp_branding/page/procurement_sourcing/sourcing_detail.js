@@ -1,7 +1,17 @@
 /* Requisition detail, comparison and awarded native documents. */
+function selectedLineCount(picks, currentOnly=false) {
+	const keys = new Set(picks.map(p=>p.line.key));
+	if (currentOnly) for (const {line,offer} of picks) if (!validOffer(offer)) keys.delete(line.key);
+	return keys.size;
+}
+
 function selectedPicks(doc, offers = doc.offers) {
 	const byId = new Map(offers.map(o=>[o.id,o]));
 	return doc.lines.flatMap(line=>{
+		if (line.splits?.length) {
+			if (!line.splits.every(p=>byId.get(p.offer_id)?.line_key===line.key)) return [];
+			return line.splits.map(p=>splitPick(line,byId.get(p.offer_id),p.qty));
+		}
 		const offer = byId.get(line.selected_offer);
 		return offer && offer.line_key===line.key ? [{line,offer}] : [];
 	});
@@ -39,8 +49,11 @@ function detailView(doc) {
 	const canAdd = doc.source_type === "OA" && !doc.lines.some(line => line.source);
 	const corrections = canEdit && (canAdd || !doc.company && !doc.unit) ? button("correct_request", canAdd ?
 		t("补录采购明细", "Capturar artículos faltantes") : t("补全公司", "Asignar empresa")) : "";
-	const assignment = canAssignSuppliers(doc) ?
-		button("select_offer", t("批量选商", "Asignar proveedores"), {key:"assign",primary:true}) : "";
+	const canAssign = canAssignSuppliers(doc);
+	const divisible = canAssign && doc.lines.some(line=>new Set(offers.filter(o=>o.line_key===line.key && validOffer(o)).map(o=>o.supplier)).size>1);
+	const assignment = canAssign ? button("select_offer",
+		divisible ? t("批量选商 / 拆分数量", "Asignar proveedores / dividir cantidades") :
+			t("批量选商", "Asignar proveedores"), {key:"assign",primary:true}) : "";
 	const addOffer = doc.lines.length && doc.actions.includes("save_offer") ?
 		button("save_offer", t("报价", "Cotizar"), {primary:!assignment}) : "";
 	let compare;
@@ -136,15 +149,17 @@ function comparison(doc, offers) {
 }
 
 function offerCell(doc, line, o, lowest) {
-	const selected = line.selected_offer === o.id;
+	const part = line.splits?.find(p=>p.offer_id===o.id);
+	const selected = Boolean(part) || line.selected_offer === o.id;
 	const valid = validOffer(o);
 	const landed = valid && o.unit_extra != null ? landedUnit(o) : null;
 	const pick = o.inactive ? badge(t("已失效", "No vigente"), "orange") : selected ? badge(t("已选", "Elegida"), "green") :
-		(valid && doc.actions.includes("select_offer") ? button("select_offer", t("选用", "Elegir"),
+		(valid && !line.splits?.length && doc.actions.includes("select_offer") ? button("select_offer", t("选用", "Elegir"),
 			{key: line.key, offer: o.id, extra: `aria-label="${esc(t("选用", "Elegir") + ": " + o.supplier + " · " + (line.item_code || line.item_name) + " · " + o.currency)}"`}) : "");
 	if (o.monthly) return monthlyFacts(o, pick);
 	const subtotal = selected && !doc.service ?
-		`<small>${t("未税小计", "Subtotal neto")} · ${money(line.qty>0 ? line.qty*o.rate : null,o.currency)}</small>
+		`${part ? `<b>${t("分配","Asignado")} ${quantity({...line,qty:part.qty})}</b>` : ""}
+		<small>${t("未税小计", "Subtotal neto")} · ${money(line.qty>0 ? (part?.qty ?? line.qty)*o.rate : null,o.currency)}</small>
 		${line.selection_reason ? `<small>${t("选商说明","Motivo")} · ${esc(line.selection_reason)}</small>` : ""}` : "";
 	const details = `
 		<small>${o.lead_days == null ? t("交期待核", "Plazo por confirmar") : `${number(o.lead_days)} ${t("天", "días")}`}</small>
@@ -165,7 +180,8 @@ function landedUnit(o) { return Number((Number(o.rate) + Number(o.unit_extra)).t
 
 function decisionSection(doc, picks, compared = false) {
 	const editable = ["Sourcing", "Rejected"].includes(doc.status);
-	const current = picks.filter(({offer}) => validOffer(offer)).length;
+	const count = selectedLineCount(picks);
+	const current = selectedLineCount(picks,true);
 	const variants = !compared && tradeColumns(doc.purchase_type, picks.map(pick=>pick.line));
 	const selectedRows = compared ? [] : picks.map(({line, offer},i) => `<tr><td>${itemLabel(line,variants)}</td>${variants?.cells(i) || ""}<td>${esc(offer.supplier)}</td>
 		<td>${quantity(line)}</td><td>${money(offer.rate, offer.currency, 9)}</td>
@@ -173,7 +189,7 @@ function decisionSection(doc, picks, compared = false) {
 		<td>${esc(line.selection_reason || "—")}</td></tr>`);
 	const selection = selectedRows.length ? table([doc.service?serviceTitle():t("物料", "Artículo"), ...(variants?.headings || []), t("中选供应商", "Proveedor elegido"),
 		t("数量", "Cantidad"), t("未税单价", "Precio neto"), t("未税小计", "Subtotal neto"), t("选商说明", "Motivo")], selectedRows) : "";
-	const summary = splitPreview(picks,doc.assigned_by_line && picks.length===doc.lines.length);
+	const summary = splitPreview(picks,(doc.assigned_by_line || picks.some(p=>p.line.allocation_key)) && count===doc.lines.length);
 	const actions = [];
 	const ready = doc.lines.length && current === doc.lines.length &&
 		(!doc.requires_submitted_quotation || picks.every(({offer}) => offer.quotation_docstatus === 1));
@@ -192,7 +208,7 @@ function decisionSection(doc, picks, compared = false) {
 	const people = doc.approval_flow ? "" : [doc.submitted_by && `${t("提交人", "Envió")}: ${esc(doc.submitted_by)}`,
 		doc.decided_by && `${t("审批人", "Revisó")}: ${esc(doc.decided_by)}`].filter(Boolean).join(" · ");
 	return `<section><div class="src-bar"><h3>${t("选商方案", "Selección de proveedores")}</h3>
-		<span class="text-muted">${t("已选行", "Líneas seleccionadas")}: ${editable ? current : picks.length} / ${doc.lines.length}</span>
+		<span class="text-muted">${t("已选行", "Líneas seleccionadas")}: ${editable ? current : count} / ${doc.lines.length}</span>
 		</div>${selection}${summary}${people ? `<div class="src-facts">${people}</div>` : ""}${pending}<div class="src-actions src-end">${actions.join("")}</div></section>`;
 }
 

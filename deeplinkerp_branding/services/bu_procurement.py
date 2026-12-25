@@ -648,9 +648,12 @@ def bind_company(doc, state, company, revision):
 	sub["approved_terms"] = sub["snapshot"]
 	# The native order approval template requires a company for the receiving entity.
 	doc.company = doc.beneficiary_company = company
-	for line in state["lines"]:
-		offer = terms.by_key(state["offers"], "id", line["selected_offer"])
-		quotes.quote_for(doc, line, offer)
+	offers = {o["id"]: o for o in state["offers"]}
+	for row in sub["snapshot"]["rows"]:
+		offer = offers[row["id"]]
+		if row.get("allocation_key"):
+			offer["quoted_qty"] = row["qty"]
+		quotes.quote_for(doc, row, offer)
 	sub["snapshot"] = terms.selection(doc, state)
 	quotes.approve_quotes(doc, sub["snapshot"])
 	state["contract"] = dict(company=company, at=now(), by=frappe.session.user)

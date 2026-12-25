@@ -156,7 +156,11 @@ def check_quote(doc, line, offer, quote, *, allow_expired=False):
 		terms.fail("The quotation specification does not match the purchase demand.")
 	if offer.get("lead_days") is not None and (row.get("lead_time_days") or 0) != offer["lead_days"]:
 		terms.fail("The lead time differs from the native supplier quotation.")
-	check_row(quote, row, {**line, **offer, **terms.item_terms(line)})
+	expected = {**line, **offer, **terms.item_terms(line)}
+	# A pre-existing quote covers the requested quantity. The PO is checked against its award.
+	if "quoted_qty" in offer:
+		expected["qty"] = offer["quoted_qty"]
+	check_row(quote, row, expected)
 	check_totals(quote)
 
 

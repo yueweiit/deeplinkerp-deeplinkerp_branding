@@ -194,7 +194,7 @@ def _signed_requests(name):
 				flow["sales_order"] = flow["crm_order_no"] = None
 			offers = view.offers if as_buyer else []
 			if as_buyer and not (as_award or as_demand or quotes):
-				data.update(lines=[{k: line.get(k) for k in (*demand.LINE_FIELDS, "selected_offer")} for line in view.lines],
+				data.update(lines=[{k: line.get(k) for k in (*demand.LINE_FIELDS, "selected_offer", "splits")} for line in view.lines],
 					service=view.summary.get("service"), currency=view.summary.get("currency"))
 				data["offers"] = offers
 			if as_award:

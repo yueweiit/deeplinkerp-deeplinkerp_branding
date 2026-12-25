@@ -60,7 +60,7 @@ def open_review(doc, state, *, trade_order=None):
 		for offer in state["offers"]:
 			offer["superseded"] = True
 	for line in state["lines"]:
-		line.update(selected_offer=None, selected_by=None, selection_reason=None)
+		terms.clear_selection(line)
 	state.pop("submission", None)
 	state.pop("decision", None)
 	state[KEY] = {

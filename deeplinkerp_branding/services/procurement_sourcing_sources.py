@@ -41,7 +41,7 @@ def upsert_source(source_name, company, source_version, lines, source_ref=None, 
 			state.pop("submission", None)
 			state.pop("decision", None)
 			for line in state["lines"]:
-				line["selected_offer"] = None
+				terms.clear_selection(line)
 		return rec.persist(doc, state, "Source observed", source_version=version, eligible=eligible)
 	company = terms.plain(company)
 	if company and not frappe.db.exists("Company", company):
@@ -248,7 +248,7 @@ def correct(doc, state, company, changes, additions):
 			continue
 		line.update(updates)
 		terms.item_terms(line)
-		line["selected_offer"] = None
+		terms.clear_selection(line)
 		# A quote for a different SKU, quantity or unit isn't evidence for the corrected line.
 		for o in state["offers"]:
 			if o["line_key"] == key:

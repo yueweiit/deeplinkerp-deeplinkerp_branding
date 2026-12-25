@@ -208,8 +208,9 @@ def _record_offer(doc, state, line_key, demand_revision, values, supplier_quotat
 	quotations.quote_for(doc, line, offer)
 	for old in previous:
 		old["superseded"] = True
-		if line["selected_offer"] == old["id"]:
-			line["selected_offer"] = None
+		if any(part["offer_id"] == old["id"] for part in terms.selected_parts(line)):
+			terms.clear_selection(line)
+			state.pop("supplier_plan", None)
 	rec.reopen(doc, state)
 	state["offers"].append(offer)
 	return offer, [o["id"] for o in previous]
@@ -238,10 +239,13 @@ def checked_offer(doc, state, line, offer_id):
 	return offer
 
 
-def _choose(doc, state, line, offer, reason):
-	offer_id = offer["id"]
-	if (line["selected_offer"], line.get("selection_reason")) != (offer_id, reason):
+def _choose(doc, state, line, offer, reason, splits=None):
+	offer_id = None if splits else offer["id"]
+	if (line["selected_offer"], line.get("selection_reason"), line.get("splits")) != (offer_id, reason, splits):
 		rec.reopen(doc, state)
+		terms.clear_selection(line)
+		if splits:
+			line["splits"] = splits
 		line.update(selected_offer=offer_id, selected_by=frappe.session.user, selection_reason=reason)
 		state["participants"] = sorted({*state["participants"], frappe.session.user})
 		state.pop("supplier_plan", None)
@@ -263,9 +267,11 @@ def submit_selection(name: str):
 		from .procurement_group import prepare_submission
 		routing = prepare_submission(doc, state, explicit=bool(people))
 	snapshot = terms.selection(doc, state)
-	for line, row in zip(state["lines"], snapshot["rows"], strict=True):
-		offer = terms.by_key(state["offers"], "id", row["id"])
-		quotations.quote_for(doc, line, offer)
+	lines = {line["key"]: line for line in state["lines"]}
+	offers = {offer["id"]: offer for offer in state["offers"]}
+	for row in snapshot["rows"]:
+		offer = offers[row["id"]]
+		quotations.quote_for(doc, lines[row["key"]], offer)
 		row.update(offer)
 	native_evidence = quotations.review_evidence(state["offers"])
 	makers = rec.selection_makers(doc, state)
@@ -277,7 +283,8 @@ def submit_selection(name: str):
 		"submission_id": frappe.generate_hash(length=32),
 		"snapshot": snapshot, "quote_evidence": native_evidence}
 	if (not doc.group_request and doc.company and not state.get("service") and not state.get("unit")
-		and state.get("supplier_plan", {}).get("ids") == [r["id"] for r in snapshot["rows"]]):
+		and (state.get("supplier_plan", {}).get("ids") == [r["id"] for r in snapshot["rows"]]
+			or any(line.get("splits") for line in state["lines"]))):
 		state["submission"]["split_on_approval"] = True
 	if state.get("service"):
 		from .procurement_service_contracts import validate_plan
@@ -361,7 +368,7 @@ def reopen_selection(name: str, reason: str):
 	reason = terms.plain(reason, required=True, limit=4000)
 	rec.reopen(doc, state)
 	for line in state["lines"]:
-		line["selected_offer"] = None
+		terms.clear_selection(line)
 	rec.persist(doc, state, "reopen_selection", reason=reason)
 	return read.detail(doc, state)
 

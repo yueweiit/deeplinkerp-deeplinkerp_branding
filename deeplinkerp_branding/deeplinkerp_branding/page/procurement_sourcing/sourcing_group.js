@@ -122,7 +122,7 @@ function goodsReview(doc, picks) {
 		return `<tr><td><b>${esc(g.supplier)}</b></td><td>${esc(label)}</td><td>${quantitySummary(g.lines)}</td>
 			<td class="src-num">${rate}</td><td class="src-num"><b>${money(g.total,g.currency)}</b></td></tr>`;
 	});
-	const complete = picks.length===doc.lines.length && picks.every(p=>validOffer(p.offer));
+	const complete = selectedLineCount(picks,true)===doc.lines.length;
 	const warning = complete ? "" : notice(t("有明细未选商或报价已失效，请先核对。","Hay partidas sin proveedor o con ofertas vencidas. Verifica el detalle."));
 	if (groups.length>1 && complete) rows.push(`<tr><td colspan="2">${t("合计","Total")}</td><td>${quantitySummary(doc.lines)}</td>
 		<td colspan="2" class="src-num"><b>${Array.from(totals,([c,n])=>money(n,c)).join(" / ")}</b></td></tr>`);

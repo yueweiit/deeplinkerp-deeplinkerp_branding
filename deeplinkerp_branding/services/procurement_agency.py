@@ -74,7 +74,8 @@ def _rule(doc, unit, lock=False):
 
 def _basis(doc, state):
 	offers = {o["id"]: o for o in state["offers"] if not o.get("superseded")}
-	rows = [{**line, **offers.get(line["selected_offer"], {})} for line in state["lines"]]
+	rows = [{**line, **offers.get(part["offer_id"], {}), "qty": part["qty"]} for line in state["lines"]
+		for part in (terms.selected_parts(line) or [{"offer_id": None, "qty": line["qty"]}])]
 	data = [demand.basis(doc, state), state[demand.KEY]["revision"], None if state.get("unit") else doc.company, state["agency"]["unit"],
 		[[r.get(k) for k in ("key", "id", "supplier", "rate", "currency", "qty", "uom", "item_code")] for r in rows]]
 	return hashlib.sha256(rec.encode(data).encode()).hexdigest()
@@ -82,7 +83,8 @@ def _basis(doc, state):
 
 def quote_lines(rows, taxes, bps):
 	lines, totals = [], {}
-	_check(isinstance(taxes, dict) and set(taxes) == {r["key"] for r in rows})
+	rows = [dict(row, key=row.get("allocation_key", row["key"])) for row in rows]
+	_check(isinstance(taxes, dict) and len(taxes) == len(rows) and set(taxes) == {r["key"] for r in rows})
 	for row in rows:
 		cur, key = row["currency"], row["key"]
 		_check(cur in ("CNY", "MXN", "USD"), "暂不支持该结算币种", "Moneda de liquidación no admitida")

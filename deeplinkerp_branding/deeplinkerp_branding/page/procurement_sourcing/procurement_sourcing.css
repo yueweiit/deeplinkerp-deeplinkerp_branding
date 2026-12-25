@@ -130,6 +130,16 @@
 .src-assign tr:has([data-mark]:checked) td { background: var(--highlight-color); }
 .src-assign .src-num { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .src-assign select { min-width:170px; }
+.src-assign-choice { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.src-assign [data-editor] button { white-space:nowrap; }
+.src-assign [data-act="divide"] { color:var(--primary-color, var(--blue-600)); }
+.src-assign .src-share { display:grid; grid-template-columns:minmax(126px,1fr) 100px auto; gap:8px; align-items:center; min-height:52px; }
+.src-assign .src-share label { margin:0; overflow-wrap:anywhere; }
+.src-assign .src-share label small { display:block; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.src-assign .src-share + .src-assign-choice { min-height:38px; border-top:1px solid var(--border-color); }
+.src-assign [data-balance] { font-size:var(--text-sm); }
+.src-assign [data-total] div { min-height:52px; display:flex; justify-content:end; align-items:center; }
+.src-assign [data-total] div:last-child { margin-bottom:38px; }
 .src-assign tr:focus-within td { background:var(--control-bg-on-gray, var(--subtle-fg)); }
 .src-bulk [data-split] .src-facts { gap:8px 20px; font-variant-numeric:tabular-nums; }
 .src-bulk-modal .src-bulk textarea { min-height: 190px; }

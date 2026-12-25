@@ -48,7 +48,7 @@ def evidence(request, order):
 				out["receipts"].append(dict(receipt=receipt.name, order=inside.name, line=item.name,
 					item=item.item_code, qty=item.qty, uom=item.uom))
 	for item, row in zip(po.items, rows, strict=True):
-		current = quote[row["key"]]
+		current = quote[row.get("allocation_key", row["key"])]
 		qty = accepted[item.name]
 		_check(0 <= qty <= Decimal(str(item.qty)), "入库净数超出委托数量", "Cantidad recibida fuera de la cantidad encargada")
 		base = cents(qty * Decimal(str(current["rate"])))

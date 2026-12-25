@@ -341,10 +341,10 @@ async function agencyAction(desk,target,act,key) {
 
 function agencySend(desk,doc) {
 	const q=doc.internal_quote, byKey=new Map((q.lines||[]).map(l=>[l.key,l]));
-	const rows=doc.lines.map((l,i)=>{
-		const o=doc.offers.find(o=>o.id===l.selected_offer);
-		return `<tr><td>${esc(l.item_code)} · ${esc(l.item_name)}</td><td>${money(l.qty*o.rate,o.currency)}</td>
-			<td><input type="number" class="form-control" min="0" step="0.01" value="${(byKey.get(l.key)?.tax||0)/100}"
+	const picks=selectedPicks(doc);
+	const rows=picks.map(({line:l,offer:o},i)=>{
+		return `<tr><td>${esc(l.item_code)} · ${esc(l.item_name)}${l.allocation_key ? `<small>${esc(o.supplier)} · ${quantity(l)}</small>` : ""}</td><td>${money(l.qty*o.rate,o.currency)}</td>
+			<td><input type="number" class="form-control" min="0" step="0.01" value="${(byKey.get(l.allocation_key || l.key)?.tax||0)/100}"
 			aria-label="${esc(l.item_code)}" data-tax="${i}"></td></tr>`;
 	});
 	const html=table([t("物料","Artículo"),t("折后未税货款","Neto con descuento"),t("预计税额","Impuesto estimado")],rows);
@@ -354,7 +354,8 @@ function agencySend(desk,doc) {
 			const taxes={};
 			for(const el of form.$wrapper[0].querySelectorAll("[data-tax]")) {
 				if(!el.checkValidity()||!el.value) frappe.throw(t("请核对预计税额","Revisa el impuesto estimado"));
-				taxes[doc.lines[Number(el.dataset.tax)].key]=Math.round(Number(el.value)*100);
+				const line=picks[Number(el.dataset.tax)].line;
+				taxes[line.allocation_key || line.key]=Math.round(Number(el.value)*100);
 			}
 			const args={name:doc.name,taxes:JSON.stringify(taxes),version:q.v||0};
 			const quote=await groupApi("procurement_agency.send",{...args,preview:1});

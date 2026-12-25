@@ -170,6 +170,19 @@ def by_key(entries, field, value):
 	fail("Unknown sourcing line or offer.")
 
 
+def selected_parts(line):
+	if line.get("splits"):
+		return line["splits"]
+	if line.get("selected_offer"):
+		return [{"offer_id": line["selected_offer"], "qty": line["qty"]}]
+	return []
+
+
+def clear_selection(line):
+	line.update(selected_offer=None, selected_by=None, selection_reason=None)
+	line.pop("splits", None)
+
+
 def selection(doc, state):
 	if not (doc.company or state.get("unit")) or not state["lines"]:
 		fail("Resolve the company and demand lines before submitting.")
@@ -178,12 +191,21 @@ def selection(doc, state):
 	offers = {o["id"]: o for o in state["offers"]}
 	result = []
 	for line in state["lines"]:
-		offer = offers.get(line["selected_offer"])
-		if not offer or offer["line_key"] != line["key"]:
+		parts = selected_parts(line)
+		if not parts or sum(Decimal(str(p["qty"])) for p in parts) != Decimal(str(line["qty"])):
 			fail("Select an offer for every line.")
-		check_offer(offer)
-		result.append({**{k: line.get(k) for k in ("key", "item_code", "uom", "specification", "warehouse", "purchase_mr")},
-			"qty": number(line["qty"], "qty", positive=True), **item_terms(line), **offer,
-			"selected_by": line.get("selected_by"), "selection_reason": line.get("selection_reason")})
+		base = {k: line.get(k) for k in ("key", "item_code", "uom", "specification", "warehouse", "purchase_mr",
+			"selected_by", "selection_reason")}
+		base.update(item_terms(line))
+		for part in parts:
+			offer = offers.get(part["offer_id"])
+			if not offer or offer["line_key"] != line["key"]:
+				fail("Select an offer for every line.")
+			check_offer(offer)
+			row = {**base, **offer, "qty": number(part["qty"], "qty", positive=True)}
+			if line.get("splits"):
+				# Keep the source line for order links. Each award has its own tax and settlement basis.
+				row.update(allocation_key="split:" + offer["id"], quoted_qty=offer.get("quoted_qty", line["qty"]))
+			result.append(row)
 	return {"company": doc.company, "source_version": doc.source_version, "due_date": iso_date(doc.due_date),
 		"rows": result, **({"trade_payment": state["trade_payment"]} if state.get("trade_payment") else {})}

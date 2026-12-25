@@ -367,7 +367,7 @@ def progress(name: str, view: str = "mine"):
 	data["approval_flow"] = demand.progress(doc, state)
 	data["can_revise_demand"] = not review and demand.can_revise(doc, state)
 	data["lines"] = [{k: row.get(k) for k in ("key","goods_type","item_code","item_name","specification","qty","uom",
-		*(("selected_offer","selection_reason") if review else ()))} for row in state["lines"]]
+		*(("selected_offer","selection_reason","splits") if review else ()))} for row in state["lines"]]
 	for shown, row in zip(data["lines"], state["lines"], strict=True):
 		shown["requested_code"] = row["source"].get("item_code")
 	data["submission_id"] = (state.get("submission") or {}).get("submission_id") if review else None

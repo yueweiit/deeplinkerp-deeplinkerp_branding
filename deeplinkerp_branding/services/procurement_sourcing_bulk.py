@@ -5,6 +5,7 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
+from decimal import Decimal
 
 import frappe
 from frappe.utils import now
@@ -16,6 +17,7 @@ from . import procurement_sourcing as api
 from . import procurement_sourcing_read as read
 from . import procurement_sourcing_record as rec
 from . import procurement_sourcing_terms as terms
+from .operations import _check
 from .purchase_repost_boundary import procurement_entry
 from .purchase_source_service import _native
 
@@ -59,6 +61,30 @@ def find_matches(name: str, supplier: str, rows: list | str):
 	return [m["code"] if (m := latest.get(k)) and (m["code"], m["uom"]) in usable else None for k in asked]
 
 
+def _split_offers(doc, state, line, values, active):
+	offers, parts = [], []
+	item = terms.item_terms(line)
+	whole = frappe.get_cached_value("UOM", line["uom"], "must_be_whole_number")
+	stock_whole = frappe.get_cached_value("UOM", item["stock_uom"], "must_be_whole_number")
+	for part in terms.rows(values):
+		if part.keys() != {"offer_id", "qty"}:
+			terms.fail("Invalid sourcing rows.")
+		offer_id = terms.plain(part["offer_id"], required=True)
+		if offer_id not in active:
+			terms.fail("The quotation changed. Refresh before replacing this price.")
+		qty = terms.number(part["qty"], "qty", positive=True)
+		stock_qty = Decimal(str(qty)) * Decimal(str(item["conversion_factor"]))
+		_check(not (whole and not qty.is_integer() or stock_whole and stock_qty % 1),
+			"该单位要求分配整数数量", "La unidad requiere cantidades enteras")
+		offers.append(api.checked_offer(doc, state, line, offer_id))
+		parts.append({"offer_id": offer_id, "qty": qty})
+	_check(len({o["supplier"] for o in offers}) == len(parts) >= 2,
+		"拆分数量请选择至少两家不同的供应商", "Elige al menos dos proveedores distintos")
+	_check(sum(Decimal(str(p["qty"])) for p in parts) == Decimal(str(line["qty"])),
+		"各供应商分配数量之和须等于本行采购数量", "La suma debe coincidir con la cantidad de compra de la línea")
+	return offers, parts
+
+
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
 @rec.atomic
@@ -90,7 +116,7 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 	active = {o["id"] for o in projected["offers"]}
 	references = {}
 	seen, changes, replaced, confirmed = set(), [], [], {}
-	choices, inherited = {}, []
+	choices, splits, inherited = {}, {}, []
 	currencies, suppliers = set(), set()
 	for row in terms.rows(rows):
 		key = terms.plain(row.get("key"), required=True)
@@ -98,6 +124,12 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 		if not line or not line["item_code"] or not line["uom"] or not line["qty"]:
 			terms.fail("Confirm the material, quantity and unit before quoting.")
 		pick = assign or (matrix and row.get("selected") is True)
+		if "splits" in row:
+			if (operation != "select" or not pick or key in choices or row.keys() != {"key", "selected", "splits"}
+				or state.get("service") or doc.get("ding_stage") or "select_offer" not in projected["actions"]):
+				terms.fail("Invalid sourcing rows.")
+			choices[key], splits[key] = _split_offers(doc, state, line, row["splits"], active)
+			continue
 		if operation == "quote" and (pick or row.get("offer_id")):
 			terms.fail("Invalid sourcing rows.")
 		if operation == "select" and (not pick or not row.get("offer_id") or
@@ -110,7 +142,7 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 			offer_id = terms.plain(row["offer_id"], required=True)
 			if not pick or offer_id not in active:
 				terms.fail("The quotation changed. Refresh before replacing this price.")
-			choices[key] = api.checked_offer(doc, state, line, offer_id)
+			choices[key] = [api.checked_offer(doc, state, line, offer_id)]
 			if operation == "select" and row.get("use_default") is True:
 				inherited.append(offer_id)
 			continue
@@ -154,7 +186,7 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 			changes.append(offer)
 			replaced.extend(old_ids)
 		if pick:
-			choices[key] = offer
+			choices[key] = [offer]
 		if assign:
 			if not specific:
 				inherited.append(offer["id"])
@@ -168,19 +200,21 @@ def save_offers(name: str, currency: str, rows: list | str, demand_revision: str
 		complete = choices.keys() == lines.keys()
 		if (assign or operation == "select") and not complete:
 			terms.fail("Select an offer for every line.")
-		selected = [choices[key] for key in lines if key in choices]
+		selected = [offer for key in lines for offer in choices.get(key, [])]
 		ids = [o["id"] for o in selected]
 		plan = {"ids": ids, "default_ids": inherited} if complete and not state.get("service") else None
 		changed = bool(plan and plan != state.get("supplier_plan"))
-		for key, offer in choices.items():
+		for key, group in choices.items():
+			offer = group[0]
 			line = lines[key]
 			reason = line.get("selection_reason") if line["selected_offer"] == offer["id"] else None
-			changed |= api._choose(doc, state, line, offer, reason)
+			changed |= api._choose(doc, state, line, offer, reason, splits.get(key))
 		if changes or changed:
 			if plan:
 				state["supplier_plan"] = plan
 			recorded = selected + [o for o in changes if o["id"] not in ids]
-			rec.persist_user_terms(doc, state, "assign_suppliers", offers=recorded, selected=ids, replaces=replaced)
+			rec.persist_user_terms(doc, state, "assign_suppliers", offers=recorded, selected=ids, replaces=replaced,
+				**({"splits": splits} if splits else {}))
 		return read.detail(doc, state)
 	memories = state.get("supplier_matches", {})
 	updates = {k: v for k, v in confirmed.items() if any(memories.get(k, {}).get(f) != x for f, x in v.items())}

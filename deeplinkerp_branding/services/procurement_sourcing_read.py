@@ -261,7 +261,8 @@ def detail(doc, state):
 		for line in view.lines:
 			if line["selected_offer"] in defaults:
 				line["use_default_supplier"] = True
-		view.summary["assigned_by_line"] = plan["ids"] == [line["selected_offer"] for line in view.lines]
+		view.summary["assigned_by_line"] = plan["ids"] == [
+			part["offer_id"] for line in view.lines for part in terms.selected_parts(line)]
 	if (writable and view.all_items and state.get(demand.KEY) and not state.get("service")
 		and doc.source_type in ("Manual", "OA") and not doc.orders and not doc.get("ding_stage")
 		and doc.status in ("Sourcing", "Rejected", "Pending Approval", "Approved")
@@ -533,8 +534,11 @@ class _Prices:
 			line["display_name"] = label
 			selected = valid.get(raw.get("selected_offer"))
 			selected = selected if selected and selected["line_key"] == key else None
-			line.update(selected_offer=selected["id"] if selected else None, selected_by=raw.get("selected_by") if selected else None,
-				selection_reason=raw.get("selection_reason") if selected else None, missing_price=not line["rate"],
+			if raw.get("splits") and all(valid.get(p["offer_id"], {}).get("line_key") == key for p in raw["splits"]):
+				line["splits"] = raw["splits"]
+			chosen = selected or line.get("splits")
+			line.update(selected_offer=selected["id"] if selected else None, selected_by=raw.get("selected_by") if chosen else None,
+				selection_reason=raw.get("selection_reason") if chosen else None, missing_price=not line["rate"],
 				missing_supplier=not line["supplier"] or line["supplier"] in contract.PENDING_SUPPLIERS)
 			lines.append(line)
 		ref = state.get("source_ref")
@@ -551,7 +555,7 @@ class _Prices:
 			"requested_amount": state.get("requested_amount") if all_items and "grand_total" in scope.fields(PO) and can_show_currency else None,
 			"source_ref": ref, "source_url": source_url,
 			"first_item_name": (lines[0]["item_name"] or lines[0]["item_code"]) if lines else None,
-			"line_count": len(lines), "quoted_count": quoted, "selected_count": sum(bool(l["selected_offer"]) for l in lines),
+			"line_count": len(lines), "quoted_count": quoted, "selected_count": sum(bool(l["selected_offer"] or l.get("splits")) for l in lines),
 			"source_priced_count": sum(_positive_source_rate(line) for line in lines),
 			"demand_state": ((state.get(demand.KEY) or {}).get("state") or
 				("NotSubmitted" if demand.needs_review(doc, state) else None)) if all_items else None,
@@ -587,7 +591,7 @@ class _Prices:
 			and (not expiry or expiry >= self.day) and expiry == (offer.get("valid_until") or None)
 			and (self.items[row.item_code], row.uom) == (self.items.get(line["item_code"]), line["uom"])
 			and all(actual is not None and expected is not None and Decimal(str(actual)) == Decimal(str(expected))
-				for actual, expected in ((row.qty, line["qty"]), (row.rate, offer["rate"])))
+				for actual, expected in ((row.qty, offer.get("quoted_qty", line["qty"])), (row.rate, offer["rate"])))
 			and (offer.get("lead_days") is None or (row.get("lead_time_days") or 0) == offer["lead_days"]))
 
 

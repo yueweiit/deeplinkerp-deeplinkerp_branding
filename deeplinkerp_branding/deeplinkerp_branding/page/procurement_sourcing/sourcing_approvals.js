@@ -84,7 +84,7 @@ async function prepareApproval(row) {
 		const doc=native ? await api("get_request",{name},"GET") : await groupApi("procurement_group.progress",{name,view:"review"},"GET");
 		if (doc.name!==name || doc.submission_id!==revision || !(native ? doc.actions.includes("decide_selection") : doc.can_decide)) return;
 		const chosen=selectedPicks(doc);
-		if (!chosen.length || chosen.length!==doc.lines.length) return;
+		if (!chosen.length || selectedLineCount(chosen)!==doc.lines.length) return;
 		const monthly=chosen.find(c=>c.offer.monthly)?.offer;
 		const args={name,submission_id:revision,decision:"Approve"};
 		const checks=[];

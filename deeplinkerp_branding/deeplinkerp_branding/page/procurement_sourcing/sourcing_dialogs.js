@@ -134,7 +134,8 @@ function openAction(desk, method, key, offerId) {
 	if (method === "submit_selection") {
 		const who = previewReviewers(doc, "award");
 		const result = doc.unit ? t("通过后请选择签约公司，按供应商和币种生成草稿。","Tras la aprobación, elige la empresa para generar los borradores por proveedor y moneda.") :
-			doc.assigned_by_line || doc.group_request ? t("通过后按供应商和币种自动生成采购订单草稿。","Al aprobar se generarán borradores por proveedor y moneda.") :
+			doc.assigned_by_line || doc.group_request || doc.lines.some(l=>l.splits?.length) ?
+				t("通过后按供应商和币种自动生成采购订单草稿。","Al aprobar se generarán borradores por proveedor y moneda.") :
 			t("通过后由采购员建单。","Compras generará la orden después de la aprobación.");
 		return dialog(t("选商送审", "Enviar selección a aprobación"), [info((who ? notice(who) : "") + result)],
 		() => ({name}), submitDemandLabel);
@@ -171,7 +172,7 @@ function openAction(desk, method, key, offerId) {
 function reviseQuotationDialog(doc, dialog, old) {
 	const line = doc.lines.find(l => l.key === old.line_key);
 	const change = t("修改单价及条款","Editar precio y condiciones");
-	const warning = line.selected_offer === old.id ? notice(t("改价或修改条款后，需要重新选商。",
+	const warning = line.selected_offer === old.id || line.splits?.some(p=>p.offer_id===old.id) ? notice(t("改价或修改条款后，需要重新选商。",
 		"Si modificas el precio o las condiciones, debes volver a elegir proveedor.")) : "";
 	return dialog(change, [
 		info(`${itemLabel(line)} · ${quantity(line)} · ${esc(old.supplier)} · ${money(old.rate, old.currency, 9)}${warning}`),
