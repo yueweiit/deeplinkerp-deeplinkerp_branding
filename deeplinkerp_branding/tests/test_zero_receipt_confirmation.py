@@ -211,20 +211,33 @@ const frm={{is_new:()=>true,doc:{{purpose:'Material Receipt',company:'C1',stock_
  add_custom_button:(label,action)=>actions[label]=action,
  remove_custom_button:label=>delete actions[label]}};
 handlers[0].refresh(frm);
-actions['记录零数量入库']();
+actions['登记实收 0 件']();
 assert.deepEqual(routes,[['Form','Zero Receipt Confirmation','new-zero-receipt']]);
 assert.equal(confirmation.company,'C1');assert.equal(confirmation.receipt_date,'2026-11-12');
 assert.equal(confirmation.receipt_time,'10:00:00');
 assert.deepEqual(confirmation.items,[{{item_code:'I1',target_warehouse:'W1',received_qty:0,stock_uom:'Nos',
  material_request:'MR-1',material_request_item:'MRI-1'}}]);
 for(const empty of [null,undefined,'','  ','not-a-number']){{
- frm.doc.items[0].qty=empty;actions['记录零数量入库']();
+ frm.doc.items[0].qty=empty;actions['登记实收 0 件']();
  assert.equal(routes.length,1);assert.match(messages.at(-1),/数量为 0/);
 }}
-frm.doc.items[0].qty=1;actions['记录零数量入库']();
+frm.doc.items.push({{item_code:'I2',qty:1,actual_qty:0,t_warehouse:'W1'}});
+handlers[1].qty(frm);
+assert.deepEqual(actions,{{}});
+frm.doc.items.pop();frm.doc.items[0].qty=0;handlers[1].qty(frm);
+assert.equal(typeof actions['登记实收 0 件'],'function');
+frm.doc.items[0].qty=1;actions['登记实收 0 件']();
 assert.equal(routes.length,1);assert.match(messages.at(-1),/正数入库/);
-frm.doc.items[0].qty=0;frm.doc.items[0].s_warehouse='SOURCE';actions['记录零数量入库']();
+frm.doc.items[0].qty=0;frm.doc.items[0].s_warehouse='SOURCE';actions['登记实收 0 件']();
 assert.equal(routes.length,1);assert.match(messages.at(-1),/来源仓库/);
+frm.doc.items[0].s_warehouse='';
+frm.doc.items[0].t_warehouse='';frm.doc.to_warehouse='LEGACY-DEFAULT';
+frm._dlp_stock_entry_locations={{view:{{usesLocation:()=>true}}}};
+actions['登记实收 0 件']();
+assert.equal(routes.length,1);assert.match(messages.at(-1),/需要目标仓库/);
+frm.doc.items[0].t_warehouse='CHOSEN-BIN';
+actions['登记实收 0 件']();
+assert.equal(routes.length,2);assert.equal(confirmation.items[0].target_warehouse,'CHOSEN-BIN');
 frm.doc.purpose='Material Issue';handlers[0].purpose(frm);
 assert.deepEqual(actions,{{}});
 """

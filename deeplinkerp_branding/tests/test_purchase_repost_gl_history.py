@@ -35,6 +35,7 @@ class HistoricalGLRepostTests(unittest.TestCase):
 			is_group=0,
 		)
 		self.reposts = {}
+		self.parent_loaded = False
 		self.child_errors = []
 		self.statuses = []
 		self.fail_child = False
@@ -90,8 +91,12 @@ class HistoricalGLRepostTests(unittest.TestCase):
 			repost_only_accounting_ledgers=0,
 		)
 		self.reposts["ROOT"] = frappe._dict(deepcopy(dict(self.parent)))
-		self.original_gl = riv.repost_gl_entries
+		# A previous site boot can already have installed the native adapter.
+		# Capture the actual ERPNext dispatcher, never the trampoline back into this fixture.
+		self.original_gl = getattr(riv, "_dlp_reversal_original_repost_gl_entries", riv.repost_gl_entries)
 		guards = (
+			patch.object(frappe.local, "site", "repost.test", create=True),
+			patch.object(frappe.db, "cur_db_name", "repost_db"),
 			patch.object(native.boundary, "execution", side_effect=lambda: nullcontext()),
 			patch.object(native.boundary, "acquire", side_effect=lambda *a, **k: nullcontext()),
 			patch.object(native.boundary, "fence_key", return_value="fence"),
@@ -116,6 +121,7 @@ class HistoricalGLRepostTests(unittest.TestCase):
 				)
 				or (dt == "Purchase Receipt" and name == "PR"),
 			),
+			patch.object(frappe.db, "get_value", side_effect=self.read_pointer),
 			patch.object(frappe.db, "get_values", side_effect=self.rows),
 			patch.object(frappe.db, "get_single_value", side_effect=self.setting),
 			patch.object(erpnext, "is_perpetual_inventory_enabled", return_value=True),
@@ -135,12 +141,28 @@ class HistoricalGLRepostTests(unittest.TestCase):
 	def persisted(self, doc, **kwargs):
 		return deepcopy(self.reposts.get(doc.name))
 
+	def read_pointer(self, doctype, name, field, **kwargs):
+		self.assertEqual(doctype, "Repost Item Valuation")
+		self.assertEqual(field, native.boundary.POINTER)
+		self.assertTrue(kwargs.get("for_update"))
+		return self.reposts[name].get(field)
+
 	def read(self, doctype, name, fields=()):
 		if doctype == "Repost Item Valuation":
-			return deepcopy(self.reposts[name])
+			# Keep the executing parent's identity separate from later locked
+			# snapshots, just as each frappe.get_doc read on a site does.
+			if name == self.parent.name and not self.parent_loaded:
+				self.parent_loaded = True
+				self.parent.update(deepcopy(self.reposts[name]))
+				return self.parent
+			return self.Task(deepcopy(self.reposts[name]))
 		return self.fixture.read(doctype, name, fields)
 
 	def rows(self, doctype, filters, fields, **kwargs):
+		if doctype == "Bin":
+			self.assertTrue(kwargs.get("for_update"))
+			self.assertIn(kwargs["limit"], (1, 2))
+			return []
 		if doctype == "Repost Item Valuation":
 			self.assertTrue(kwargs.get("for_update"))
 			return [

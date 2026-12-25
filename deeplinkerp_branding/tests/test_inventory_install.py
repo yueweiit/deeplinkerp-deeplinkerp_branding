@@ -21,16 +21,22 @@ class FakeSidebar:
 			SimpleNamespace(
 				label="Stock Entry", type="Link", link_type="DocType", link_to="Stock Entry", idx=4
 			),
-			SimpleNamespace(label="Reports", type="Section Break", link_type="DocType", link_to=None, idx=5),
+			SimpleNamespace(
+				label="Purchase Receipt", type="Link", link_type="DocType", link_to="Purchase Receipt", idx=5
+			),
+			SimpleNamespace(
+				label="Material Request", type="Link", link_type="DocType", link_to="Material Request", idx=6
+			),
+			SimpleNamespace(label="Reports", type="Section Break", link_type="DocType", link_to=None, idx=7),
 			SimpleNamespace(
 				label="Stock Projected Qty",
 				type="Link",
 				link_type="Report",
 				link_to="Stock Projected Qty",
-				idx=6,
+				idx=8,
 			),
 			SimpleNamespace(
-				label="Stock Analytics", type="Link", link_type="Report", link_to="Stock Analytics", idx=7
+				label="Stock Analytics", type="Link", link_type="Report", link_to="Stock Analytics", idx=9
 			),
 		]
 
@@ -51,11 +57,13 @@ def test_sidebar_keeps_standard_entries_and_adds_the_four_inventory_pages() -> N
 	assert [(row.label, row.link_to) for row in sidebar.items] == [
 		("Home", "Stock"),
 		("Dashboard", "Stock"),
+		("Material Request", "Material Request"),
+		("Stock Entry", "Stock Entry"),
 		("物料库存明细", "inventory-location-detail"),
 		("半成品库存明细", "semi-finished-inventory-detail"),
 		("成品库存明细", "finished-goods-inventory-detail"),
 		("模具库存明细", "mold-inventory-detail"),
-		("Stock Entry", "Stock Entry"),
+		("Purchase Receipt", "Purchase Receipt"),
 		("Reports", None),
 		("Stock Projected Qty", "Stock Projected Qty"),
 		("Bin", "Bin"),
@@ -77,9 +85,11 @@ def test_existing_inventory_pages_move_out_of_reports_without_duplication() -> N
 				"idx": len(sidebar.items) + 1,
 			},
 		)
-	sidebar.items.append(sidebar.items.pop(6))
+	analytics = next(row for row in sidebar.items if row.link_to == "Stock Analytics")
+	sidebar.items.remove(analytics)
+	sidebar.items.append(analytics)
 	assert inventory_install.upsert_stock_sidebar_inventory_pages(sidebar) is True
-	assert [row.link_to for row in sidebar.items[2:6]] == [
+	assert [row.link_to for row in sidebar.items[4:8]] == [
 		page["link_to"] for page in inventory_install.INVENTORY_DETAIL_PAGES
 	]
 	links = [row.link_to for row in sidebar.items]
@@ -94,9 +104,38 @@ def test_sidebar_without_dashboard_keeps_home_first() -> None:
 	assert inventory_install.upsert_stock_sidebar_inventory_pages(sidebar) is True
 	assert sidebar.items[0].link_to == "Stock"
 	assert sidebar.items[0].link_type == "Workspace"
-	assert [row.link_to for row in sidebar.items[1:5]] == [
+	assert [row.link_to for row in sidebar.items[1:3]] == ["Material Request", "Stock Entry"]
+	assert [row.link_to for row in sidebar.items[3:7]] == [
 		page["link_to"] for page in inventory_install.INVENTORY_DETAIL_PAGES
 	]
+	assert inventory_install.upsert_stock_sidebar_inventory_pages(sidebar) is False
+
+
+def test_sidebar_moves_only_the_existing_unfiltered_root_links() -> None:
+	sidebar = FakeSidebar()
+	stock_entry = next(row for row in sidebar.items if row.link_to == "Stock Entry")
+	sidebar.items.remove(stock_entry)
+	sidebar.items.insert(
+		3,
+		SimpleNamespace(
+			**{
+				**vars(stock_entry),
+				"label": "Receipts",
+				"filters": '{"purpose": "Material Receipt"}',
+			}
+		),
+	)
+	nested = SimpleNamespace(**{**vars(stock_entry), "label": "Nested movements", "child": 1})
+	sidebar.items.insert(7, nested)
+	assert inventory_install.upsert_stock_sidebar_inventory_pages(sidebar) is True
+	assert [row.link_to for row in sidebar.items[2:4]] == ["Material Request", "inventory-location-detail"]
+	assert [row.label for row in sidebar.items if row.link_to == "Stock Entry"] == [
+		"Receipts",
+		"Nested movements",
+	]
+	assert sidebar.items.index(nested) > next(
+		index for index, row in enumerate(sidebar.items) if row.type == "Section Break"
+	)
 	assert inventory_install.upsert_stock_sidebar_inventory_pages(sidebar) is False
 
 
@@ -140,6 +179,8 @@ def test_navigation_sync_updates_public_and_exact_user_copies(monkeypatch) -> No
 		"Stock",
 		"Bin",
 		"Stock Entry",
+		"Purchase Receipt",
+		"Material Request",
 		None,
 		"Stock Projected Qty",
 		"Stock Analytics",

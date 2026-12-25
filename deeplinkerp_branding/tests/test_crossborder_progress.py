@@ -148,6 +148,9 @@ class NativeMemory:
 		del self.savepoints[name]
 
 	def allocation_sql(self, query, values=None, **kwargs):
+		if "FROM `tabDLP Sourcing Order`" in query:
+			assert isinstance(values["orders"], list)
+			return []
 		self.current_reads.append((query, values))
 		self.events.append(("allocations", tuple(values)))
 		return [

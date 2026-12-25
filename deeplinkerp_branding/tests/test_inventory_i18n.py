@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
 const {InventoryDetailPage} = require(SCRIPT);
 const handlers = {};
 const page = {
-  isMaterial:false, allCompanies:true, refreshes:[],
+  config:{category:"semi_finished"}, isMaterial:false, allCompanies:true, refreshes:[],
   refresh(reset) { this.refreshes.push(reset); },
   $root:{on() {}},
   page:{

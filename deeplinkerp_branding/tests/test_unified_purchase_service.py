@@ -476,6 +476,7 @@ class ReadBoundary:
 		self.field_calls = []
 		self.response = {}
 		self.private_reads = []
+		self.flags = SimpleNamespace(mute_messages=False)
 		self.db = SimpleNamespace(exists=self.exists, get_values=self.get_values)
 		self.permissions = SimpleNamespace(can_export=self.can_export)
 		self.session = SimpleNamespace(user="buyer@example.test")
@@ -511,7 +512,9 @@ class ReadBoundary:
 		installed = set().union(*(row.keys() for row in self.records.get(doctype, []))) | self.fields.get(
 			doctype, set()
 		)
-		return SimpleNamespace(has_field=lambda field: field in installed)
+		return SimpleNamespace(
+			has_field=lambda field: field in installed, fields=[], get_permlevel_access=lambda **kw: [0]
+		)
 
 	def get_doc(self, doctype, name):
 		record = next(row for row in self.records[doctype] if row["name"] == name)
@@ -538,9 +541,27 @@ class ReadBoundary:
 
 
 def connect(monkeypatch, boundary):
+	from deeplinkerp_branding.services import procurement_group_dispatch, purchase_payment_service
+
+	monkeypatch.setattr(procurement_group_dispatch, "frappe", boundary)
+	monkeypatch.setattr(purchase_payment_service, "frappe", boundary)
+	monkeypatch.setattr(purchase_payment_service, "get_permitted_fields", boundary.permitted_fields)
 	s = backend()
 	monkeypatch.setattr(s, "frappe", boundary)
 	monkeypatch.setattr(s, "get_permitted_fields", boundary.permitted_fields)
+	monkeypatch.setattr(
+		boundary,
+		"get_all",
+		lambda dt, filters, pluck: [
+			row[pluck]
+			for row in boundary.records.get(dt, [])
+			if all(
+				row.get(key) in value[1] if isinstance(value, list) else row.get(key) == value
+				for key, value in filters.items()
+			)
+		],
+		raising=False,
+	)
 	monkeypatch.setattr(s, "get_workflow_name", lambda doctype: "")
 	from contextlib import nullcontext
 
@@ -856,7 +877,13 @@ def test_api_uses_permission_aware_unbounded_queries_and_sanitizes_fields(monkey
 	assert len(b.calls) == 2
 	assert all(call[1]["limit_page_length"] == 0 for call in b.calls)
 	assert all("filters" not in call[1] and "ignore_permissions" not in call[1] for call in b.calls)
-	assert all(call[1] == {"permission_type": "read", "ignore_virtual": True} for call in b.field_calls)
+	# Item search additionally checks parent table permission before querying any material.
+	assert ("Purchase Order", {"permission_type": "read", "parenttype": None}) in b.field_calls
+	assert all(
+		options == {"permission_type": "read", "ignore_virtual": True}
+		or (dt == "Purchase Order" and options == {"permission_type": "read", "parenttype": None})
+		for dt, options in b.field_calls
+	)
 
 
 def test_api_oa_read_denied_exposes_source_without_oa_links_or_metadata(monkeypatch):
@@ -1165,7 +1192,9 @@ def test_export_source_display_keeps_cache_identity_and_exact_evidence_immutable
 		"OA 来源明细",
 	]
 	assert isinstance(data[2][2], float) and isinstance(data[2][3], float)
-	assert json.loads(data[2][5]) == rows[1]["oa_references"]
+	assert json.loads(data[2][5]) == [
+		{k: v for k, v in reference.items() if k != "approval_url"} for reference in rows[1]["oa_references"]
+	]
 	assert json.loads(data[2][5])[0]["amount"] == "0.00000"
 	assert json.dumps(rows, ensure_ascii=False, default=str) == original
 	assert rows[1]["name"] == "DT-PUR-internal-identity" and rows[1]["source"] == "OA"
@@ -1525,9 +1554,12 @@ def test_compact_receipt_progress_export_uses_native_percentage_not_domestic_evi
 	row = {
 		"name": "PO",
 		"per_received": received,
+		"docstatus": 1,
 		"order_progress": {"domestic_receipt": {"state": "native_received"}},
 	}
 	assert backend()._export_data([row], ["receipt_progress"])[1] == [label]
+	for status in (0, 2):
+		assert backend()._export_data([dict(row, docstatus=status)], ["receipt_progress"])[1] == ["—"]
 
 
 @pytest.mark.parametrize("phase", ["supplier_unpaid", "internal_unsettled", "factory_pending"])

@@ -3309,3 +3309,18 @@ Picking Request No,Picking request no.
 请通过委外加工收货。,Receive goods through Subcontracting.
 设备工程与研发,"Equipment, Construction and R&D"
 设备与工程,Equipment and construction
+ABS 及配件,ABS and accessories
+Basic Item Details,Basic Item Details
+Item Properties,Item Properties
+Other Identifiers,Other Identifiers
+业务单元,Business unit
+切换业务单元或仓库将清空已选物料，是否继续？,Changing the business unit or warehouse will clear the selected items. Continue?
+喷油 PC,Painted PC
+库存分类,Inventory category
+待核编码,Code pending review
+无法核实 MES 工序，请稍后重试。,The MES operation could not be verified. Try again later.
+本分类暂无可用仓库。,No warehouse is available for this category.
+注塑件 · 黑 TPU / 白 PC,Injection molded parts · Black TPU / White PC
+组装成品,Assembled finished goods
+请选择业务单元。,Select a business unit.
+请选择有效的库存分类。,Select a valid inventory category.

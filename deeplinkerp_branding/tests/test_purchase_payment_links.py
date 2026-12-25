@@ -36,6 +36,18 @@ def native(doctype, name, **changes):
 	)
 
 
+def receipt_rows(rows):
+	# The framework also calls get_list for roles and field permissions.
+	get_list = frappe.get_list
+
+	def read(doctype, *args, **kwargs):
+		if doctype == "Purchase Receipt":
+			return rows
+		return get_list(doctype, *args, **kwargs)
+
+	return patch.object(frappe, "get_list", side_effect=read)
+
+
 class PurchaseLinkTests(unittest.TestCase):
 	def test_chronological_default_sort_has_descending_name_ties_and_manual_sort_is_preserved(self):
 		with patch.object(service, "_require_fields"):
@@ -194,6 +206,75 @@ class PurchaseLinkTests(unittest.TestCase):
 			)
 			self.assertEqual(warnings, [service.LINK_WARNING])
 
+	def test_receipt_materials_only_use_visible_first_page_and_permitted_lines(self):
+		from deeplinkerp_branding.services import purchase_material_lines as lines
+
+		rows = [
+			frappe._dict(name=name, company="C", currency="CNY", grand_total=10, modified="v1")
+			for name in ("hidden", "PR1", "PR2")
+		]
+
+		def read(doctype, name, fields):
+			if name == "hidden":
+				raise frappe.PermissionError
+
+		chain = dict(
+			orders=[],
+			balances=[],
+			can_create=False,
+			can_create_invoice=False,
+			draft_invoices=[],
+			draft_orders=[],
+			reason="",
+			warnings=[],
+			incomplete_links=False,
+			invoices=[],
+		)
+		receipt = SimpleNamespace(items=[frappe._dict(uom="PZA", qty=2, rate=999)])
+		with (
+			patch.object(service, "get_permitted_fields", return_value=service.RECEIPT_FIELDS),
+			patch.object(service, "_require_fields"),
+			patch.object(service._RecordReader, "preload"),
+			patch.object(service._RecordReader, "doc", return_value=receipt),
+			patch.object(service, "_read", side_effect=read),
+			receipt_rows(rows),
+			patch.object(service, "get_purchase_chain", return_value=chain),
+			patch.object(
+				lines, "get_material_lines", return_value={"documents": {"PR1": [{"qty": 2}]}}
+			) as fetch,
+		):
+			result = service.get_receipt_list(page_length=1)
+			fetch.assert_called_once_with("Purchase Receipt", ["PR1"])
+			self.assertEqual(
+				result["rows"][0]["receipt_materials"], {"modified": "v1", "lines": [{"qty": 2}]}
+			)
+			fetch.reset_mock()
+			self.assertNotIn("receipt_materials", service.get_receipt_list(start=1, page_length=1)["rows"][0])
+			fetch.assert_not_called()
+
+	def test_large_or_restricted_receipts_leave_materials_to_the_existing_reader(self):
+		from deeplinkerp_branding.services import purchase_material_lines as lines
+
+		row = frappe._dict(name="PR", quantities=[])
+		reader = service._RecordReader()
+		with (
+			patch.object(reader, "doc", return_value=SimpleNamespace(items=[{}] * (lines.LIMIT + 1))),
+			patch.object(lines, "get_material_lines") as fetch,
+		):
+			service._attach_receipt_materials([row], reader)
+			fetch.assert_not_called()
+		with (
+			patch.object(reader, "doc", return_value=SimpleNamespace(items=[{}])),
+			patch.object(
+				lines,
+				"get_material_lines",
+				side_effect=[frappe.PermissionError, {"restricted": True, "documents": {}}],
+			),
+		):
+			service._attach_receipt_materials([row], reader)
+			service._attach_receipt_materials([row], reader)
+		self.assertNotIn("receipt_materials", row)
+
 	def test_unreadable_receipt_row_does_not_break_other_rows_or_show_balance(self):
 		rows = [
 			frappe._dict(name=name, company="C", currency="CNY", grand_total=10)
@@ -216,11 +297,14 @@ class PurchaseLinkTests(unittest.TestCase):
 				"invoices": [],
 			}
 
+		receipt = SimpleNamespace(items=[frappe._dict(uom="PZA", qty=2)])
 		with (
+			patch.object(service, "get_permitted_fields", return_value=service.RECEIPT_FIELDS),
 			patch.object(service, "_require_fields"),
 			patch.object(service._RecordReader, "preload"),
+			patch.object(service._RecordReader, "doc", return_value=receipt),
 			patch.object(service, "_read"),
-			patch.object(frappe, "get_list", return_value=rows),
+			receipt_rows(rows),
 			patch.object(service, "get_purchase_chain", side_effect=chain),
 		):
 			result = service.get_receipt_list(page_length=2)
@@ -228,14 +312,16 @@ class PurchaseLinkTests(unittest.TestCase):
 		self.assertFalse(result["rows"][0]["can_create"])
 		self.assertEqual(result["rows"][0]["balances"], [])
 		self.assertTrue(result["rows"][1]["can_create"])
+		self.assertEqual(result["rows"][1]["quantities"], [{"uom": "PZA", "qty": 2}])
 
 	def test_denied_receipt_source_is_excluded_from_count_totals_and_rows(self):
 		rows = [frappe._dict(name="private", company="C", currency="CNY", grand_total=100)]
 		with (
+			patch.object(service, "get_permitted_fields", return_value=service.RECEIPT_FIELDS),
 			patch.object(service, "_require_fields"),
 			patch.object(service._RecordReader, "preload"),
 			patch.object(service, "_read", side_effect=frappe.PermissionError),
-			patch.object(frappe, "get_list", return_value=rows),
+			receipt_rows(rows),
 		):
 			result = service.get_receipt_list()
 		self.assertEqual(result, {"rows": [], "total_count": 0, "totals": []})
@@ -265,6 +351,7 @@ class PurchasePayableScopeTests(unittest.TestCase):
 
 	def test_payable_sort_rejects_foreign_tables_and_sql_before_any_query(self):
 		with (
+			patch.object(service, "get_permitted_fields", return_value=service.PI_FIELDS),
 			patch.object(service, "_require_fields"),
 			patch.object(frappe, "has_permission", return_value=True),
 			patch.object(frappe, "throw", side_effect=frappe.ValidationError),
@@ -304,6 +391,8 @@ class PurchasePayableScopeTests(unittest.TestCase):
 
 	def scope(self, docs, sources, **args):
 		with (
+			patch.object(service, "get_permitted_fields", return_value=service.PI_FIELDS),
+			patch.object(frappe, "db", SimpleNamespace(exists=lambda dt, filters: False)),
 			patch.object(service, "_require_fields"),
 			patch.object(service, "_read", side_effect=lambda dt, name, fields: docs[name]),
 			patch.object(service._RecordReader, "preload"),
@@ -377,6 +466,7 @@ class PurchasePayableScopeTests(unittest.TestCase):
 		with (
 			patch.object(frappe, "has_permission", return_value=True),
 			patch.object(service, "_require_fields"),
+			patch.object(service, "get_permitted_fields", return_value=service.PI_FIELDS),
 			patch.object(frappe, "get_list", side_effect=frappe.PermissionError),
 		):
 			with self.assertRaises(frappe.PermissionError):
@@ -480,7 +570,9 @@ class CrossborderInvoiceChainTests(unittest.TestCase):
 					return_value={"name": "PI-DRAFT", "docstatus": 0, "can_pay": False, "shared": False},
 				),
 				patch.object(service, "_order_progress", return_value=[]),
-				patch.object(frappe, "has_permission", side_effect=lambda dt, perm: dt != "Payment Entry"),
+				patch.object(
+					frappe, "has_permission", side_effect=lambda dt, perm, throw=False: dt != "Payment Entry"
+				),
 				patch.object(
 					frappe,
 					"db",
@@ -513,7 +605,8 @@ class CrossborderInvoiceChainTests(unittest.TestCase):
 			items=[frappe._dict(purchase_order="PO", purchase_receipt=None)],
 		)
 		invoice.invoice_is_blocked = lambda: False
-		row = service._invoice_row(invoice, "Purchase Receipt", "PR")
+		with patch.object(frappe, "db", SimpleNamespace(exists=lambda dt, filters: False)):
+			row = service._invoice_row(invoice, "Purchase Receipt", "PR")
 		self.assertTrue(row["shared"])
 		self.assertEqual(row["outstanding"], 70)
 		self.assertEqual(row["scope_label"], "共享应付整单余额")
@@ -842,7 +935,7 @@ class ProcurementExportTests(unittest.TestCase):
 			labels = [cell.value for cell in workbook.active[1]]
 			self.assertEqual(labels.count(service.PAYABLE_COLUMNS["currency"]), 1)
 			self.assertEqual(labels.count(service.PAYABLE_COLUMNS["invoice_currency"]), 1)
-			values = dict(zip(labels, [cell.value for cell in workbook.active[2]], strict=False))
+			values = dict(zip(labels, [cell.value for cell in workbook.active[2]], strict=True))
 			self.assertEqual(values[service.PAYABLE_COLUMNS["invoice_currency"]], "USD")
 			self.assertEqual(values[service.PAYABLE_COLUMNS["currency"]], "CNY")
 			for field in ("grand_total", "total", "settled", "outstanding"):

@@ -238,6 +238,7 @@ class OrderInvoiceMappingTests(unittest.TestCase):
 		with (
 			patch.object(actions, "_invoice_source_reason", return_value=""),
 			patch.object(actions.service, "order_execution_reason", return_value=""),
+			patch.object(frappe, "db", SimpleNamespace(exists=lambda dt, filters: False)),
 			patch(
 				"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice",
 				return_value=target,

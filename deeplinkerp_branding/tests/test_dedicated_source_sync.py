@@ -302,6 +302,16 @@ class DedicatedSourceSyncTests(unittest.TestCase):
 	def test_container_cancel_terminates_real_child_and_emits_confirmed_result(self):
 		child = subprocess.Popen(["sleep", "30"])
 		self.addCleanup(child.kill)
+		if not Path("/proc/self/stat").is_file():
+			# macOS doesn't expose Linux start ticks. Only the test's own live
+			# child can match; keep the real TERM signal and exit status check.
+			identity = patch.object(
+				self.runner,
+				"_process_identity",
+				side_effect=lambda pid: "owned-child" if pid == child.pid and child.poll() is None else None,
+			)
+			identity.start()
+			self.addCleanup(identity.stop)
 		with tempfile.TemporaryDirectory() as temporary, patch.object(self.runner, "BENCH", Path(temporary)):
 			marker = self.runner._marker_path("operating", self.run_id)
 			marker.parent.mkdir(parents=True)
