@@ -1,4 +1,3 @@
-/* global frappe */
 (() => {
 	"use strict";
 	if (window.DeepLinkApprovalBadges) return;

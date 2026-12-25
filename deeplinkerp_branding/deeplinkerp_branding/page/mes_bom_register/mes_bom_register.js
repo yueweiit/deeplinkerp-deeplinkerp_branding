@@ -1,4 +1,3 @@
-/* global frappe, $, __ */
 frappe.pages["mes-bom-register"].on_page_load = function (wrapper) {
 	const es = /^es/i.test(frappe.boot.lang || frappe.lang || "");
 	const t = (zh, mx) => (es ? mx : zh);

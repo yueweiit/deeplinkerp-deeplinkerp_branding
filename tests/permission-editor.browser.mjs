@@ -1,3 +1,4 @@
+/* global lang, nativeEscapeCalls, handle_escape_key, handlers, messages, profileDocs, dialogs, frm, requests, readProfile, roleNames, DeepLinkERPPermissionEditor, permissionRequest, lastRoute, frozen, releaseSync, syncCalls, readResolvers, lifecycleForms */
 // Requires a built Bench and an existing Playwright installation; uses no live site.
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
@@ -149,7 +150,7 @@ try {
     window.nativeEscapeCalls = 0;
     window.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
-        nativeEscapeCalls++;
+        window.nativeEscapeCalls++;
         handle_escape_key();
       }
     });
@@ -970,7 +971,7 @@ try {
     );
   } finally {
     await evaluate(() => {
-      readProfile = async (name) => structuredClone(profileDocs[name]);
+      window.readProfile = async (name) => structuredClone(profileDocs[name]);
       readResolvers.splice(0).forEach((resolve) => resolve());
     });
   }
@@ -1024,7 +1025,7 @@ try {
   await evaluate(async () => {
     frm.doc.name = "second@example.invalid";
     frm.doc.role_profiles = [{ role_profile: "Denied" }];
-    readProfile = async () => {
+    window.readProfile = async () => {
       throw Error("denied");
     };
     await DeepLinkERPPermissionEditor.refresh(frm);
@@ -1048,7 +1049,7 @@ try {
   // Three-language runtime construction, mobile width and dark theme.
   for (const language of ["en", "es"]) {
     await evaluate((language) => {
-      lang = language;
+      window.lang = language;
       document.querySelector("main").innerHTML =
         '<h3>Permissions</h3><div id="profiles"></div><div id="role-field"></div><div id="module-field"></div>';
       frm.doc.role_profiles = [];
@@ -1065,7 +1066,7 @@ try {
         $("<div>").appendTo("#module-field"),
         false
       );
-      readProfile = async (name) => structuredClone(profileDocs[name]);
+      window.readProfile = async (name) => structuredClone(profileDocs[name]);
     }, language);
     await page.waitForTimeout(30);
     await evaluate(() => DeepLinkERPPermissionEditor.refresh(frm));

@@ -1,4 +1,3 @@
-/* global frappe, __ */
 frappe.ui.form.on("Purchase Order", {
 	refresh(frm) {
 		if (frm.is_new() || !frappe.model.can_read("DLP Shipment")) return;

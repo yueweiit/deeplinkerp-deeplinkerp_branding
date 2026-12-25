@@ -1,5 +1,5 @@
 /* global frappe */
-for (const route of [
+[
 	"procurement-sourcing",
 	"procurement-approvals",
 	"procurement-nonproduction",
@@ -8,8 +8,8 @@ for (const route of [
 	"procurement-quotations",
 	"procurement-services",
 	"procurement-service-quotes",
-]) {
-	if (!frappe.pages[route]) continue;
+].forEach((route) => {
+	if (!frappe.pages[route]) return;
 	// {% include "deeplinkerp_branding/public/js/procurement_track.js" %}
 	// Frappe's standard Page loader expands these includes alongside the page-scoped CSS.
 	// {% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_sourcing/sourcing_views.js" %}
@@ -470,4 +470,4 @@ for (const route of [
 		wrapper.sourcing = new SourcingDesk(wrapper);
 	};
 	frappe.pages[route].on_page_show = (wrapper) => wrapper.sourcing.show();
-}
+});

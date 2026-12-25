@@ -5,7 +5,9 @@
 		let filters;
 		try {
 			filters = JSON.parse(new URLSearchParams(location.search).get("mx_filters") || "null");
-		} catch (_) {}
+		} catch (_) {
+			filters = null;
+		}
 		// Replace the obsolete entry so Back cannot re-enter the redirect.
 		frappe.route_flags.replace_route = true;
 		frappe.set_route("mexico-expense-reports", {

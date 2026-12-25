@@ -660,12 +660,12 @@
 				}
 			if (multi)
 				find(".sq-subtotal").textContent = active.count
-					? `${t("当前供应商未税小计", "Subtotal del proveedor sin IVA")}　${
+					? `${t("当前供应商未税小计", "Subtotal del proveedor sin IVA")}\u3000${
 							active.unit
 					  } ${number(active.total / 100)}`
 					: "";
 			find("[data-guide]").textContent =
-				guide.join("　") ||
+				guide.join("\u3000") ||
 				(multi && columns.length > 1
 					? t("绿色为同币种最低单价", "En verde, el menor precio por moneda")
 					: "");

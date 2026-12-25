@@ -1,4 +1,3 @@
-/* global frappe, __ */
 frappe.pages.logistics.on_page_load = function (wrapper) {
 	const esc = (s) => frappe.utils.escape_html(String(s ?? ""));
 	const tr = (s) => esc(__(s));

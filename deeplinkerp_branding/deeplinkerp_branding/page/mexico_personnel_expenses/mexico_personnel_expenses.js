@@ -5,7 +5,9 @@
 		let filters;
 		try {
 			filters = JSON.parse(new URLSearchParams(location.search).get("mx_filters") || "null");
-		} catch (_) {}
+		} catch (_) {
+			filters = null;
+		}
 		frappe.set_route(
 			"mexico-personnel-report",
 			filters && typeof filters === "object" && !Array.isArray(filters)

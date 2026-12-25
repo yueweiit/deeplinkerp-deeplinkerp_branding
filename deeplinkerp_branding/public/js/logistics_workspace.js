@@ -1,4 +1,3 @@
-/* global frappe, __ */
 (() => {
 	"use strict";
 	const panels = { cost: "overseas-cost-workbench", compare: "air-sea-cost-comparison" };

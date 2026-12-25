@@ -1,5 +1,5 @@
 /* Keep shipment drill-down and the purchase-payables shortcut scoped to their page. */
-async function openLogisticsPayables(shipment = "", openBatch, apply = false) {
+const openLogisticsPayables = async function (shipment = "", openBatch, apply = false) {
 	await frappe.require("/assets/deeplinkerp_branding/js/logistics_payables.js");
 	const title = frappe.boot.lang?.startsWith("es") ? "Pagos de logística" : "物流应付";
 	const dialog = new frappe.ui.Dialog({
@@ -21,4 +21,4 @@ async function openLogisticsPayables(shipment = "", openBatch, apply = false) {
 	}
 	dialog.show();
 	return list.refresh().catch(() => dialog.hide());
-}
+};

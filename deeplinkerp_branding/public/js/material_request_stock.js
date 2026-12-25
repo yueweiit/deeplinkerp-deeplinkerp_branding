@@ -1,4 +1,3 @@
-/* global frappe */
 (function (root) {
 	"use strict";
 	const ws = root.DeepLinkERPMaterialRequestWorkspace;

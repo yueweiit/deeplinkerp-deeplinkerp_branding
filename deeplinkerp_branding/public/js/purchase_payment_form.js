@@ -1,3 +1,4 @@
+/* global DeepLinkERPPurchasePayments */
 if (!window.dlpPurchasePaymentFormInstalled) {
 	const translateText = (text) => (window.__ || ((value) => value))(text);
 	const blockedReason = (frm) => {

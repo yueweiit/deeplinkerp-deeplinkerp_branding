@@ -34,6 +34,9 @@ repos:
     rev: v2.7.1
     hooks:
       - id: prettier
+        entry: python3 tests/check_desk_assets.py prettier
+        args: ['--write']
+        pass_filenames: false
         types_or: [javascript, vue, scss]
         # Ignore any files that might contain jinja / bundles
         exclude: |
@@ -50,6 +53,8 @@ repos:
     rev: v8.44.0
     hooks:
       - id: eslint
+        entry: python3 tests/check_desk_assets.py eslint
+        pass_filenames: false
         types_or: [javascript]
         args: ['--quiet']
         # Ignore any files that might contain jinja / bundles

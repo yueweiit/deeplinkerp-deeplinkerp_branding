@@ -301,7 +301,7 @@
 				.$('<div class="dlp-operating-history-review"></div>')
 				.insertAfter(body.find(".dlp-operating-payment-heading"));
 			const status = root.$('<p class="text-muted" role="status"></p>').appendTo(review);
-			async function requireHistoryConfirmation() {
+			const requireHistoryConfirmation = async function () {
 				if (confirmationControl || issue) return;
 				confirmationControl = await makeControl(
 					drawer,
@@ -317,7 +317,7 @@
 						drawer.refreshEligibility();
 					}
 				);
-			}
+			};
 			if (needsZeroConfirmation) await requireHistoryConfirmation();
 			status.text(
 				issue ||
@@ -462,7 +462,7 @@
 				accountsIssue = error.message;
 			}
 			const accountMap = new Map(accounts.map((account) => [account.name, account]));
-			function update() {
+			const update = function () {
 				const account = accountMap.get(values.bank_account),
 					cross = Boolean(account && account.currency !== source.currency);
 				if (account && !cross) values.bank_amount = values.amount;
@@ -502,7 +502,7 @@
 						accountsIssue || t("付款账户尚未配置，请先维护当前公司的银行或现金账户。")
 					);
 				drawer.refreshEligibility();
-			}
+			};
 			const definitions = [
 				["amount", "Data", null, t("本次付款金额 ({0})", [source.currency || "—"])],
 				["payment_date", "Date", null, "付款日期"],

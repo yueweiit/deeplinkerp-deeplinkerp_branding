@@ -1,3 +1,4 @@
+/* global DeepLinkERPNavigation, DeepLinkERPInterfaceMode */
 (function () {
 	const translateText = (text, args = []) =>
 		String((globalThis.__ || ((value) => value))(text)).replace(

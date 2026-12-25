@@ -1,4 +1,3 @@
-/* global frappe, __ */
 frappe.ui.form.on("Purchase Order", {
 	setup(frm) {
 		frm.set_query("fg_item", "items", () => {

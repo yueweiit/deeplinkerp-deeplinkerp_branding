@@ -534,7 +534,7 @@ window.DLPBusinessUnits = function (root, section) {
 		)}</div>`;
 	}
 	function preview(d) {
-		if (isTrade) return `<b>${total}　${money(d.q * d.p)} ${d.cur}</b>`;
+		if (isTrade) return `<b>${total}\u3000${money(d.q * d.p)} ${d.cur}</b>`;
 		const diff = d.total - totalOf(d.rows);
 		const groups = {};
 		for (const r of d.rows) {

@@ -75,9 +75,9 @@
 			(chain.balances || [])
 				.map(
 					(b) =>
-						`<span>${esc(t("应付"))} ${money(b.total, b.currency)}　${esc(
+						`<span>${esc(t("应付"))} ${money(b.total, b.currency)}\u3000${esc(
 							t("已付 / 核销")
-						)} ${money(b.settled, b.currency)}　<b>${esc(t("未付"))} ${money(
+						)} ${money(b.settled, b.currency)}\u3000<b>${esc(t("未付"))} ${money(
 							b.outstanding,
 							b.currency
 						)}</b></span>`
@@ -2391,7 +2391,7 @@
 					.join("")}</tbody></table></div><p>${esc(t("不含税"))} ${money(
 					doc.net_total,
 					doc.currency
-				)}　<b>${esc(t("总金额"))} ${money(doc.grand_total, doc.currency)}</b>${esc(
+				)}\u3000<b>${esc(t("总金额"))} ${money(doc.grand_total, doc.currency)}</b>${esc(
 					t("（保存后由原生规则重算）")
 				)}</p><details><summary>${esc(
 					t("税费（原生计算，只读）")

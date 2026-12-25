@@ -593,7 +593,9 @@
 		function rememberColumns() {
 			try {
 				window.localStorage?.setItem(settingsKey, JSON.stringify(prefs));
-			} catch {}
+			} catch {
+				/* Keep preferences in memory when browser storage is unavailable. */
+			}
 		}
 		const labels = {
 			tracking: ["运单号 / 柜号", "Guía / Contenedor", 244],

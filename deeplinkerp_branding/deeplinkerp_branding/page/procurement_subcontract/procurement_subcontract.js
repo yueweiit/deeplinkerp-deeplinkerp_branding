@@ -6,6 +6,16 @@
 	// {% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_subcontract/history.js" %}
 	// {% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_subcontract/application.js" %}
 	// {% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_subcontract/distribution.js" %}
+	const subcontractActions = {
+		maquilaAction,
+		hourlyPayment,
+		canRequest,
+		hasAssignment,
+		syncHistoryTab,
+		showMaquila,
+		tabs,
+		initialFilters,
+	};
 	const title = t("委外加工", "Maquila");
 	const columns = {
 		company: t("公司", "Empresa"),

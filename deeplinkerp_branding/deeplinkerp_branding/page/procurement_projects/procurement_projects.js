@@ -4,6 +4,7 @@
 		`{% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_subcontract/procurement_subcontract.css" %}`
 	);
 	const route = "procurement-projects";
+	const subcontractActions = null;
 	// {% include "deeplinkerp_branding/deeplinkerp_branding/page/procurement_subcontract/tracking.js" %}
 	const title = t("设备工程与研发", "Equipos, obras e I+D");
 	const kinds = {

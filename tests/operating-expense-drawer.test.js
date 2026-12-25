@@ -1461,7 +1461,6 @@ test("separate sync dialog keeps the explicit preview confirmation and no editab
 					  }
 					: {
 							enabled: 0,
-							source_mode: "oa",
 							company_mappings: { Legal: "C" },
 							source_mode: sourceMode,
 							source_url: sourceUrl,

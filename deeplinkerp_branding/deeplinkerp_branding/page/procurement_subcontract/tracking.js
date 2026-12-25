@@ -86,8 +86,8 @@ class Desk {
 		page.add_inner_button(t("刷新", "Actualizar"), () => this.show());
 	}
 	async action(action, receipt) {
-		if (typeof maquilaAction === "function" && action.startsWith("mq-"))
-			return maquilaAction(this, action.slice(3), receipt);
+		if (subcontractActions && action.startsWith("mq-"))
+			return subcontractActions.maquilaAction(this, action.slice(3), receipt);
 		if (action === "back" && this.tab === "history" && !frappe.get_route()[1]) {
 			return frappe.set_route("List", "Purchase Order");
 		}
@@ -108,13 +108,16 @@ class Desk {
 
 		this.root.innerHTML = empty(t("正在读取…", "Cargando…"));
 		try {
-			if (!name && this.tab === "hourly") return await hourlyPayment(this, generation);
+			if (!name && subcontractActions && this.tab === "hourly")
+				return await subcontractActions.hourlyPayment(this, generation);
 			const purchasing =
-				typeof canRequest === "function" && (canRequest() || (await hasAssignment(this)));
+				subcontractActions &&
+				(subcontractActions.canRequest() ||
+					(await subcontractActions.hasAssignment(this)));
 			if (generation !== this.generation) return;
-			if (!name && purchasing) syncHistoryTab(this.tab);
+			if (!name && purchasing) subcontractActions.syncHistoryTab(this.tab);
 			if (!name && purchasing && !this.filters.purchase_order && this.tab !== "lots") {
-				return await showMaquila(this, generation);
+				return await subcontractActions.showMaquila(this, generation);
 			}
 			const data = name
 				? await api("detail", { order: name })
@@ -125,7 +128,8 @@ class Desk {
 			this.root.innerHTML =
 				(name
 					? makeDetail(data)
-					: (purchasing ? tabs("lots", this.lead) : "") + makeList(this, data)) +
+					: (purchasing ? subcontractActions.tabs("lots", this.lead) : "") +
+					  makeList(this, data)) +
 				`<div class="buy-track-view"><details><summary class="btn btn-default btn-xs">${t(
 					"表格显示",
 					"Vista de tabla"
@@ -147,8 +151,8 @@ if (frappe.pages[route]) {
 	};
 	frappe.pages[route].on_page_show = (wrapper) => {
 		frappe.breadcrumbs.add({ type: "Custom", label: title, route: "/desk/" + route });
-		if (!frappe.get_route()[1] && typeof initialFilters === "function")
-			initialFilters.call(wrapper.tracking);
+		if (!frappe.get_route()[1] && subcontractActions)
+			subcontractActions.initialFilters.call(wrapper.tracking);
 		return wrapper.tracking.show();
 	};
 }

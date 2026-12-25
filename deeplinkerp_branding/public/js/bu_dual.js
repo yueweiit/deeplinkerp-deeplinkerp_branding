@@ -124,11 +124,12 @@ window.DLPBuDual = async function (initial) {
 	function view(r) {
 		const m = (v) => cash(v, r.currency);
 		const sum = (key) => r.invoices.reduce((s, p) => s + (p.mismatch ? 0 : p[key]), 0);
-		let html = `<div class="mb-3">${btn(t("返回列表", "Volver"), "list")}　<b>${esc(
+		let html = `<div class="mb-3">${btn(t("返回列表", "Volver"), "list")}\u3000<b>${esc(
 			r.unit
-		)} · ${esc(r.title)}</b>　${esc(r.ref)}　${link("Purchase Order", r.order)}　${esc(
-			company(r.company)
-		)}</div>`;
+		)} · ${esc(r.title)}</b>\u3000${esc(r.ref)}\u3000${link(
+			"Purchase Order",
+			r.order
+		)}\u3000${esc(company(r.company))}</div>`;
 		if (r.invoices.some((p) => p.mismatch))
 			html +=
 				"<p>" +
@@ -147,26 +148,26 @@ window.DLPBuDual = async function (initial) {
 				],
 				[
 					[
-						t("收货净额", "Recepción neta") + "　" + m(r.received),
-						t("发票净额", "Facturado neto") + "　" + m(sum("net")),
-						t("收货 − 发票", "Recibido − facturado") + "　" + m(gap),
+						t("收货净额", "Recepción neta") + "\u3000" + m(r.received),
+						t("发票净额", "Facturado neto") + "\u3000" + m(sum("net")),
+						t("收货 − 发票", "Recibido − facturado") + "\u3000" + m(gap),
 					],
 					[
 						t("内部服务费", "Servicio interno") +
-							"　" +
+							"\u3000" +
 							m(r.service ?? r.fee) +
 							(r.spread
 								? " · " + t("采购差价", "Diferencia") + " " + m(r.spread)
 								: "") +
 							(r.rate ? " · BUCN007 · " + r.rate / 100 + "%" : ""),
-						t("发票税费", "Impuestos y cargos") + "　" + m(sum("tax")),
+						t("发票税费", "Impuestos y cargos") + "\u3000" + m(sum("tax")),
 						t(
 							"内部费合并抵销，不计供应商应付",
 							"El servicio interno se elimina al consolidar; no se paga al proveedor"
 						),
 					],
 					[
-						t("对外实付", "Pago a proveedor") + "　" + m(r.paid),
+						t("对外实付", "Pago a proveedor") + "\u3000" + m(r.paid),
 						r.receipts
 							.map((p) =>
 								[
@@ -178,7 +179,7 @@ window.DLPBuDual = async function (initial) {
 									.join(" → ")
 							)
 							.join("<br>") || noBill,
-						t("订单净额", "Neto ordenado") + "　" + m(r.net),
+						t("订单净额", "Neto ordenado") + "\u3000" + m(r.net),
 					],
 				]
 			);
@@ -297,15 +298,15 @@ window.DLPBuDual = async function (initial) {
 			"</h5>" +
 			"<p>" +
 			esc(r.unit) +
-			" → BUCN007　" +
+			" → BUCN007\u3000" +
 			t("已结", "Liquidado") +
 			" " +
 			cash(r.settled, r.currency) +
-			"　" +
+			"\u3000" +
 			t("未结", "Saldo") +
 			" " +
 			cash(due, r.currency) +
-			"　" +
+			"\u3000" +
 			action +
 			"</p>" +
 			(r.settlements.length
@@ -439,7 +440,7 @@ window.DLPBuDual = async function (initial) {
 						},
 					}),
 				});
-			function choose() {
+			const choose = function () {
 				if (!dialogBox) return;
 				const co = payer(),
 					cross = !!co && co !== debtor,
@@ -483,7 +484,7 @@ window.DLPBuDual = async function (initial) {
 					"label",
 					"1 " + p.currency + " → " + other
 				);
-			}
+			};
 			fields.push(
 				field("code", t("付款公司", "Empresa pagadora"), "Select", {
 					options: [

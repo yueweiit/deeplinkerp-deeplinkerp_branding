@@ -1,3 +1,4 @@
+/* global deeplinkerp */
 (function () {
 	// Custom OA DocTypes skip native doctype_js hooks; the desk loads this same entry.
 	if (deeplinkerp.purchaseSource.formEventsInstalled) return;

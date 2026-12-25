@@ -1,4 +1,4 @@
-/* global frappe, __, VTable, $ */
+/* global VTable */
 window.DeepLinkLogistics.packing = function ({
 	record,
 	rows,

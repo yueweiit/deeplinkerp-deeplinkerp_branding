@@ -1,4 +1,3 @@
-/* global frappe */
 frappe.pages["approval-flows"].on_page_load = (wrapper) => {
 	const es = /^es(?:[-_]|$)/i.test(frappe.boot.lang || frappe.lang || "");
 	const t = (zh, mx) => (es ? mx : zh);

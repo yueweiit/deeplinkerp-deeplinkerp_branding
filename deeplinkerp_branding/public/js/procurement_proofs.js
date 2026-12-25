@@ -541,7 +541,7 @@
 	const views = root.frappe?.listview_settings;
 	if (views) {
 		// ERPNext assigns its settings when it loads the DocType metadata.
-		function configure(view) {
+		const configure = function (view) {
 			if (!view) return view;
 			const refresh = view.refresh;
 			view.refresh = async function (list) {
@@ -556,7 +556,7 @@
 				await root.DeepLinkSupplierQuote.worklist(list);
 			};
 			return view;
-		}
+		};
 		let current = configure(views["Supplier Quotation"]);
 		Object.defineProperty(views, "Supplier Quotation", {
 			configurable: true,

@@ -1,4 +1,3 @@
-/* global frappe, __ */
 (() => {
 	const prefix = "deeplinkerp_branding.services.logistics";
 	const escape = (s) => frappe.utils.escape_html(String(s ?? ""));

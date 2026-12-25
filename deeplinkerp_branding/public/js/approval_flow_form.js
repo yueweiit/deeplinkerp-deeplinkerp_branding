@@ -1,4 +1,3 @@
-/* global frappe, __ */
 if (!frappe.ui.form.dlpApprovalReview) {
 	frappe.ui.form.dlpApprovalReview = (frm) => {
 		const review = frm.doc.__onload?.approval_review;
