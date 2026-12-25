@@ -3,7 +3,11 @@
 import json
 import pickle
 import re
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from time import monotonic
 
 import frappe
 from frappe.utils import convert_utc_to_system_timezone
@@ -19,6 +23,25 @@ from .operating_expense_contract import digest
 LIVE_PREFIX = "OA-REQ-"
 HISTORY_PREFIX = "OA-HISTORY-"
 ARCHIVES = {"history", "service", "subcontract", "mixed", "unclassified"}
+_ledger_timing = ContextVar("procurement_ledger_timing", default=None)
+
+
+@contextmanager
+def interactive_ledger():
+	"""A list GET can show incomplete sources. Decisions and warmers cannot."""
+	started = monotonic()
+	timing = {"lock": 0, "connect": 0, "refresh": 0, "deadline": started + 4, "index_error": False}
+	token = _ledger_timing.set(timing)
+	try:
+		yield timing
+	finally:
+		_ledger_timing.reset(token)
+		elapsed = monotonic() - started
+		if elapsed >= 2:
+			frappe.logger("procurement").warning(
+				"Slow ledger (s): total=%.3f lock=%.3f connect=%.3f index_query=%.3f",
+				elapsed, timing["lock"], timing["connect"], timing["refresh"],
+			)
 
 
 def requested_time(raw, stored):
@@ -43,12 +66,42 @@ def warm_source_index():
 		_source_index(warm=True)
 
 
+@contextmanager
+def _measure_part(part):
+	timing = _ledger_timing.get()
+	if timing is None:
+		yield
+		return
+	started = monotonic()
+	try:
+		yield
+	finally:
+		timing[part] += monotonic() - started
+
+
+def _query_budget(cursor):
+	"""Cap each read by the remaining interactive budget, never the background refresh."""
+	timing = _ledger_timing.get()
+	if timing is not None:
+		remaining = int((timing["deadline"] - monotonic()) * 1000)
+		if remaining <= 0:
+			raise TimeoutError("Ledger archive read budget exhausted")
+		cursor.execute(f"SET LOCAL statement_timeout = {remaining}")
+
+
 def _archive_connection():
 	"""Retry opening the read-only source once. Never replay an operation."""
 	from .operating_expenses import _oa_connection
 	from psycopg.errors import ConnectionTimeout
 
 	source = _oa_connection()
+	timing = _ledger_timing.get()
+	if timing is not None:
+		if timing["deadline"] - monotonic() < 2:
+			raise ConnectionTimeout("Ledger archive connection budget exhausted")
+		source.config = replace(source.config, connect_timeout=min(source.config.connect_timeout, 2))
+		with _measure_part("connect"):
+			return source._connection()
 	try:
 		return source._connection()
 	except ConnectionTimeout:
@@ -56,6 +109,20 @@ def _archive_connection():
 
 
 def _source_index(*, warm=False):
+	timing = _ledger_timing.get()
+	if timing is None:
+		return _read_source_index(warm)
+	if timing["index_error"]:
+		raise TimeoutError("Approval index unavailable for this list")
+	try:
+		return _read_source_index(warm)
+	except Exception:
+		# A failed refresh is shared only inside this one read, never between users.
+		timing["index_error"] = True
+		raise
+
+
+def _read_source_index(warm):
 	key = "procurement-sourcing:original-form-routing:v8"
 	cache = frappe.cache
 	def current():
@@ -67,13 +134,18 @@ def _source_index(*, warm=False):
 	cached = current()
 	if cached is not None:
 		return cached
-	with cache.lock(cache.make_key(key + ":refresh"), timeout=120, blocking_timeout=45) as lock:
+	timing = _ledger_timing.get()
+	wait = max(0, 1 - timing["lock"]) if timing is not None else 45
+	with ExitStack() as stack:
+		with _measure_part("lock"):
+			lock = stack.enter_context(cache.lock(cache.make_key(key + ":refresh"), timeout=120, blocking_timeout=wait))
 		cached = current()
 		if cached is not None:
 			return cached
 		previous = cache.get_value(key + ":by-revision", use_local_cache=False) or {}
 		with _archive_connection() as conn, conn.cursor() as cursor:
-			active = _index_updates(cursor, previous)
+			with _measure_part("refresh"):
+				active = _index_updates(cursor, previous)
 		return _publish_index(cache, key, lock, active)
 
 
@@ -97,6 +169,7 @@ def _index_updates(cursor, previous, batch_size=64):
 	from psycopg.errors import QueryCanceled
 
 	# Read the active identities first. A withdrawal disappears even if its former revision is cached.
+	_query_budget(cursor)
 	cursor.execute("""SELECT corp_id, process_instance_id, create_time, updated_at, status
 		FROM costing_read.approval_instances_v2 WHERE process_code=ANY(%s) AND deleted_at IS NULL
 			AND create_time >= %s AND ((status='RUNNING' AND finish_time IS NULL AND COALESCE(result,'') IN ('','agree'))
@@ -113,9 +186,12 @@ def _index_updates(cursor, previous, batch_size=64):
 	batches = [changed[start:start + batch_size] for start in range(0, len(changed), batch_size)][::-1]
 	while batches:
 		batch = batches.pop()
+		_query_budget(cursor)
 		try:
 			rows = _changed_rows(cursor, pattern, batch)
 		except QueryCanceled as error:
+			if _ledger_timing.get() is not None:
+				raise
 			if len(batch) <= 16 or not str(error).startswith("canceling statement due to statement timeout"):
 				raise
 			# This reader owns a read-only OA connection. Retry only this batch, never a partial index.
@@ -169,7 +245,13 @@ def request_class(doc, state):
 			return None, None  # Outside the goods queues.
 		ref = state.get("source_ref") or {}
 		if state.get("oa_handoff") and ref.get("corp_id") and ref.get("process_instance_id"):
-			header = _source_index().get(contract.oa.application_id(ref))
+			try:
+				index = _source_index()
+			except Exception:
+				if _ledger_timing.get() is None:
+					raise
+				return None, None
+			header = index.get(contract.oa.application_id(ref))
 			if header:
 				return kinds.goods_lane(dict(header, business_id=ref.get("business_id"))), header.get("goods_category")
 	if doc.source_type == "Manual":

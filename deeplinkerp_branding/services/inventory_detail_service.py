@@ -1295,7 +1295,7 @@ def _counted_catalog(warehouses, items, filters, *, history):
 	return tuple(sorted(codes)), stocked
 
 
-def _category_query_context(category: str, filters: dict[str, Any]) -> dict[str, Any]:
+def _category_query_context(category: str, filters: dict[str, Any], *, keyword: str = "") -> dict[str, Any]:
 	from .mexico_factory import MOLDES, SUFFIX, stock_catalog
 
 	company = _resolve_company(filters.get("company"))
@@ -1379,10 +1379,14 @@ def _category_query_context(category: str, filters: dict[str, Any]) -> dict[str,
 		)
 	elif quick:
 		from .inventory_product_catalog import scoped_items
+		# MOLDES remaps historical codes and filters stages after this scope.
+		if company == MOLDES and category in COLOR_INVENTORY_CATEGORIES:
+			keyword = ""
 		items, product_context = scoped_items(
 			category, company, selected_groups, scope, factory,
 			group_filter=bool(filters.get("item_group")),
 			product_code=filters.get("product_code") if category != "material" else "", mes_codes=mes_codes,
+			keyword=keyword,
 		)
 	else:
 		items = _accessible_category_items(selected_groups)
@@ -2034,7 +2038,8 @@ def _category_snapshot_summary(context: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_paged_category_payload(category: str, filters: dict[str, Any], start: Any, page_length: Any) -> dict[str, Any]:
-	context = _category_query_context(category, filters)
+	keyword = "" if filters.get("exact_sku") else _text(filters.get("keyword"))
+	context = _category_query_context(category, filters, keyword=keyword)
 	missing_group = _text(context.get("missing_item_group"))
 	parsed_start = _parse_start(start)
 	parsed_length = _request_page_length(page_length)

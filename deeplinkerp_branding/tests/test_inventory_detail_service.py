@@ -9,6 +9,36 @@ import pytest
 
 from deeplinkerp_branding.services import inventory_detail_service as service
 
+
+def test_exact_item_preserves_ownerless_product_evidence_and_rechecks_visibility(monkeypatch):
+	from deeplinkerp_branding.services import inventory_product_catalog as catalog
+
+	shared = catalog.ProductSeries("NZZ", "Shared", ("NZZ2",), frozenset({"MZ1"}))
+	owned = catalog.ProductSeries("NYW", "RAINBOW 2.0", (), frozenset())
+	monkeypatch.setattr(catalog, "active_series", lambda: [owned, shared])
+	visible = [dict(name=name, item_group="finished") for name in ("NYW1", "NZZ1", "NYW2")]
+	queries = []
+
+	def get_list(doctype, *, or_filters, **kwargs):
+		assert doctype == "Item"
+		queries.append(or_filters)
+		if or_filters:
+			return [row for row in visible if row["name"] in {"NYW1", "NZZ1"}]
+		return visible
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=get_list))
+	scope = SimpleNamespace(names=(), locations={})
+	args = ("finished_goods", "YUEWEI MX", ["finished"], scope, None)
+	items, context = catalog.scoped_items(*args, keyword="NYW1")
+	assert queries == [[["name", "in", ["NYW1"]], ["name", "like", "NZZ%"]]]
+	assert items == ("NYW1", "NZZ1")
+	assert context["unlocated_items"] == ("NYW1",)
+	visible.pop(0)
+	items, _ = catalog.scoped_items(*args, keyword="NYW1")
+	assert queries[-1] is None
+	assert items == ("NZZ1", "NYW2")
+
+
 MATERIAL_ROWS = [
 	{
 		"snapshot_key": "YWFM-2026-09-29",
@@ -480,7 +510,7 @@ def test_bom_usage_queries_current_page_without_filter_and_all_candidates_with_f
 	monkeypatch.setattr(service, "_require_company_permission", lambda _company: None)
 	monkeypatch.setattr(service, "_load_snapshot_rows", lambda _filters: snapshot_rows)
 	monkeypatch.setattr(service, "_list_snapshot_options", lambda _company: [])
-	monkeypatch.setattr(service, "_category_query_context", lambda _category, _filters: {})
+	monkeypatch.setattr(service, "_category_query_context", lambda _category, _filters: {"item_group_options": []})
 	monkeypatch.setattr(service, "_load_category_stock_rows", lambda _context: stock_rows)
 	monkeypatch.setattr(service, "_load_category_snapshot_rows", lambda _context: [])
 	monkeypatch.setattr(service, "_list_category_item_groups", lambda _context: [])
@@ -738,6 +768,91 @@ def test_material_category_excludes_finished_semi_finished_and_mold_groups(monke
 		service._category_query_context("material", {"company": "YUEWEI MX", "item_group": "模具Moldes"})
 
 
+@pytest.mark.parametrize("category", list(service.CATEGORY_DEFINITIONS))
+def test_product_options_stay_complete_while_pages_and_export_follow_the_selected_subtree(monkeypatch, category):
+	import base64
+	from io import BytesIO
+	from openpyxl import load_workbook
+
+	groups = {definition["root_item_group"]: {"lft": left, "rgt": left + 19}
+		for left, definition in zip((10, 30, 50), list(service.CATEGORY_DEFINITIONS.values())[1:])}
+	root = service.CATEGORY_DEFINITIONS[category]["root_item_group"]
+	left = groups[root]["lft"] + 1 if root else 72
+	groups.update({"PRODUCT-A": {"lft": left, "rgt": left + 5},
+		"LEAF-A": {"lft": left + 1, "rgt": left + 2}, "HIDDEN": {"lft": left + 3, "rgt": left + 4},
+		"PRODUCT-B": {"lft": left + 6, "rgt": left + 11}, "LEAF-B": {"lft": left + 7, "rgt": left + 8}})
+	checked, stock_queries = [], []
+	selected = ""
+
+	def check_group(name):
+		checked.append(name)
+		if name == "HIDDEN":
+			raise PermissionError("group read denied")
+
+	def get_list(doctype, filters, fields, limit_page_length, **_kwargs):
+		assert limit_page_length == 0 and fields == ["name"]
+		if doctype == "Item":
+			return [{"name": f"I-{suffix}"} for suffix in ("A", "B")
+				if f"LEAF-{suffix}" in filters["item_group"][1]]
+		assert doctype == "Item Group"
+		return [{"name": name} for name, bounds in sorted(groups.items(), key=lambda pair: pair[1]["lft"])
+			if name != "HIDDEN" and name not in filters.get("name", [None, ()])[1]
+			and bounds["lft"] >= filters["lft"][1] and bounds["rgt"] <= filters["rgt"][1]]
+
+	def sql(query, params, as_dict):
+		if query.startswith("SELECT child.name"):
+			return [{"name": definition["root_item_group"]}
+				for name, definition in service.CATEGORY_DEFINITIONS.items() if name != "material"]
+		stock_queries.append(params)
+		assert (params["group_lft"], params["group_rgt"]) == tuple(groups[selected].values())
+		suffix = "A" if selected in {"PRODUCT-A", "LEAF-A"} else "B"
+		assert params["items"] == (f"I-{suffix}",)
+		if "COUNT(*) AS total" in query:
+			return [{"total": 1}]
+		return [{"item_code": f"I-{suffix}", "item_name": f"Item {suffix}", "item_group": f"LEAF-{suffix}",
+			"warehouse": "W1", "actual_qty": 3, "stock_uom": "个：pieza"}]
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(
+		db=SimpleNamespace(get_value=lambda _doctype, name, *_args, **_kwargs: groups.get(name), sql=sql),
+		get_doc=lambda _doctype, name: SimpleNamespace(check_permission=lambda _permission: check_group(name)),
+		get_list=get_list, has_permission=lambda *_args: True,
+	))
+	for name in ("_require_categorized_inventory_read_permission", "_require_inventory_export_permission", "_require_company_permission"):
+		monkeypatch.setattr(service, name, lambda *_args: None)
+	monkeypatch.setattr(service, "_accessible_warehouses", lambda _company: ("W1",))
+	monkeypatch.setattr(service, "_inventory_color_field", lambda _category: "")
+	monkeypatch.setattr(service, "_latest_snapshot_key", lambda _company: "")
+	monkeypatch.setattr(service, "_load_category_snapshot_rows", lambda _context: [])
+	monkeypatch.setattr(service, "_paged_category_snapshots", lambda *_args: [])
+	monkeypatch.setattr(service, "_category_snapshot_summary", lambda _context: {})
+	monkeypatch.setattr(service, "_list_snapshot_options", lambda _company: [])
+	monkeypatch.setattr(service, "_load_bom_usage_statuses", lambda _codes: {})
+	monkeypatch.setattr(service, "_attach_display_item_groups", lambda *_args: None)
+	monkeypatch.setattr(service, "_movement_permission_payload", lambda: {})
+	monkeypatch.setattr(service, "_attach_reversal_progress", lambda payload, _selections: payload)
+	expected_options = ([root] if root else []) + ["PRODUCT-A", "LEAF-A", "PRODUCT-B", "LEAF-B"]
+	for selected in ("PRODUCT-A", "LEAF-A", "PRODUCT-B"):
+		filters = {"company": "C1", "item_group": selected}
+		before = len(checked)
+		for endpoint in (service.get_inventory_detail_page, service.get_categorized_inventory_detail):
+			page = endpoint(category, filters)
+			assert page["item_group_options"] == expected_options
+			assert [row["item_code"] for row in page["groups"]] == ["I-B" if selected == "PRODUCT-B" else "I-A"]
+		exported = service.export_categorized_inventory_detail(category, filters)
+		book = load_workbook(BytesIO(base64.b64decode(exported["content_base64"])))
+		assert book.active["A2"].value == ("I-B" if selected == "PRODUCT-B" else "I-A")
+		assert book.active.max_row == 2
+		assert checked[before:] == ([root, selected] if root else [selected]) * 3
+	before = len(stock_queries)
+	outside = "模具Moldes" if category != "mold" else "半成品Semiterminado"
+	for endpoint in (service.get_inventory_detail_page, service.get_categorized_inventory_detail, service.export_categorized_inventory_detail):
+		with pytest.raises(ValueError, match="不属于"):
+			endpoint(category, {"company": "C1", "item_group": outside})
+		with pytest.raises(PermissionError, match="group read denied"):
+			endpoint(category, {"company": "C1", "item_group": "HIDDEN"})
+	assert len(stock_queries) == before
+
+
 def test_parent_warehouse_scope_intersects_authorized_descendants(monkeypatch) -> None:
 	checked = []
 	parent = SimpleNamespace(company="C1", is_group=1, lft=10, rgt=20,
@@ -759,8 +874,10 @@ def test_parent_warehouse_scope_intersects_authorized_descendants(monkeypatch) -
 	assert service._category_warehouse_scope("C1", ("W1",), "") == (("W1",), False)
 
 
-@pytest.mark.parametrize("company,is_group,readable", [("C2", 1, True), ("C1", 0, True), ("C1", 1, False)])
-def test_parent_warehouse_scope_rejects_cross_company_and_denied_warehouses(monkeypatch, company, is_group, readable):
+@pytest.mark.parametrize("company,is_group,readable,disabled", [
+	("C2", 1, True, 0), ("C1", 0, True, 0), ("C1", 1, False, 0), ("C1", 1, True, 1),
+])
+def test_parent_warehouse_scope_rejects_unavailable_warehouses(monkeypatch, company, is_group, readable, disabled):
 	def check_permission(_permission):
 		if not readable:
 			raise PermissionError("denied")
@@ -768,7 +885,7 @@ def test_parent_warehouse_scope_rejects_cross_company_and_denied_warehouses(monk
 	def throw(message, exception):
 		raise exception(message)
 
-	parent = SimpleNamespace(company=company, is_group=is_group, check_permission=check_permission)
+	parent = SimpleNamespace(company=company, is_group=is_group, disabled=disabled, check_permission=check_permission)
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(
 		get_doc=lambda *_args: parent, PermissionError=PermissionError, throw=throw,
 		get_list=lambda **_kwargs: pytest.fail("must reject before loading descendants"),
@@ -796,7 +913,7 @@ def test_parent_filter_works_in_paged_results_and_export_without_losing_leaf_ide
 		return [{"total": 2}] if "COUNT(*) AS total" in query else stock
 
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(db=SimpleNamespace(sql=sql)))
-	monkeypatch.setattr(service, "_category_query_context", lambda *_args: context)
+	monkeypatch.setattr(service, "_category_query_context", lambda *_args, keyword="": context)
 	monkeypatch.setattr(service, "_paged_category_snapshots", lambda *_args: snapshots)
 	monkeypatch.setattr(service, "_load_bom_usage_statuses", lambda _codes: {"ITEM": "used"})
 	monkeypatch.setattr(service, "_category_snapshot_summary", lambda _context: {})
@@ -848,7 +965,7 @@ def test_product_group_display_uses_category_branch_above_filtered_process_in_pa
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=get_list))
 	context = {"company": "C1", "item_group_options": ["PROCESS-LEAF"]}
 	stock = [{"item_code": "I1", "warehouse": "W1", "actual_qty": 3, "item_group": "PROCESS-LEAF"}]
-	monkeypatch.setattr(service, "_category_query_context", lambda *_args: context)
+	monkeypatch.setattr(service, "_category_query_context", lambda *_args, keyword="": context)
 	monkeypatch.setattr(service, "_paged_category_candidates", lambda *_args, **_kwargs: (stock, 1))
 	monkeypatch.setattr(service, "_paged_category_snapshots", lambda *_args: [])
 	monkeypatch.setattr(service, "_load_bom_usage_statuses", lambda _codes: {"I1": "unused"})
@@ -979,6 +1096,17 @@ def test_color_is_preserved_on_snapshot_only_warehouse_groups_without_changing_q
 	]
 
 
+def test_live_warehouse_scope_skips_disabled_leaves_but_snapshot_scope_keeps_them(monkeypatch):
+	def get_list(doctype, filters, fields, limit_page_length):
+		assert doctype == "Warehouse" and fields == ["name"] and limit_page_length == 0
+		assert filters["company"] == "C1" and filters["is_group"] == 0
+		return [{"name": "ACTIVE"}] if filters.get("disabled") == 0 else [{"name": "ACTIVE"}, {"name": "ARCHIVED"}]
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=get_list))
+	assert service._accessible_warehouses("C1") == ("ACTIVE",)
+	assert service._accessible_warehouses("C1", include_disabled=True) == ("ACTIVE", "ARCHIVED")
+
+
 def test_cross_company_inventory_intersects_native_company_and_warehouse_permissions(monkeypatch):
 	queries = []
 
@@ -989,7 +1117,7 @@ def test_cross_company_inventory_intersects_native_company_and_warehouse_permiss
 			assert fields == ["name"]
 			return [{"name": "C1"}, {"name": "C2"}]
 		assert doctype == "Warehouse" and fields == ["name", "company"]
-		assert filters == {"company": ["in", ("C1", "C2")], "is_group": 0}
+		assert filters == {"company": ["in", ("C1", "C2")], "is_group": 0, "disabled": 0}
 		return [{"name": "WA", "company": "C1"}, {"name": "WB", "company": "C2"},
 			{"name": "FORBIDDEN", "company": "C3"}]
 
@@ -1004,7 +1132,7 @@ def test_cross_company_inventory_intersects_native_company_and_warehouse_permiss
 def test_cross_company_context_is_independent_of_operating_company_and_ignores_snapshots(monkeypatch, category):
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(
 		db=SimpleNamespace(get_value=lambda *_args, **_kwargs: None)))
-	monkeypatch.setattr(service, "_category_group_bounds", lambda *_args: (1, 20))
+	monkeypatch.setattr(service, "_category_group_bounds", lambda *_args: ((1, 20), (1, 20)))
 	monkeypatch.setattr(service, "_accessible_inventory_companies_and_warehouses",
 		lambda: (("C1", "C2"), {"WA": "C1", "WB": "C2"}))
 	monkeypatch.setattr(service, "_accessible_warehouses", lambda *_args: pytest.fail("must not restrict to operating company"))
@@ -1020,8 +1148,8 @@ def test_cross_company_context_is_independent_of_operating_company_and_ignores_s
 		assert context["snapshot_key"] == ""
 
 
-@pytest.mark.parametrize("only_stock", [0, 1])
-def test_cross_company_sql_keeps_individual_warehouse_companies_and_quantities(monkeypatch, only_stock):
+@pytest.mark.parametrize("only_stock,positive", [(0, 0), (1, 0), (1, 1)])
+def test_cross_company_sql_keeps_individual_warehouse_companies_and_quantities(monkeypatch, only_stock, positive):
 	queries = []
 	stock = [{"item_code": "I1", "warehouse": "WA", "company": "C1", "actual_qty": 2},
 		{"item_code": "I1", "warehouse": "WB", "company": "C2", "actual_qty": 3}]
@@ -1030,6 +1158,8 @@ def test_cross_company_sql_keeps_individual_warehouse_companies_and_quantities(m
 		queries.append(query)
 		assert params["companies"] == ("C1", "C2") and params["warehouses"] == ("WA", "WB")
 		assert "stock_owner.company IN %(companies)s" in query
+		assert ("AND bin.actual_qty > 0" in query) == bool(positive)
+		assert ("AND ABS(bin.actual_qty)" in query) == bool(only_stock and not positive)
 		if "COUNT(*) AS total" in query:
 			return [{"total": 2}]
 		assert "warehouse.company IN %(companies)s" in query
@@ -1040,12 +1170,26 @@ def test_cross_company_sql_keeps_individual_warehouse_companies_and_quantities(m
 	monkeypatch.setattr(service, "frappe", SimpleNamespace(db=SimpleNamespace(sql=sql)))
 	context = {"company": "C1", "companies": ("C1", "C2"), "all_companies": True,
 		"warehouses": ("WA", "WB"), "items": ("I1",), "snapshot_key": "", "group_lft": 1, "group_rgt": 10}
-	rows, total = service._paged_category_candidates(context, {"all_companies": 1, "only_with_stock": only_stock})
+	rows, total = service._paged_category_candidates(context, {"all_companies": 1, "only_with_stock": only_stock,
+		"positive_qty_only": positive})
 	assert total == 2 and len(queries) == 2
 	groups = service.build_categorized_inventory_payload(rows, [], category="material")["groups"]
 	assert [(row["company"], row["warehouse"], row["actual_qty"]) for row in groups] == [
 		("C1", "WA", 2), ("C2", "WB", 3)
 	]
+
+
+def test_positive_stock_keeps_only_positive_warehouses_without_netting():
+	stock = [{"item_code": "I", "warehouse": w, "actual_qty": qty}
+		for w, qty in [("MX-A", 1.5), ("MX-B", -2), ("MX-C", 0)]]
+	for filters, expected in [
+		({"only_with_stock": 1, "positive_qty_only": 1}, ["MX-A"]),
+		({"only_with_stock": 1}, ["MX-A", "MX-B"]),
+		({"only_with_stock": 0}, ["MX-A", "MX-B", "MX-C"]),
+	]:
+		page = service.build_categorized_inventory_payload(stock, [], category="semi_finished", filters=filters)
+		assert sorted(row["warehouse"] for row in page["groups"]) == expected
+		assert page["total_count"] == len(expected)
 
 
 def test_cross_company_parent_filter_uses_the_parent_owning_company(monkeypatch):

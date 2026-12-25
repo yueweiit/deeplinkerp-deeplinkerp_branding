@@ -75,7 +75,7 @@ def routed_item(catalog, code):
 	return (next(iter(owners)) if len(owners) == 1 else "", next(iter(kinds)) if len(kinds) == 1 else "")
 
 
-def scoped_items(category, company, groups, scope, factory, *, group_filter=False, product_code="", mes_codes=None):
+def scoped_items(category, company, groups, scope, factory, *, group_filter=False, product_code="", mes_codes=None, keyword=""):
 	"""Respect Item permissions; MES defines the stock stage even in a legacy ERP group."""
 	catalog = active_series()
 	material = category == "material"
@@ -101,38 +101,70 @@ def scoped_items(category, company, groups, scope, factory, *, group_filter=Fals
 	fields = ["name", "item_group", "item_name"]
 	if material and inventory._readable_inventory_item_field("custom_mes_bom_product"):
 		fields.append("custom_mes_bom_product")
-	permitted = inventory.frappe.get_list("Item", filters={"disabled": 0, "is_stock_item": 1},
-		fields=fields, limit_page_length=0)
-	selected = []
-	unlocated = []
 	groups = set(groups)
-	for item in permitted:
-		in_group = item["item_group"] in groups
-		if factory:
-			resolved = factory.assign(
-				item["name"], item["item_group"], item.get("custom_mes_bom_product") or "", item.get("item_name") or "",
-			)
-			owner,stage = resolved.company,resolved.category
-		else:
-			owner,stage = routed_item(catalog or [],item["name"])
-		if market:
-			owner, stage = market.stock_assignment(item["name"], item["item_group"], owner, stage)
-			if market.hidden_model(item["name"]):
+
+	def select(or_filters=None):
+		permitted = inventory.frappe.get_list("Item", filters={"disabled": 0, "is_stock_item": 1},
+			or_filters=or_filters, fields=fields, limit_page_length=0)
+		selected = []
+		unlocated = []
+		for item in permitted:
+			in_group = item["item_group"] in groups
+			if factory:
+				resolved = factory.assign(
+					item["name"], item["item_group"], item.get("custom_mes_bom_product") or "", item.get("item_name") or "",
+				)
+				owner,stage = resolved.company,resolved.category
+			else:
+				owner,stage = routed_item(catalog or [],item["name"])
+			if market:
+				owner, stage = market.stock_assignment(item["name"], item["item_group"], owner, stage)
+				if market.hidden_model(item["name"]):
+					continue
+			if series:
+				exact = series.matches(category, item["name"])
+				if not exact and not (factory and stage=="mold" and resolved.evidence.startswith("ERP 专用模具组") and
+						product_code in resolved.evidence.split(" · ")[-1].split(", ")):
+					continue
+			if group_filter and not in_group:
 				continue
-		if series:
-			exact = series.matches(category, item["name"])
-			if not exact and not (factory and stage=="mold" and resolved.evidence.startswith("ERP 专用模具组") and
-					product_code in resolved.evidence.split(" · ")[-1].split(", ")):
+			company_item = owner == company or item["name"] in local_items
+			if material and not (company_item or item["name"] in stocked):
 				continue
-		if group_filter and not in_group:
-			continue
-		company_item = owner == company or item["name"] in local_items
-		if material and not (company_item or item["name"] in stocked):
-			continue
-		if (stage == category if stage else in_group) and (not owner or owner == company or item["name"] in stocked):
-			selected.append(item["name"])
-			if company_item:
-				unlocated.append(item["name"])
+			if (stage == category if stage else in_group) and (not owner or owner == company or item["name"] in stocked):
+				selected.append(item["name"])
+				if company_item:
+					unlocated.append(item["name"])
+		return selected, unlocated
+
+	if keyword and not material:
+		selected, unlocated = select(_search_candidates(category, catalog, keyword))
+		if keyword not in selected:
+			# The existing keyword search also matches model, name, colour and SKU.
+			selected, unlocated = select()
+	else:
+		selected, unlocated = select()
 	if not material:
 		context["unlocated_items"] = tuple(unlocated)
 	return tuple(selected), context
+
+
+def _search_candidates(category, catalog, keyword):
+	"""Keep evidence for ownerless dropdown entries even when the row is an exact hit."""
+	names = {keyword}
+	prefixes = set()
+	for product in catalog or ():
+		if product.company:
+			continue
+		if category == "mold":
+			names.update(product.mold_codes)
+		elif category == "semi_finished":
+			prefixes.update(product.stage_prefixes)
+		else:
+			prefixes.add(product.code)
+	conditions = [["name", "in", sorted(names)]]
+	for prefix in sorted(prefixes):
+		if not prefix or "\\" in prefix:
+			return None
+		conditions.append(["name", "like", prefix + "%"])
+	return conditions

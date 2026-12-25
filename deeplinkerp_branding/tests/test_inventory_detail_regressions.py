@@ -68,6 +68,224 @@ ROWS = [
 ]
 
 
+def test_count_catalog_uses_permitted_stock_or_placement_not_requests(monkeypatch):
+	from deeplinkerp_branding.services.mexico_factory import FactoryCatalog
+
+	black, white, spray = "NHA1010122902", "NHA1020122904", "NHA3020122902"
+	final, unknown, restricted = "NHA4030122902", "NFA4030062902", "NHA1010111102"
+	parts, swapped = "NHA00001", "NHA1020122902"
+	catalog = FactoryCatalog([dict(name_es="SUPER CAPITAN", code="NHA4030",
+		stages=["NHA1010", "NHA1020", "NHA3020", parts], molds=[])], [])
+	live = [black]
+
+	def permitted(dt, filters, **kwargs):
+		if dt == "Bin":
+			assert filters["actual_qty"] == ["!=", 0]
+			return live
+		if dt == "Stock Ledger Entry":
+			assert filters["is_cancelled"] == 0 and filters["warehouse"] == ["in", ("A",)]
+			return [black, restricted, final, spray, swapped, parts]
+		if isinstance(filters, list):
+			return [white]
+		return [{"name": name, "custom_specifications": "Blanco" if name == white else "Negro\t"}
+			for name in filters["name"][1] if name != restricted]
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=permitted, has_permission=lambda *_: True))
+	monkeypatch.setattr(service, "_inventory_color_field", lambda _: "custom_specifications")
+
+	def view(stage="", **filters):
+		return set(service._moldes_items("semi_finished", ("A",), (white,),
+			dict(stock_stage=stage, **filters), True, catalog))
+
+	assert view() == {black, white}
+	assert view(product_code="NHA4030") == {white}
+	assert view("paint") == {spray}
+	assert view("components") == {parts}
+	assert view("review") == {swapped}
+	live.append(final)
+	assert view("review") == {swapped, final}
+	assert service._moldes_items("semi_finished", (), (), {}, True, catalog) == ()
+	with pytest.raises(ValueError):
+		view("finished_goods")
+	live[:] = [unknown, final, restricted]
+	assert service._moldes_items("finished_goods", ("A",), (final, unknown), {}, False, catalog) == (final,)
+	assert service._moldes_items("finished_goods", ("A",), (final,), {"stock_stage": "review"}, False, catalog) == (unknown,)
+
+
+def test_moldes_verified_outputs_keep_live_codes_and_recheck_scope(monkeypatch):
+	from deeplinkerp_branding.services.mexico_factory import FactoryCatalog
+
+	catalog = FactoryCatalog([dict(name_es="FANTASY", code="NFA4020",
+		stages=["NFA1010", "NFA1020", "NFA3020"], molds=[])], [])
+	legacy, final = "NFA4030062902", "NFA4020062902"
+	empty, part = "NFA1010120532", "NFA1010120502"
+	live = [legacy, final]
+
+	def permitted(dt, filters, **kw):
+		if dt == "Bin":
+			return live
+		if dt == "Stock Ledger Entry":
+			return [empty]
+		if isinstance(filters, list):
+			return []
+		if "custom_item_classification" in filters:
+			return [{"name": k, "custom_item_classification": v} for k, v in (
+				(legacy, "MOLD:FG:" + final), (empty, "MOLD:WIP:" + part),
+				("NFA4030062907", "MOLD:FG:" + final))]
+		return [{"name": k, "custom_specifications": "Negro"} for k in filters["name"][1]]
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=permitted, has_permission=lambda *_: True))
+	monkeypatch.setattr(service, "_inventory_color_field", lambda _: "custom_specifications")
+	monkeypatch.setattr(service, "_readable_inventory_item_field", lambda _: True)
+
+	def view(kind, allowed, stage=""):
+		links, stages = service._moldes_classifications(kind, allowed, catalog, {}, ())
+		return set(service._moldes_items(kind, ("W",), allowed, {"stock_stage": stage},
+			kind == "semi_finished", catalog, links, stages))
+
+	assert view("finished_goods", (final,)) == {legacy, final}
+	assert view("finished_goods", (final,), "review") == set()
+	assert view("finished_goods", (part,), "review") == {legacy}
+	live.clear()
+	assert view("semi_finished", (part,)) == {part}
+	assert view("semi_finished", (part,), "review") == set()
+	assert view("semi_finished", (), "review") == {empty}
+	live.append(empty)
+	assert view("semi_finished", (part,), "review") == {empty}
+
+
+def test_moldes_historical_stage_without_sku_preserves_original_and_warehouse_scope(monkeypatch):
+	from deeplinkerp_branding.services.mexico_factory import FactoryCatalog
+
+	catalog = FactoryCatalog([
+		dict(name_es="FANTASY", code="NFA4020", stages=["NFA1010"], molds=[]),
+		dict(name_es="SUPER CAPITAN", code="NHA4030", stages=["NHA1020"], molds=[]),
+	], [])
+	old, other, part, printed = "NFA4030085313", "NFA4030085307", "NHA1020106502", "NHA2020061804"
+	records = [
+		(old, "MOLD:FG", "NFA4020 Ensamble"), (other, "MOLD:FG", "NFB4020 Ensamble"),
+		(part, "MOLD:WIP", "NHA1020 PC"), (printed, "MOLD:WIP", "NHA2020 Pintura"),
+	]
+
+	def permitted(dt, filters, **kwargs):
+		if dt == "Bin":
+			return [old, other] if filters["warehouse"][1] == ("F",) else []
+		if dt == "Stock Ledger Entry":
+			return [part, printed]
+		if isinstance(filters, list):
+			return []
+		if "custom_item_classification" in filters:
+			return [dict(name=k, custom_item_classification=tag, item_group=g) for k, tag, g in records]
+		return [{"name": k} for k in filters["name"][1]]
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(get_list=permitted, has_permission=lambda *_: True))
+	monkeypatch.setattr(service, "_inventory_color_field", lambda _: "custom_specifications")
+	monkeypatch.setattr(service, "_readable_inventory_item_field", lambda _: True)
+
+	def view(wh, **filters):
+		kind = "semi_finished" if wh == "S" else "finished_goods"
+		links, stages = service._moldes_classifications(kind, (), catalog, filters, ())
+		assert not links
+		return service._moldes_items(kind, (wh,), (), filters, wh == "S", catalog, links, stages)
+
+	assert view("F", product_code="NFA4020") == (old,)
+	assert not view("F", product_code="NFB4020")
+	assert not view("F", item_group="Other")
+	assert not view("X")
+	assert view("F", stock_stage="review") == (other,)
+	assert view("S") == (part,)
+	assert view("S", stock_stage="paint", product_code="NHA4030") == (printed,)
+	assert not view("S", stock_stage="review")
+
+
+def test_moldes_uses_mes_stage_before_color_and_group():
+	from deeplinkerp_branding.services.mexico_factory import FactoryCatalog
+
+	catalog = FactoryCatalog([dict(name_es="BLINDAJE", code="NBD4030",
+		stages=["NBD1010", "NBD1020"], molds=[])], [])
+	assert service._moldes_stage(catalog, "NBD1010000102", " NEGRO ") == "semi_finished"
+	assert service._moldes_stage(catalog, "NBD1020000102", "Negro") == "components"
+	assert service._moldes_stage(catalog, "NBD1010000102", "Blanco") == "review"
+	assert service._moldes_stage(catalog, "NFA1010000102", "Negro") == "review"
+	with pytest.raises(ValueError, match="MES"):
+		service._moldes_items("semi_finished", ("A",), (), {}, True, None)
+
+
+def test_empty_count_has_a_warehouse_label_but_no_pickable_shelf():
+	context = dict(company="YW MOLDES", count_warehouse="Semis", warehouse_is_group=True, warehouses=("Shelf",),
+		quick_scope=SimpleNamespace(locations={"Shelf": {"warehouse_location": "P04"}}))
+	row = dict(item_code="PC", warehouse="", actual_qty=0)
+	filters = service._category_payload_filters({"warehouse": "Semis"}, context)
+	assert service._matches_category_filters(row, filters)
+	assert not service._matches_category_filters(row, {**filters, "only_with_stock": 1})
+	service._apply_quick_scope({"groups": [row]}, context)
+	assert (row["display_warehouse"], row["warehouse_location"], row["warehouse"]) == ("Semis", "", "")
+
+
+@pytest.mark.parametrize(("category", "field"), [("material", "custom_specifications"), ("mold", "item_name")])
+def test_exact_inventory_filters_are_in_shared_candidate_query(monkeypatch, category, field):
+	monkeypatch.setattr(service, "_readable_inventory_item_field", lambda fieldname: fieldname == "item_name")
+	scope = SimpleNamespace(pending=(), storage_locations=("W1",),
+		locations={"W1": {"warehouse_location": "AI-12-A01"}, "W2": {"warehouse_location": ""}})
+	context = {
+		"company": "YUEWEI MX", "category": category, "warehouses": ("W1", "W2"),
+		"items": ("A", "B"), "group_lft": 1, "group_rgt": 4, "snapshot_key": "",
+		"quick_scope": scope, "color_field": "custom_specifications",
+	}
+	_, where, params = service._category_candidate_query(
+		context, {"model": "HR X6D 5G", "product_name": "Rainbow 2.0", "warehouse_location": "ai-12"},
+	)
+	assert f"BINARY TRIM(item.{field}) = BINARY %(model)s" in where
+	assert ("BINARY %(product_name)s" in where) == (category == "material")
+	assert params["model"] == "HR X6D 5G"
+	assert params["location_warehouses"] == ("W1",)
+	assert "candidate.warehouse IN %(location_warehouses)s" in where
+
+
+def test_model_choice_search_uses_inventory_scope_and_only_returns_distinct_labels(monkeypatch):
+	def sql(query, params, as_dict):
+		assert as_dict and "DISTINCT BINARY TRIM(item.item_name)" in query and "LIMIT 50" in query
+		assert params["items"] == ("A",) and params["warehouses"] == ("W",)
+		assert params["option_term"] == "X6"
+		assert not params["model"]
+		return [{"option_value": b"HR X6D 5G"}]
+
+	def context(category, filters):
+		assert category == "finished_goods"
+		assert filters == {"company": "C1", "warehouse": "W", "product_code": "NBA4030"}
+		return {"company": "C1", "category": category, "items": ("A",), "warehouses": ("W",),
+			"snapshot_key": "", "group_lft": 1, "group_rgt": 4}
+
+	company_checks = []
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(db=SimpleNamespace(sql=sql)))
+	monkeypatch.setattr(service, "_require_categorized_inventory_read_permission", lambda: company_checks.append("read"))
+	monkeypatch.setattr(service, "_require_company_permission", company_checks.append)
+	monkeypatch.setattr(service, "_resolve_company", lambda company: company)
+	monkeypatch.setattr(service, "_category_query_context", context)
+	monkeypatch.setattr(service, "_readable_inventory_item_field", lambda fieldname: fieldname == "item_name")
+	result = service.search_inventory_filter_options(
+		"finished_goods", "model", "X6", filters={"company": "C1", "warehouse": "W", "product_code": "NBA4030", "model": "stale"},
+	)
+	assert company_checks == ["read", "C1"]
+	assert result == [{"value": "HR X6D 5G", "label": "HR X6D 5G"}]
+
+
+@pytest.mark.parametrize(("category", "field"), [("material", "product_name"), ("mold", "model")])
+def test_hidden_item_name_is_not_a_filter_choice(monkeypatch, category, field):
+	def forbidden(*args, **kwargs):
+		pytest.fail("Search must not read names without field permission")
+
+	monkeypatch.setattr(service, "frappe", SimpleNamespace(db=SimpleNamespace(sql=forbidden)))
+	monkeypatch.setattr(service, "_require_categorized_inventory_read_permission", lambda: None)
+	monkeypatch.setattr(service, "_require_company_permission", lambda company: None)
+	monkeypatch.setattr(service, "_resolve_company", lambda company: company)
+	monkeypatch.setattr(service, "_readable_inventory_item_field", lambda fieldname: False)
+	monkeypatch.setattr(service, "_category_query_context", lambda *args: {
+		"category": category, "items": ("A",), "warehouses": ("W",),
+	})
+	assert service.search_inventory_filter_options(category, field, filters={"company": "C1"}) == []
+
+
 def test_payload_groups_locations_and_keeps_complete_warehouse_total_when_location_filtered() -> None:
 	payload = build_inventory_location_payload(
 		ROWS,
@@ -148,7 +366,7 @@ def test_snapshot_sql_is_limited_to_permission_filtered_items_and_warehouses(mon
 	monkeypatch.setattr(
 		service,
 		"_accessible_warehouses",
-		lambda company: ("WAREHOUSE-ALLOWED",) if company == "ACME" else (),
+		lambda company, *, include_disabled: ("WAREHOUSE-ALLOWED",) if company == "ACME" and include_disabled else (),
 	)
 	service._load_snapshot_rows({"company": "ACME", "snapshot_key": "SNAPSHOT-1"})
 

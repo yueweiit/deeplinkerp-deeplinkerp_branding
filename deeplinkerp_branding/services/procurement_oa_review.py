@@ -72,7 +72,7 @@ def _sent_key(ref, task):
 
 
 def _batch(corp, refs):
-	from .procurement_sourcing_queue import _archive_connection
+	from .procurement_sourcing_queue import _archive_connection, _query_budget
 
 	# One archive query for cache misses, never a DingTalk request per row.
 	keys = {ref["process_instance_id"]: _task_key(ref) for ref in refs if ref["corp_id"] == corp}
@@ -83,6 +83,7 @@ def _batch(corp, refs):
 	missing = list(keys.keys() - states.keys())
 	if missing:
 		with _archive_connection() as conn, conn.cursor() as cur:
+			_query_budget(cur)
 			cur.execute("""SELECT process_instance_id, business_id, status, result, finish_time,
 				raw_payload::jsonb->'tasks' AS tasks, raw_payload::jsonb->>'bizAction' AS action
 				FROM costing_read.approval_instances_v2 WHERE corp_id=%s AND process_instance_id=ANY(%s)

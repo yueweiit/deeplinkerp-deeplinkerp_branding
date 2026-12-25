@@ -329,6 +329,18 @@ def reviewed(name: str | None = None, mode: str | None = None):
 
 @frappe.whitelist(methods=["GET"])
 def ledger(stream: str):
+	# Approval reads and decisions also call ledger() to recheck the original task.
+	if (getattr(frappe.local, "form_dict", None) or {}).get("cmd") != f"{__name__}.ledger":
+		return _ledger(stream)
+	with worklist.interactive_ledger() as timing:
+		data = _ledger(stream)
+		if timing["index_error"]:
+			data.update(dingtalk_unavailable=True, oa_task_timeout=True)
+			data["rows"] = [row for row in data["rows"] if row.get("purchase_type")]
+		return data
+
+
+def _ledger(stream):
 	lane = stream if stream in ("Production", "Daily", "Trade", "Projects") else None
 	if lane:
 		stream = "Goods"
